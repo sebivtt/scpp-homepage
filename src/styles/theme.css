@@ -1,0 +1,95 @@
+/*
+ * Erscheinungsbild der Vereinsseite (NFA-04, Issue #4): die einzige Stelle für Farben, Schriften und Abstände.
+ * Beschreibung für Inhalte und Seiten: docs/erscheinungsbild.md. Jede Seite bindet diese Datei über
+ * src/layouts/Base.astro ein; Seiten verwenden nur die Namen unten, nie eigene Farbwerte.
+ */
+
+/* Schriften kommen als Dateien mit der Seite, nicht von fremden Servern (NFA-03). */
+@import '@fontsource-variable/playfair-display/wght.css';
+@import '@fontsource-variable/montserrat/wght.css';
+@import '@fontsource/pinyon-script/latin-400.css';
+
+:root {
+  color-scheme: light;
+
+  /* Farben aus der Anmeldebestätigung. Kontrast steht dabei, wo eine Farbe Schrift trägt (WCAG AA: 4,5). */
+  --sand: #ebe0d1;
+  --cream: #faf8f2;
+  --ink: #545454; /* auf Creme 7,1, auf Sand 5,8 */
+  --caramel: #b2855b; /* auf Creme nur 3,1: Logo, Linien, nie für normale Schrift */
+  --caramel-dark: #8a6440; /* auf Creme 5,0; auf Sand nur 4,1, dort nicht für Schrift */
+
+  /* Rollen: Seiten verwenden nur diese Namen, damit hell und dunkel an einer Stelle umschalten. */
+  --color-page: var(--cream);
+  --color-header: var(--sand);
+  --color-text: var(--ink);
+  --color-link: var(--caramel-dark);
+  --color-line: var(--caramel);
+  --color-logo: var(--caramel);
+
+  --font-heading: 'Playfair Display Variable', Georgia, serif;
+  --font-text: 'Montserrat Variable', system-ui, sans-serif;
+  --font-script: 'Pinyon Script', cursive;
+
+  --space-xs: 0.5rem;
+  --space-s: 1rem;
+  --space-m: 1.5rem;
+  --space-l: 2.5rem;
+  --space-xl: 4rem;
+  --measure: 40rem;
+}
+
+/* Dunkle Darstellung automatisch nach Einstellung des Handys. Ausgangswerte aus Issue #4. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --color-page: #2b231c;
+    --color-header: #3d3228;
+    --color-text: var(--cream); /* auf Seite 14,5, auf Kopf 11,7 */
+    --color-link: #d4a97c; /* auf Seite 7,2, auf Kopf 5,8 */
+    --color-line: var(--caramel);
+    --color-logo: #d4a97c;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font-text);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  font-weight: 500;
+  line-height: 1.2;
+  margin: var(--space-l) 0 var(--space-s);
+}
+
+h1 {
+  font-size: 2rem;
+  margin-top: 0;
+}
+
+h2 {
+  font-size: 1.5rem;
+}
+
+a {
+  color: var(--color-link);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
+}
+
+code {
+  font-size: 0.9em;
+}

@@ -1,0 +1,45 @@
+# Erscheinungsbild
+
+Wie die Vereinsseite aussieht (NFA-04, Issue #4), damit neue Seiten und Inhalte (#5, #6, #7) gleich dazu passen. Die Werte selbst stehen nur in `src/styles/theme.css`; hier steht, wofür sie da sind. Warum es so ist: `docs/entscheidungen.md`, 04.12.2026, „Erscheinungsbild (#4)“.
+
+## Farben
+
+Seiten verwenden nur die Rollen, nie eigene Farbwerte. Die dunkle Darstellung schaltet automatisch nach Einstellung des Handys um.
+
+| Rolle | Wofür | hell | dunkel |
+|---|---|---|---|
+| `--color-page` | Hintergrund des Inhalts | Creme | Dunkelbraun |
+| `--color-header` | Kopf jeder Seite | Sand | etwas helleres Braun |
+| `--color-text` | Überschriften und Text | Grau-Schwarz | Creme |
+| `--color-link` | Links und kleine Hervorhebungen | Karamell dunkel | helles Karamell |
+| `--color-line` | dünne Linien (z. B. über der Fußzeile) | Karamell | Karamell |
+| `--color-logo` | Logo | Karamell | helles Karamell |
+
+Grenzen für Schrift (Kontrast nach WCAG AA):
+- **Karamell** (`--caramel`) nie für normale Schrift, nur für Logo, Linien und große Schrift.
+- **Links stehen auf dem Inhalt, nicht im Sand-Kopf.** Karamell dunkel reicht auf Sand nicht; braucht der Kopf einmal Links, bekommt er eine eigene, dunklere Rolle.
+- Neue Paare aus Schrift und Hintergrund prüft der Rauchtest `tests/e2e/erscheinungsbild.spec.ts` automatisch; eine neue Seite kommt dort in die Liste `pages`.
+
+## Schriften
+
+Alle kommen mit der Seite, nicht von fremden Servern.
+
+- **Playfair Display** (`--font-heading`): Überschriften.
+- **Montserrat** (`--font-text`): Text, Links, Fußzeile.
+- **Pinyon Script** (`--font-script`): nur im Logo.
+
+## Abstände
+
+`--space-xs` bis `--space-xl` (vom halben bis zum Vierfachen der normalen Schriftgröße) für Abstände zwischen Blöcken; `--measure` ist die größte Breite des Inhalts, damit Zeilen am Rechner nicht zu lang werden.
+
+## Aufteilung
+
+Jede Seite nutzt `src/layouts/Base.astro`; das bringt Kopf, Fußzeile und Stil mit.
+
+- **Startseite** (`<Base … home>`): hoher Sand-Kopf mit großem Logo.
+- **Alle anderen Seiten:** schmaler Sand-Kopf mit kleinem Logo, das zur Startseite führt.
+- Darunter der Inhalt auf Creme, unten die Fußzeile „Impressum · Datenschutz“ mit einer dünnen Karamell-Linie darüber.
+
+## Logo und Symbol im Tab
+
+Vorläufige Nachzeichnung (`src/components/Logo.astro`): Berg, „SKI CLUB“, „Piste & Prosecco“. Der Berg allein ist das Symbol im Browser-Tab (`/favicon.svg`). Das echte Logo ersetzt beides (#17).

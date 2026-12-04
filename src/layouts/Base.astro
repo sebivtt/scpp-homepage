@@ -1,12 +1,19 @@
 ---
 /**
- * Grundgerüst jeder Seite: Sprache, Titel, schlichter Stil (bis #4 den Vereinsstil bringt) und unten die Links
- * zu Impressum und Datenschutz (REC-03). Auch die Fehlerseite nutzt es, damit die Links dort nicht fehlen.
+ * Grundgerüst jeder Seite: Sprache, Titel, Erscheinungsbild des Vereins (NFA-04, Issue #4), Kopf mit Logo und unten
+ * die Links zu Impressum und Datenschutz (REC-03). Auch die Fehlerseite nutzt es, damit die Links dort nicht fehlen.
+ * Die Startseite hat einen hohen Kopf mit großem Logo; alle anderen Seiten einen schmalen, dessen Logo zur
+ * Startseite führt.
  */
+import Logo from '../components/Logo.astro';
+import '../styles/theme.css';
+
 interface Props {
   title: string;
+  /** Nur die Startseite setzt das: hoher Kopf, großes Logo ohne Link (es würde auf sich selbst zeigen). */
+  home?: boolean;
 }
-const { title } = Astro.props;
+const { title, home = false } = Astro.props;
 ---
 
 <!doctype html>
@@ -14,9 +21,21 @@ const { title } = Astro.props;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>{title}</title>
   </head>
   <body>
+    <header class:list={[home ? 'tall' : 'slim']}>
+      {
+        home ? (
+          <Logo size="large" />
+        ) : (
+          <a href="/">
+            <Logo size="small" />
+          </a>
+        )
+      }
+    </header>
     <main>
       <slot />
     </main>
@@ -26,26 +45,39 @@ const { title } = Astro.props;
   </body>
 </html>
 
-<style is:global>
-  /* Schlicht und mit Systemschrift, damit nichts von fremden Servern kommt (NFA-03). */
-  :root {
-    color-scheme: light dark;
-    font-family: system-ui, sans-serif;
-    line-height: 1.5;
+<style>
+  header {
+    display: flex;
+    justify-content: center;
+    background: var(--color-header);
   }
-  body {
-    margin: 0;
-    padding: 2rem 1rem;
+  .tall {
+    padding: var(--space-xl) var(--space-s);
+  }
+  .slim {
+    padding: var(--space-s);
+  }
+  header a {
+    display: block;
+    border-radius: 4px;
   }
   main,
   footer {
-    max-width: 40rem;
+    box-sizing: border-box;
+    max-width: var(--measure);
     margin: 0 auto;
+    padding-inline: var(--space-s);
     /* Lange Mail-Adressen brechen um, statt auf dem iPhone seitliches Wischen zu erzwingen. */
     overflow-wrap: anywhere;
   }
+  main {
+    padding-top: var(--space-l);
+  }
   footer {
-    margin-top: 3rem;
+    margin-top: var(--space-xl);
+    padding-block: var(--space-s) var(--space-l);
+    border-top: 1px solid var(--color-line);
     font-size: 0.9rem;
+    text-align: center;
   }
 </style>
