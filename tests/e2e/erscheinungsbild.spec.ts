@@ -169,3 +169,30 @@ test('Fußzeile hat eine dünne Karamell-Linie darüber', async ({ page }) => {
   await expect(footer).toHaveCSS('border-top-style', 'solid');
   await expect(footer).toHaveCSS('border-top-color', 'rgb(178, 133, 91)');
 });
+
+// Anmerkung aus der Vorschau (04.12.2026): „Impressum und Datenschutz sollte immer ganz unten auf der Seite sein,
+// egal wie lang oder kurz die Seite ist.“
+for (const [label, viewport] of [
+  ['iPhone', { width: 390, height: 844 }],
+  ['Rechner', { width: 1440, height: 900 }],
+] as const) {
+  test.describe(`Fußzeile in ${label}-Größe`, () => {
+    test.use({ viewport });
+
+    test('steht auf einer kurzen Seite ganz unten am Bildschirmrand', async ({ page }) => {
+      await page.goto('/');
+      const footer = await page.getByRole('contentinfo').boundingBox();
+      expect(Math.abs((footer?.y ?? 0) + (footer?.height ?? 0) - viewport.height)).toBeLessThanOrEqual(1);
+    });
+
+    test('steht auf einer langen Seite ganz unten nach dem Inhalt', async ({ page }) => {
+      await page.goto('/datenschutz');
+      const { footerBottom, pageHeight } = await page.evaluate(() => ({
+        footerBottom: document.querySelector('footer')!.getBoundingClientRect().bottom + window.scrollY,
+        pageHeight: document.documentElement.scrollHeight,
+      }));
+      expect(pageHeight).toBeGreaterThan(viewport.height);
+      expect(Math.abs(footerBottom - pageHeight)).toBeLessThanOrEqual(1);
+    });
+  });
+}
