@@ -54,6 +54,7 @@ test('Datenschutz nennt die Kontaktadresse für eine Löschung (S4)', async ({ p
   await page.goto('/datenschutz');
   const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
   await expect(bingo.getByRole('link', { name: 'kontakt@example.org' })).toHaveAttribute('href', 'mailto:kontakt@example.org');
+  await expect(bingo).toContainText('schreib an kontakt@example.org');
   await expect(page.getByRole('main')).toContainText('Aufsichtsbehörde');
 });
 
