@@ -1,0 +1,93 @@
+---
+// Datenschutzerklärung (REC-02, Issue #3) für die Vereinsseite und für Bingo; Bingo verlinkt auf diese feste Adresse.
+// Der Abschnitt „Bingo“ beschreibt den Stand zur Fahrt, wie er in sebivtt/bingo entschieden ist (auch was noch nicht
+// gebaut ist). Ändert sich dort, welche Daten wo und wie lange liegen, kommt vorher ein Issue hierher (sebivtt/bingo#44).
+import Base from '../layouts/Base.astro';
+import { legalDetails } from '../lib/legal.ts';
+
+const { name, email } = legalDetails();
+const mailto = `mailto:${email}`;
+const bingoAsOf = '04.12.2026';
+---
+
+<Base title="Datenschutz – Ski Club Piste&Prosecco">
+  <h1>Datenschutz</h1>
+  <p>
+    Hier steht, welche Daten die Seite des Ski Club Piste&amp;Prosecco und Bingo speichern, wo und wie lange, und
+    welche Rechte du hast.
+  </p>
+
+  <section>
+    <h2>Wer verantwortlich ist</h2>
+    <p>
+      Verantwortlich bin ich, {name}; die Anschrift steht im <a href="/impressum">Impressum</a>. Bei Fragen zum
+      Datenschutz schreib mir an <a href={mailto}>{email}</a>.
+    </p>
+  </section>
+
+  <section>
+    <h2>Vereinsseite</h2>
+    <ul>
+      <li>
+        Die Seite liegt bei Cloudflare, einem US-Unternehmen. Damit sie bei dir ankommt, verarbeitet Cloudflare technisch
+        deine IP-Adresse. Grund: mein berechtigtes Interesse, die Seite zuverlässig und sicher auszuliefern (Art. 6 Abs. 1
+        lit. f DSGVO). Ich selbst speichere keine Zugriffe.
+      </li>
+      <li>
+        Die Seite setzt keine Cookies, zählt keine Besucher und lädt nichts von fremden Servern; Schriften und Bilder
+        kommen mit der Seite.
+      </li>
+      <li>
+        Schreibst du an <a href={mailto}>{email}</a>, leitet Cloudflare deine Mail an mein persönliches Postfach weiter.
+        Ich nutze deine Adresse und Nachricht nur, um dir zu antworten, und lösche sie, wenn sie dafür nicht mehr nötig
+        sind. Grund: mein berechtigtes Interesse, Anfragen zu beantworten (Art. 6 Abs. 1 lit. f DSGVO).
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Bingo</h2>
+    <p>
+      Bingo (<code>bingo.scpisteundprosecco.de</code>) ist unser Spiel für die Fahrt. Dieser Abschnitt beschreibt Bingo,
+      wie es zur Fahrt läuft. Stand: {bingoAsOf}
+    </p>
+    <ul>
+      <li>
+        <strong>Was:</strong> Zum Anmelden deine Mail-Adresse; die siehst nur du. Deinen Anzeigenamen, deine Spielstände
+        und die Fotos und Videos, die du hochlädst, sehen alle Mitspieler deines Spiels. Grund: Ohne diese Angaben kannst
+        du nicht mitspielen (Art. 6 Abs. 1 lit. b DSGVO).
+      </li>
+      <li>
+        <strong>Wo:</strong> Daten, Fotos und Videos liegen bei Supabase in der Region Frankfurt. Die App selbst liefert
+        Cloudflare aus, wie die Vereinsseite. Die Anmelde-Mails verschickt Resend, ein US-Unternehmen, aus Irland; die
+        Liste der verschickten Mails mit deiner Adresse speichert Resend 30 Tage in den USA.
+      </li>
+      <li>
+        <strong>Im Browser:</strong> Bingo merkt sich in deinem Browser deine Anmeldung und hält einen Zwischenspeicher,
+        damit du auch ohne Netz spielen kannst. Beides ist technisch nötig, dafür brauchst du nicht einzuwilligen (§ 25
+        Abs. 2 Nr. 2 TDDDG).
+      </li>
+      <li>
+        <strong>Wie lange:</strong> Fotos und Videos werden 30 Tage nach Spielende gelöscht; bis dahin kannst du sie
+        herunterladen. Jede Nacht entsteht eine Sicherung ohne Fotos und Videos, nicht öffentlich bei Cloudflare; sie
+        wird nach 30 Tagen gelöscht. Mail-Adresse, Anzeigename und Spielstände bleiben, bis du um Löschung bittest.
+      </li>
+      <li>
+        <strong>Früher löschen:</strong> Möchtest du, dass ich deine Daten früher lösche, schreib an
+        <a href={mailto}>{email}</a>.
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Deine Rechte</h2>
+    <p>
+      Du kannst Auskunft über deine Daten verlangen, ihre Berichtigung, Löschung oder Einschränkung, der Verarbeitung
+      widersprechen und deine Daten in einem gängigen Format bekommen. Eine Mail an <a href={mailto}>{email}</a> genügt.
+    </p>
+    <p>
+      Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel bei der deines
+      Bundeslands.
+    </p>
+  </section>
+</Base>
