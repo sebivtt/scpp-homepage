@@ -241,3 +241,12 @@ test('in iPhone-Größe: Copyright oben, Impressum und Datenschutz darunter, bei
   expect(imprint.y).toBeGreaterThanOrEqual(copyright.y + copyright.height - 1);
   expect(Math.abs(imprint.x - copyright.x)).toBeLessThanOrEqual(1);
 });
+
+// Aus der unabhängigen Prüfung (B1): Das Symbol im Tab kann die Farbnamen der Seite nicht lesen und trägt Karamell
+// deshalb als festen Wert. Dieser Test merkt, wenn Karamell in src/styles/theme.css geändert wird und das Symbol nicht.
+test('Symbol im Browser-Tab hat dasselbe Karamell wie Logo und Linien', async ({ page, request }) => {
+  await page.goto('/');
+  const caramel = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--caramel').trim());
+  const svg = await (await request.get('/favicon.svg')).text();
+  expect(svg.toLowerCase()).toContain(`stroke="${caramel.toLowerCase()}"`);
+});
