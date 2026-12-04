@@ -54,7 +54,7 @@ Die Bezeichnungen der Knöpfe sind die vom Dezember 2026; die Dienste ändern si
 1. „Environments“ → „New environment“ → Name `preview` → „Configure environment“ → unter „Environment secrets“ „Add environment secret“: Name `CLOUDFLARE_API_TOKEN`, Wert aus Schritt A3.
 2. „Environments“ → „New environment“ → Name `production`. Unter „Deployment branches and tags“ „Selected branches and tags“ → „Add deployment branch or tag rule“ → `main`. Dann „Add environment secret“: Name `CLOUDFLARE_API_TOKEN`, Wert aus Schritt A4.
 3. „Secrets and variables“ → „Actions“ → „New repository secret“: Name `CLOUDFLARE_ACCOUNT_ID`, Wert aus Schritt A1.
-4. Empfohlen, wie bei Bingo: „Branches“ → „Add classic branch protection rule“ → Branch name pattern `main` → „Require a pull request before merging“ und „Require status checks to pass before merging“ mit der Prüfung `pruefen` → „Create“.
+4. Empfohlen, wie bei Bingo: „Branches“ → „Add classic branch protection rule“ → Branch name pattern `main` → „Require a pull request before merging“ anhaken und darunter den Haken bei **„Require approvals“ entfernen** (GitHub setzt ihn mit; Pull Requests laufen unter Sebastians Konto, und den eigenen kann niemand freigeben, #12) → „Require status checks to pass before merging“ mit der Prüfung `pruefen` → „Create“.
 
 Danach den Lauf „Vorschau“ des offenen Pull Requests neu starten („Actions“ → „Vorschau“ → „Re-run all jobs“).
 
