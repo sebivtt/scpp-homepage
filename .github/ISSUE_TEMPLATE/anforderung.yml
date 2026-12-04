@@ -1,0 +1,73 @@
+name: Neue Anforderung
+description: Die Vereinsseite soll etwas können, was bisher nicht vorgesehen ist.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Eine Anforderung pro Issue. Tut die Seite etwas Falsches, bitte die Vorlage **Fehler melden** nehmen.
+
+  - type: input
+    id: anforderungs_id
+    attributes:
+      label: Anforderungs-ID
+      description: Optional. Steht die Anforderung schon in `docs/anforderungen.md`? Dann die ID.
+      placeholder: INH-02
+
+  - type: textarea
+    id: wunsch
+    attributes:
+      label: Anforderung
+      description: Wer möchte was, und wozu? Am besten „Als … möchte ich …, damit …“.
+      placeholder: Als Mitglied möchte ich den Termin der nächsten Fahrt nachlesen, damit ich mir Urlaub nehmen kann.
+    validations:
+      required: true
+
+  - type: textarea
+    id: beispiel
+    attributes:
+      label: Beispiel
+      description: Optional. Ein konkreter Fall macht die Anforderung eindeutig.
+
+  - type: textarea
+    id: kriterien
+    attributes:
+      label: Akzeptanzkriterien
+      description: Woran erkennt man, dass sie erfüllt ist? Jedes Kriterium durch Ausprobieren prüfbar.
+      placeholder: |
+        - [ ] Auf der Startseite stehen Termin und Ort der nächsten Fahrt.
+        - [ ] Steht noch kein Termin fest, steht dort „Termin folgt“.
+    validations:
+      required: true
+
+  - type: textarea
+    id: verboten
+    attributes:
+      label: Wer darf das nicht?
+      description: Optional, aber wichtig bei Personendaten, Fotos oder Mail-Adressen.
+      placeholder: Echte Namen von Mitgliedern stehen nicht auf der Seite.
+
+  - type: textarea
+    id: abgrenzung
+    attributes:
+      label: Nicht Teil dieser Anforderung
+      description: Optional. Was ausdrücklich nicht dazugehört.
+
+  - type: textarea
+    id: offene_fragen
+    attributes:
+      label: Offene Fragen
+      description: Optional. Was ist fachlich noch zu entscheiden?
+
+  - type: dropdown
+    id: prioritaet
+    attributes:
+      label: Priorität
+      description: Wie in `docs/anforderungen.md`.
+      options:
+        - Muss (bis 31.01.2027)
+        - Soll (ohne festen Termin)
+        - Später
+        - Weiß nicht
+    validations:
+      required: true

@@ -1,0 +1,59 @@
+name: Fehler melden
+description: Die Seite tut etwas Falsches oder Unerwartetes.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ein Fehler pro Issue. **Keine echten Namen, Fotos oder Mail-Adressen** in Beschreibung oder Bildschirmfotos.
+
+  - type: textarea
+    id: verhalten
+    attributes:
+      label: Verhalten
+      description: Was passiert? Fehlermeldungen bitte wörtlich abschreiben.
+    validations:
+      required: true
+
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Schritte zum Nachstellen
+      description: So genau, dass jemand anderes den Fehler selbst sieht.
+      placeholder: |
+        1. scpisteundprosecco.de öffnen
+        2. unten auf „Impressum“ tippen
+        3. → Seite nicht gefunden
+    validations:
+      required: true
+
+  - type: textarea
+    id: erwartet
+    attributes:
+      label: Erwartetes Verhalten
+    validations:
+      required: true
+
+  - type: dropdown
+    id: auswirkung
+    attributes:
+      label: Auswirkung
+      options:
+        - Blockiert – Seite oder Impressum/Datenschutz nicht erreichbar
+        - Störend – es gibt einen Umweg
+        - Schönheitsfehler
+    validations:
+      required: true
+
+  - type: input
+    id: umgebung
+    attributes:
+      label: Wo getestet
+      description: Optional. Gerät und Browser?
+      placeholder: iPhone 15, Safari
+
+  - type: textarea
+    id: anhaenge
+    attributes:
+      label: Bildschirmfotos und Hinweise
+      description: Optional. Bilder hier hineinziehen.

@@ -1,0 +1,4 @@
+# Ohne Schreibrecht gibt es auf GitHub nur die beiden Vorlagen, damit Fehler
+# und Anforderungen immer gleich aufgebaut sind. Über die Schnittstelle angelegte
+# Issues (z. B. von der KI) folgen den Vorlagen von Hand (Skill `issue-anlegen`).
+blank_issues_enabled: false

@@ -1,0 +1,48 @@
+# Regeln für die Entwicklung
+
+Diese Regeln gelten für jede Änderung, egal ob von Menschen oder KI. Dieselbe schlanke Fassung wie in `sebivtt/bingo`, ohne die Teile zur Datenbank, vereinbart am 04.12.2026 (`docs/entscheidungen.md`). Was ein Programm prüfen kann, prüft GitHub bei jeder Änderung automatisch, sobald es Code gibt; die übrigen Regeln sind mit „(Review)“ markiert.
+
+## 1. Sprache
+
+- **Code auf Englisch:** Namen von Variablen, Funktionen, Komponenten und Dateien. Ausnahme: Adressen der Seiten (z. B. `/impressum`) und Texte auf der Seite sind deutsch.
+- **Erklärungen auf Deutsch:** Kommentare, Dokumentation, Commit-Nachrichten, Pull Requests, Texte auf der Seite.
+- Fachbegriffe nach dem Glossar am Ende von `docs/anforderungen.md`. (Review)
+
+## 2. Verständlichkeit
+
+- **Kommentare erklären das Warum, nicht das Was.** (Review)
+- **Jede exportierte Funktion und Komponente hat einen Doc-Kommentar:** ein Satz, was sie tut, dazu nicht offensichtliche Regeln oder Grenzfälle. (Review)
+- Funktionen bleiben überschaubar; kein auskommentierter Code; kein `console.log`; Fehler gezielt behandeln, nie still verschlucken. (automatisch per Linter: Funktionslänge, `console.log`, leere `catch`-Blöcke; Rest: Review)
+- TypeScript im strengen Modus; `any` und Unterdrückungen nur mit Begründung im Kommentar. (automatisch)
+
+## 3. Korrektheit und Tests
+
+- **Jede Regel, die Besucher sehen, hat einen Test**, der sie in Alltagssprache benennt, z. B. `Impressum ist von jeder Seite aus verlinkt`. (Review)
+- **Erst der Test, dann der Code.** Ein neuer Test muss vor der Änderung fehlschlagen, und zwar aus dem richtigen Grund; ein leeres Gerüst darf davor stehen. Ändert ein Pull Request Code, kommen die Tests als eigener Commit vor dem Code, und die Beschreibung nennt dessen Kennung. *Code* ist jede Datei außer unter `docs/`, `tests/`, `.github/ISSUE_TEMPLATE/` und außer `*.md`; reine Textänderungen an Inhalten (`src/content/`) brauchen keinen Test. (Review)
+- **Bestehende Tests werden nur geändert oder gelöscht, wenn sich die zugehörige Anforderung geändert hat**, und der Pull Request nennt das. Schlägt ein alter Test fehl, wird der Code repariert, nicht der Test. Eine Prüfbedingung wird nie gelockert, um einen Lauf grün zu bekommen. (Review)
+- **Rauchtest im Browser** für jede neue Seite, in der Größe eines iPhones und mit WebKit (der Browser-Technik von Safari). (Review)
+
+## 4. Datenschutz
+
+- **Nichts von fremden Servern:** Schriften, Bilder, Symbole und Skripte kommen mit der Seite. Keine Cookies, keine Besucherzählung, keine eingebetteten Dienste (Karten, Videos, Formulare anderer Anbieter) ohne Klärung im Issue und Abschnitt in der Datenschutzseite. (automatisch: ein Rauchtest meldet jede Anfrage an eine fremde Adresse)
+- **Keine Personendaten im Repo.** Name und Anschrift für Impressum und Datenschutz kommen beim Bauen aus den Einstellungen bei GitHub; ins Repo kommen nur erkennbar erfundene Werte (`.env.example`). (Review)
+- **Keine Schlüssel im Code.** Zugangsdaten stehen in `.env`-Dateien, die `.gitignore` heraushält, oder in den Einstellungen bei GitHub. (Review)
+- Keine echten Fotos von Personen ohne deren Einwilligung; geklärt wird das im Issue. (Review)
+
+## 5. Abhängigkeiten
+
+- **Neue Pakete nur mit Begründung im Pull Request:** Wofür, warum nicht selbst gelöst, wird es gepflegt, welche Lizenz? (Review)
+- Feste Fassungen in `package-lock.json`, nie von Hand bearbeitet. Pakete mit bekannten Sicherheitslücken blockieren die Übernahme. (automatisch, `npm audit`)
+
+## 6. Pull Requests
+
+- **Klein und thematisch:** ein Issue, ein Pull Request. (Review)
+- **Nur grüne Pull Requests werden übernommen.** Alle Prüfungen auf GitHub müssen für den letzten Stand grün sein. (automatisch, sobald Sebastian den Zweigschutz einrichtet; sonst Review)
+- Die Beschreibung folgt der Vorlage (`.github/pull_request_template.md`) und beginnt mit „Für Sebastian“: höchstens fünf Zeilen, was sich ändert, was er ansehen sollte und was offen ist. (Review)
+- **Neue Regeln und Entscheidungen** stehen in `docs/entscheidungen.md`, mit Datum. Änderungen an `docs/anforderungen.md` nur mit Sebastians Zustimmung. (Review)
+
+## 7. Die Pfadfinderregel
+
+> Hinterlasse den Code besser, als du ihn vorgefunden hast.
+
+Wer eine bestehende Funktion ändert, ergänzt dabei ihren Doc-Kommentar, entfernt toten Code daneben und schreibt einen Test, falls keiner existiert.
