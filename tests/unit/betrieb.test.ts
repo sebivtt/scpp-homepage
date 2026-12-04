@@ -114,6 +114,11 @@ describe('Hosting bei Cloudflare', () => {
     assert.equal(wrangler().preview_urls, true);
   });
 
+  it('/impressum und /datenschutz antworten ohne Umweg über einen Schrägstrich am Ende (Bingo verlinkt darauf, #3)', () => {
+    // Cloudflare leitet bei Ordnern (impressum/index.html) /impressum auf /impressum/ um; bei impressum.html nicht.
+    assert.match(read('astro.config.mjs'), /build:\s*\{\s*format:\s*'file'/);
+  });
+
   it('liefert die gebaute Seite aus, zeigt bei unbekannten Pfaden die Fehlerseite und prüft vorher auf www', () => {
     assert.equal(wrangler().main, 'src/worker.ts');
     assert.deepEqual(wrangler().assets, {
