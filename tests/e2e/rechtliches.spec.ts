@@ -45,7 +45,7 @@ test('Datenschutz erklärt Bingo: was, wo, wie lange, mit Stand-Datum (S3)', asy
   await expect(page.getByRole('heading', { level: 2, name: 'Vereinsseite' })).toBeVisible();
   const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
   await expect(bingo).toContainText(/Stand: \d{2}\.\d{2}\.\d{4}/);
-  for (const text of ['Supabase', 'Frankfurt', 'Resend', 'Irland', 'USA', '30 Tage nach Spielende', 'Anzeigename']) {
+  for (const text of ['Supabase', 'Frankfurt', 'Resend', 'Irland', 'USA', '30 Tage nach Spielende', 'Anzeigename', 'IP-Adresse und Browser', 'Erinnerungsmails']) {
     await expect(bingo).toContainText(text);
   }
 });
