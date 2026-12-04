@@ -38,7 +38,7 @@ Jede Seite nutzt `src/layouts/Base.astro`; das bringt Kopf, Fußzeile und Stil m
 
 - **Startseite** (`<Base … home>`): hoher Sand-Kopf mit großem Logo.
 - **Alle anderen Seiten:** schmaler Sand-Kopf mit kleinem Logo, das zur Startseite führt.
-- Darunter der Inhalt auf Creme, unten die Fußzeile „Impressum · Datenschutz“ mit einer dünnen Karamell-Linie darüber. Sie steht immer ganz unten, auch wenn die Seite kürzer als der Bildschirm ist.
+- Darunter der Inhalt auf Creme, unten die Fußzeile mit einer dünnen Karamell-Linie darüber: links „© 2026 Ski Club Piste&Prosecco“, rechts „Impressum · Datenschutz“; reicht der Platz nicht (iPhone), untereinander und linksbündig. Sie steht immer ganz unten, auch wenn die Seite kürzer als der Bildschirm ist.
 
 ## Logo und Symbol im Tab
 

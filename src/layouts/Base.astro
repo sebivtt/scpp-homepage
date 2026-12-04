@@ -1,7 +1,7 @@
 ---
 /**
  * Grundgerüst jeder Seite: Sprache, Titel, Erscheinungsbild des Vereins (NFA-04, Issue #4), Kopf mit Logo und unten
- * die Links zu Impressum und Datenschutz (REC-03). Auch die Fehlerseite nutzt es, damit die Links dort nicht fehlen.
+ * die Links zu Impressum und Datenschutz (REC-03) neben dem Copyright-Hinweis. Auch die Fehlerseite nutzt es, damit die Links dort nicht fehlen.
  * Die Startseite hat einen hohen Kopf mit großem Logo; alle anderen Seiten einen schmalen, dessen Logo zur
  * Startseite führt.
  */
@@ -40,7 +40,9 @@ const { title, home = false } = Astro.props;
       <slot />
     </main>
     <footer>
-      <a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a>
+      <!-- Festes Jahr der ersten Veröffentlichung, kein laufendes (Issue #4, F7). -->
+      <span>© 2026 Ski Club Piste&amp;Prosecco</span>
+      <span><a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a></span>
     </footer>
   </body>
 </html>
@@ -89,6 +91,10 @@ const { title, home = false } = Astro.props;
     padding-block: var(--space-s) var(--space-l);
     border-top: 1px solid var(--color-line);
     font-size: 0.9rem;
-    text-align: center;
+    /* Copyright links, Links rechts; reicht der Platz nicht, rutschen die Links linksbündig darunter (Issue #4, F8). */
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-xs) var(--space-m);
   }
 </style>
