@@ -27,7 +27,7 @@ Vorschauen sind für alle erreichbar, die die Adresse kennen.
 
 Alle Schlüssel trägt Sebastian selbst ein; sie stehen nur bei Cloudflare und als Geheimnisse bei GitHub, nie im Repo.
 
-GitHub hat zwei **Umgebungen** (Sammlungen von Geheimnissen): `preview` für Vorschauen und `production` für das Veröffentlichen. `production` gibt GitHub nur an Abläufe auf `main` heraus. Wie bei Bingo könnte der Cloudflare-Token der Vorschau technisch auch die echte Seite austauschen (Cloudflare trennt das Hochladen einer Vorschau nicht vom Veröffentlichen); das verhindern die Tests in `tests/unit/betrieb.test.ts` und die Prüfung jedes Pull Requests.
+GitHub hat zwei **Umgebungen** (Sammlungen von Geheimnissen): `preview` für Vorschauen und `production` für das Veröffentlichen. `production` gibt GitHub nur an Abläufe auf `main` heraus. Grenze, wie bei Bingo: Der Cloudflare-Token der Vorschau gilt für das ganze Konto und könnte technisch auch die echte Seite oder Bingo austauschen (Cloudflare trennt das Hochladen einer Vorschau nicht vom Veröffentlichen). Ein Pull Request führt seine eigene Fassung des Ablaufs „Vorschau“ aus, noch bevor jemand ihn prüft. Der eigentliche Schutz ist deshalb, dass nur Sebastian und von ihm freigeschaltete Mitpflegende Zweige in diesem Repo anlegen dürfen; die Tests in `tests/unit/betrieb.test.ts` fangen nur versehentliche Änderungen ab.
 
 | Geheimnis | Wo bei GitHub | Woher | Wofür |
 |---|---|---|---|
@@ -46,7 +46,8 @@ Die Bezeichnungen der Knöpfe sind die vom Dezember 2026; die Dienste ändern si
 2. „Erstellen“ → „Worker“ → „Hello World“ → Name `scpp-homepage` → „Bereitstellen“. Danach im Worker `scpp-homepage` → „Einstellungen“ → „Domains und Routen“ → „Vorschau-URLs“ einschalten. (Die Vorschau braucht einen vorhandenen Worker; die erste Veröffentlichung ersetzt „Hello World“ durch die Seite.)
 3. **Token für Vorschauen:** Oben rechts aufs Profil → „Profil“ → „API-Token“ → „Token erstellen“ → ganz unten „Benutzerdefiniertes Token erstellen“. Name `scpp-homepage-vorschau`. Berechtigung: „Konto“ → „Workers-Skripte“ → „Bearbeiten“. Kontoressourcen: das eigene Konto. Keine Zonen. „Weiter zur Übersicht“ → „Token erstellen“ → den Token kopieren; er wird nur einmal angezeigt. Gleich in Schritt B1 eintragen.
 4. **Token fürs Veröffentlichen:** wieder „Token erstellen“ → Vorlage „Cloudflare Workers bearbeiten“. Name `scpp-homepage-veroeffentlichen`. Bei „Kontoressourcen“ das eigene Konto, bei „Zonenressourcen“ „Bestimmte Zone“ → `scpisteundprosecco.de`. Unter „Berechtigungen“ eine Zeile ergänzen: „Zone“ → „DNS“ → „Bearbeiten“ (damit Cloudflare die Einträge für die Hauptadresse und `www` selbst anlegen kann). „Weiter zur Übersicht“ → „Token erstellen“ → kopieren und gleich in Schritt B2 eintragen.
-5. Links „Domains“ (bzw. die Adresse wählen) → „DNS“ → „Einträge“: Es darf noch **keinen** Eintrag vom Typ `A`, `AAAA` oder `CNAME` mit dem Namen `scpisteundprosecco.de` (bzw. `@`) oder `www` geben; sonst scheitert die erste Veröffentlichung. Die Einträge von Resend (`send`, `resend._domainkey`) und für Bingo bleiben, wie sie sind.
+5. Links „Domains“ (bzw. die Adresse wählen) → „DNS“ → „Einträge“ nachsehen: Gibt es schon einen Eintrag vom Typ `A`, `AAAA` oder `CNAME` mit dem Namen `scpisteundprosecco.de` (bzw. `@`) oder `www`, **ersetzt die erste Veröffentlichung ihn ohne Rückfrage**. Steht dort etwas, das du noch brauchst, der KI Bescheid sagen, bevor der Pull Request übernommen wird. Die Einträge von Resend (`send`, `resend._domainkey`) und für Bingo (`bingo`) bleiben unberührt.
+6. Links „SSL/TLS“ → „Edge-Zertifikate“ → „Immer HTTPS verwenden“ einschalten, damit auch `http://scpisteundprosecco.de` verschlüsselt geöffnet wird. (Für `www` erledigt das schon `src/worker.ts`.)
 
 **B. GitHub** (im Repo `sebivtt/scpp-homepage` → „Settings“)
 
@@ -61,5 +62,5 @@ Danach den Lauf „Vorschau“ des offenen Pull Requests neu starten („Actions
 
 - **Vorschau scheitert bei „Vorschau-Adresse prüfen“:** Meist sind beim Worker die Vorschau-Adressen ausgeschaltet (Schritt A2). Einschalten, dann den Lauf neu starten.
 - **Vorschau oder Veröffentlichen scheitert bei „hochladen“ mit „Authentication error“:** Token oder Account ID falsch oder in der falschen Umgebung (Schritte B1–B3). Bei Cloudflare einen neuen Token anlegen und eintragen.
-- **Veröffentlichen scheitert mit einer Meldung zu „custom domain“ oder „DNS record“:** Es gibt schon einen Eintrag für die Hauptadresse oder `www` (Schritt A5). Den Eintrag bei Cloudflare löschen, dann den Lauf neu starten.
+- **Veröffentlichen scheitert mit „Publishing to Custom Domain … was skipped“:** Der Token fürs Veröffentlichen darf die Einträge der Adresse nicht ändern. Schritt A4 prüfen (Zeile „Zone“ → „DNS“ → „Bearbeiten“, Zone `scpisteundprosecco.de`), dann den Lauf neu starten.
 - **Die Seite zeigt nach dem Veröffentlichen noch „Hello World“ oder einen alten Stand:** einige Minuten warten, dann im Browser neu laden. Hilft das nicht, unter „Actions“ → „Veröffentlichen“ nachsehen, ob der Lauf grün ist; ein übersprungener Lauf („Übersprungen: main ist inzwischen bei …“) ist in Ordnung.
