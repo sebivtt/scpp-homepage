@@ -1,0 +1,24 @@
+// Hosting bei Cloudflare (Issue #2). Wo was läuft und warum: docs/betrieb.md.
+// Die Seite ist eine Sammlung von Dateien (Ordner dist nach `npm run build`); davor sitzt nur src/worker.ts für die www-Umleitung.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "scpp-homepage",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-20",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Unbekannte Pfade zeigen die Fehlerseite (src/pages/404.astro) mit Status 404.
+    "not_found_handling": "404-page",
+    // Erst das Programm, damit www auch bei vorhandenen Dateien umgeleitet wird.
+    "run_worker_first": true
+  },
+  // Im Betrieb nur unter der eigenen Adresse, nicht zusätzlich unter workers.dev.
+  "workers_dev": false,
+  // Vorschauen je Pull Request bekommen eigene Adressen unter workers.dev (pr-<nummer>-scpp-homepage.scpisteundprosecco.workers.dev).
+  "preview_urls": true,
+  "routes": [
+    { "pattern": "scpisteundprosecco.de", "custom_domain": true },
+    { "pattern": "www.scpisteundprosecco.de", "custom_domain": true }
+  ]
+}

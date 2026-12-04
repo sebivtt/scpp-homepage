@@ -4,11 +4,46 @@ Die Website des Ski Club Piste&Prosecco unter `scpisteundprosecco.de`: Infos zum
 
 ## Stand
 
-Vorklärung abgeschlossen (04.12.2026). Ziel: Grundgerüst mit Impressum und Datenschutz online bis **31.01.2027**, Meilenstein „Start Vereinsseite“ auf GitHub. Stil und Inhalte folgen danach.
+Vorklärung abgeschlossen (04.12.2026). Technisches Grundgerüst mit Platzhalter-Startseite, Prüfungen, Vorschau und Veröffentlichen (#2). Ziel: Grundgerüst mit Impressum und Datenschutz online bis **31.01.2027**, Meilenstein „Start Vereinsseite“ auf GitHub. Stil und Inhalte folgen danach.
 
 ## Wo was steht
 
 - `docs/anforderungen.md`: was die Seite können muss
 - `docs/entscheidungen.md`: was warum entschieden ist
+- `docs/betrieb.md`: wo die Seite läuft, Schlüssel, Einrichten, Fehlerhilfe
 - `CLAUDE.md` und `CONTRIBUTING.md`: Arbeitsregeln
 - `.claude/skills/`: Handgriffe für Claude Code (`grill-me`, `issue-anlegen`, `vorschau`)
+
+## Seite lokal auf dem Mac starten
+
+Freiwillig: Ausprobieren geht einfacher über die Vorschau-Adresse jedes Pull Requests (`docs/betrieb.md`). Jeder Schritt ist genau ein Befehl im Programm „Terminal“.
+
+**Einmalig vorbereiten** (Voraussetzung: [Homebrew](https://brew.sh/); Node.js ist schon da, wenn Bingo lokal läuft)
+
+1. Node.js installieren (das Werkzeug, mit dem die Seite gebaut wird). Am Ende erscheint wieder die Eingabezeile:
+   ```bash
+   brew install node
+   ```
+2. In den Ordner des Projekts wechseln (Pfad anpassen, falls das Projekt woanders liegt):
+   ```bash
+   cd ~/Entwicklung/SCPP-Homepage
+   ```
+3. Die Pakete laden. Am Ende steht „found 0 vulnerabilities“:
+   ```bash
+   npm install
+   ```
+
+**Jedes Mal**
+
+1. Die Seite starten. Danach steht dort eine Adresse wie `http://localhost:4321/`:
+   ```bash
+   npm run dev
+   ```
+2. Die Adresse im Browser öffnen. Zu sehen ist die Überschrift „Ski Club Piste&Prosecco“ und der Satz „Hier entsteht unsere Vereinsseite.“
+3. Zum Beenden im Terminal `ctrl` + `C` drücken.
+
+**Tests lokal ausführen** (für die Entwicklung; GitHub macht das bei jedem Pull Request ohnehin)
+
+- `npm run check`, `npm run lint`: Typprüfung und Linter
+- `npm test`: Tests zur www-Umleitung und zu den Abläufen
+- `npx playwright install webkit`, dann `npm run test:e2e`: Rauchtests mit WebKit in iPhone-Größe

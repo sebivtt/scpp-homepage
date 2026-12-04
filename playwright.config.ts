@@ -17,8 +17,10 @@ export default defineConfig({
     },
   ],
   // Gegen den Bau statt gegen den Entwicklungsserver, damit genau das geprüft wird, was veröffentlicht wird.
+  // `--ignore-lock` hält den Server im Vordergrund; sonst startet Astro ihn unter einer KI im Hintergrund,
+  // und Playwright hält ihn für abgestürzt.
   webServer: {
-    command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 4321',
+    command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 4321 --ignore-lock',
     url: 'http://127.0.0.1:4321',
     reuseExistingServer: !process.env.CI,
   },

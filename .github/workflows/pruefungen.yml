@@ -1,0 +1,38 @@
+# Automatische Prüfungen bei jedem Pull Request und auf main (CONTRIBUTING.md, Issue #2).
+name: Prüfungen
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Sicherheitslücken in Paketen
+        run: npm audit --audit-level=low
+      - name: Typprüfung
+        run: npm run check
+      - name: Linter
+        run: npm run lint
+      - name: Tests (www-Umleitung, Abläufe)
+        run: npm test
+      - name: WebKit für Playwright
+        run: npx playwright install --with-deps webkit
+      - name: Rauchtests mit WebKit in iPhone-Größe
+        run: npm run test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
