@@ -16,7 +16,7 @@
   --sand: #ebe0d1;
   --cream: #faf8f2;
   --ink: #545454; /* auf Creme 7,1, auf Sand 5,8 */
-  --caramel: #b2855b; /* auf Creme nur 3,1: Logo, Linien, nie für normale Schrift */
+  --caramel: #b2855b; /* auf Creme nur 3,1: Logo, Linien, nie für normale Schrift; auch in src/lib/logo.ts (Symbol im Tab) */
   --caramel-dark: #8a6440; /* auf Creme 5,0; auf Sand nur 4,1, dort nicht für Schrift */
 
   /* Rollen: Seiten verwenden nur diese Namen, damit hell und dunkel an einer Stelle umschalten. */

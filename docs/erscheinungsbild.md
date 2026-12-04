@@ -1,6 +1,6 @@
 # Erscheinungsbild
 
-Wie die Vereinsseite aussieht (NFA-04, Issue #4), damit neue Seiten und Inhalte (#5, #6, #7) gleich dazu passen. Die Werte selbst stehen nur in `src/styles/theme.css`; hier steht, wofür sie da sind. Warum es so ist: `docs/entscheidungen.md`, 04.12.2026, „Erscheinungsbild (#4)“.
+Wie die Vereinsseite aussieht (NFA-04, Issue #4), damit neue Seiten und Inhalte (#5, #6, #7) gleich dazu passen. Die Werte selbst stehen nur in `src/styles/theme.css`; hier steht, wofür sie da sind. Einzige Ausnahme: Das Symbol im Browser-Tab (`src/lib/logo.ts`) trägt Karamell als festen Wert, weil eine eigene Bilddatei die Farbnamen der Seite nicht lesen kann; ein Test prüft, dass beide gleich sind. Warum es so ist: `docs/entscheidungen.md`, 04.12.2026, „Erscheinungsbild (#4)“.
 
 ## Farben
 

@@ -14,6 +14,7 @@ export const MOUNTAIN_SNOW = 'M107 31 L114 37 L120 31 L126 37 L133 31';
 export function faviconSvg(): string {
   return [
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="24 -48 192 192">',
+    // Gleich --caramel in src/styles/theme.css: Eine eigene SVG-Datei kann die Farbnamen der Seite nicht lesen.
     '<g fill="none" stroke="#b2855b" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">',
     `<path d="${MOUNTAIN_OUTLINE}"/>`,
     '</g>',
