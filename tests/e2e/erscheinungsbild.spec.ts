@@ -196,3 +196,48 @@ for (const [label, viewport] of [
     });
   });
 }
+
+// Nachtrag aus der Vorschau (Issue #4, F7 und F8, 04.12.2026): Copyright-Hinweis links, Links rechts;
+// reicht der Platz nicht, untereinander: Hinweis oben, Links darunter, beide linksbündig.
+for (const path of pages) {
+  test(`${path}: Fußzeile zeigt den Copyright-Hinweis`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByRole('contentinfo').getByText('© 2026 Ski Club Piste&Prosecco', { exact: true })).toBeVisible();
+  });
+}
+
+/** Lage von Copyright-Hinweis und den beiden Links in der Fußzeile. */
+async function footerBoxes(page: Page) {
+  const footer = page.getByRole('contentinfo');
+  const box = async (locator: ReturnType<Page['locator']>) => {
+    const found = await locator.boundingBox({ timeout: 5000 });
+    if (!found) throw new Error('Element der Fußzeile nicht sichtbar');
+    return found;
+  };
+  return {
+    footer: await box(footer),
+    copyright: await box(footer.getByText('© 2026 Ski Club Piste&Prosecco', { exact: true })),
+    imprint: await box(footer.getByRole('link', { name: 'Impressum' })),
+    privacy: await box(footer.getByRole('link', { name: 'Datenschutz' })),
+  };
+}
+
+test.describe('Fußzeile in Rechner-Größe', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('Copyright links, Impressum und Datenschutz rechts in derselben Zeile', async ({ page }) => {
+    await page.goto('/');
+    const { footer, copyright, imprint, privacy } = await footerBoxes(page);
+    const padding = await page.getByRole('contentinfo').evaluate((element) => parseFloat(getComputedStyle(element).paddingLeft));
+    expect(Math.abs(copyright.x - (footer.x + padding))).toBeLessThanOrEqual(1);
+    expect(Math.abs(privacy.x + privacy.width - (footer.x + footer.width - padding))).toBeLessThanOrEqual(1);
+    expect(Math.abs(copyright.y + copyright.height / 2 - (imprint.y + imprint.height / 2))).toBeLessThanOrEqual(2);
+  });
+});
+
+test('in iPhone-Größe: Copyright oben, Impressum und Datenschutz darunter, beide linksbündig', async ({ page }) => {
+  await page.goto('/');
+  const { copyright, imprint } = await footerBoxes(page);
+  expect(imprint.y).toBeGreaterThanOrEqual(copyright.y + copyright.height - 1);
+  expect(Math.abs(imprint.x - copyright.x)).toBeLessThanOrEqual(1);
+});
