@@ -1,4 +1,4 @@
-<!-- In Alltagssprache schreiben. Sebastian liest den Code nicht; diese Beschreibung ist seine Prüfgrundlage (CONTRIBUTING.md, Abschnitt 7). -->
+<!-- In Alltagssprache schreiben. Sebastian liest den Code nicht; diese Beschreibung ist seine Prüfgrundlage (CONTRIBUTING.md, Abschnitt 6). -->
 
 ## Für Sebastian
 
