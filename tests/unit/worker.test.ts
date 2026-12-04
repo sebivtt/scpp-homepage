@@ -28,6 +28,13 @@ describe('Weiterleitung von www', () => {
     assert.deepEqual(requested, []);
   });
 
+  it('www ohne Verschlüsselung (http) leitet auf die verschlüsselte Hauptadresse (https) um', async () => {
+    const { env } = fakeAssets();
+    const response = await worker.fetch(new Request('http://www.scpisteundprosecco.de/'), env);
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get('location'), 'https://scpisteundprosecco.de/');
+  });
+
   it('die Hauptadresse zeigt die Seite ohne Umleitung', async () => {
     const { env, requested } = fakeAssets();
     const response = await worker.fetch(new Request('https://scpisteundprosecco.de/'), env);
