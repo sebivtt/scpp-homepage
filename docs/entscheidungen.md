@@ -58,3 +58,14 @@ Geklärt mit `grill-me` am 04.12.2026; Fragen und Antworten im Issue #3, Komment
 2. **Nur das Veröffentlichen verlangt die Angaben** (`IMPRINT_REQUIRED`): Fehlt dort eine, bricht der Bau mit ihrem Namen ab, bevor etwas hochgeladen wird; die bisherige Seite bleibt online. Jeder andere Bau setzt erfundene Angaben ein. So kann keine Vorschau echte Angaben zeigen und keine echte Seite erfundene.
 3. **Die Links „Impressum · Datenschutz“ stehen im gemeinsamen Grundgerüst der Seiten** (`src/layouts/Base.astro`), damit jede neue Seite und die Fehlerseite sie ohne eigenes Zutun haben.
 
+
+## 2026-12-04 Erscheinungsbild (#4)
+
+Geklärt mit `grill-me` am 04.12.2026; Fragen und Antworten im Issue #4, Kommentar „Protokoll der Klärung (04.12.2026)“. Farben, Schriften und Aufteilung stehen im Issue; die Beschreibung für weitere Seiten in `docs/erscheinungsbild.md`. NFA-04 hat dabei den Wortlaut aus dem Issue bekommen (von Sebastian freigegeben).
+
+### Technik
+
+1. **Farben, Schriften und Abstände stehen nur in `src/styles/theme.css`**, als benannte Rollen (z. B. `--color-link`). Seiten verwenden nur diese Namen. So schaltet die dunkle Darstellung an einer Stelle um, und eine spätere Anpassung durch die Design-Kollegin ändert nur diese Datei.
+2. **Schriften als npm-Pakete von Fontsource** (`@fontsource-variable/playfair-display`, `@fontsource-variable/montserrat`, `@fontsource/pinyon-script`, Lizenz SIL Open Font License). Astro legt die Schriftdateien beim Bauen in die Seite; Besucher laden sie von unserer Adresse (NFA-03). Gewählt statt eines Downloads beim Bauen (Schriftfunktion von Astro), weil die Fassung so in `package-lock.json` feststeht, `npm audit` sie prüft und der Bau ohne fremden Server auskommt.
+3. **Das Logo ist eine Zeichnung im Code** (`src/components/Logo.astro`), keine Bilddatei. Der Berg steht nur in `src/lib/logo.ts`; daraus entsteht auch das Symbol im Browser-Tab (`/favicon.svg`). Das echte Logo ersetzt beides (#17).
+4. **Kontrast prüft ein Rauchtest an den fertigen Seiten** (`tests/e2e/erscheinungsbild.spec.ts`): Er rechnet für jeden sichtbaren Text, hell und dunkel, Schriftfarbe gegen Hintergrund nach. So fallen auch Paare auf, die erst durch eine neue Seite entstehen.

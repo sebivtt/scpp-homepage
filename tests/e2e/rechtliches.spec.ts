@@ -4,10 +4,13 @@ import { expect, test, type Page } from '@playwright/test';
 
 const pages = ['/impressum', '/datenschutz'];
 
-/** Prüft, dass unten auf der Seite „Impressum · Datenschutz“ steht und beide Links zur richtigen Adresse führen. */
+/**
+ * Prüft, dass unten auf der Seite „Impressum · Datenschutz“ steht und beide Links zur richtigen Adresse führen.
+ * Seit #4 steht daneben der Copyright-Hinweis; deshalb nur „enthält“ statt des ganzen Texts (Issue #4, 04.12.2026).
+ */
 async function expectLegalFooter(page: Page) {
   const footer = page.getByRole('contentinfo');
-  await expect(footer).toHaveText('Impressum · Datenschutz');
+  await expect(footer).toContainText('Impressum · Datenschutz');
   await expect(footer.getByRole('link', { name: 'Impressum' })).toHaveAttribute('href', '/impressum');
   await expect(footer.getByRole('link', { name: 'Datenschutz' })).toHaveAttribute('href', '/datenschutz');
 }

@@ -1,0 +1,51 @@
+---
+/**
+ * Vorläufiges Vereinslogo als Zeichnung (Issue #4): Berg, „SKI CLUB“ und „Piste & Prosecco“ in Pinyon Script.
+ * Die Farbe kommt aus `--color-logo`, damit es hell und dunkel passt. Das echte Logo ersetzt es später (#17).
+ * Für Vorleseprogramme ist es ein Bild mit dem Vereinsnamen; die Schriftzüge darin werden nicht einzeln vorgelesen.
+ */
+import { MOUNTAIN_OUTLINE, MOUNTAIN_SNOW } from '../lib/logo.ts';
+
+interface Props {
+  /** Breite im Kopf: groß auf der Startseite, klein auf allen anderen Seiten. */
+  size: 'large' | 'small';
+}
+const { size } = Astro.props;
+---
+
+<svg class:list={['logo', size]} viewBox="0 0 240 160" role="img" aria-label="Ski Club Piste&Prosecco">
+  <g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d={MOUNTAIN_OUTLINE}></path>
+    <path d={MOUNTAIN_SNOW}></path>
+  </g>
+  <text class="club" x="123" y="104" text-anchor="middle">SKI CLUB</text>
+  <text class="name" x="120" y="142" text-anchor="middle">Piste &amp; Prosecco</text>
+</svg>
+
+<style>
+  .logo {
+    display: block;
+    height: auto;
+    max-width: 100%;
+    color: var(--color-logo);
+  }
+  .large {
+    width: 20rem;
+  }
+  .small {
+    width: 8.5rem;
+  }
+  text {
+    fill: currentColor;
+  }
+  .club {
+    font-family: var(--font-text);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.35em;
+  }
+  .name {
+    font-family: var(--font-script);
+    font-size: 30px;
+  }
+</style>
