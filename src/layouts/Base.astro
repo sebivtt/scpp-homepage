@@ -61,9 +61,20 @@ const { title, home = false } = Astro.props;
     display: block;
     border-radius: 4px;
   }
+  /* Die Fußzeile steht immer ganz unten, auch wenn die Seite kürzer als der Bildschirm ist (Vorschau zu #4). */
+  body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  main {
+    flex: 1;
+  }
   main,
   footer {
     box-sizing: border-box;
+    width: 100%;
     max-width: var(--measure);
     margin: 0 auto;
     padding-inline: var(--space-s);
