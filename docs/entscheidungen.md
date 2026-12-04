@@ -39,3 +39,22 @@ Von der KI ergänzt und von Sebastian mit der Zusammenfassung bestätigt: Techni
 ### Arbeitsweise
 
 Dieselben Regeln wie in `sebivtt/bingo` (`CLAUDE.md`, `CONTRIBUTING.md`, Sperren für die KI in `.claude/`, Skills `grill-me`, `issue-anlegen`, `vorschau`), ohne die Teile zur Datenbank und mit Prüfungen, die zu einer Infoseite passen (Datenschutz: keine fremden Server; Erreichbarkeit; Kontrast).
+
+## 2026-12-04 Impressum und Datenschutz (#3)
+
+Geklärt mit `grill-me` am 04.12.2026; Fragen und Antworten im Issue #3, Kommentar „Protokoll der Klärung (04.12.2026)“, Szenarien S1–S11 im Kommentar „Szenarien (04.12.2026)“.
+
+### Inhalt
+
+1. **Verantwortlich ist Sebastian als Privatperson**, weil der Verein nicht eingetragen ist: Name, Wohnanschrift, `kontakt@scpisteundprosecco.de`, keine Telefonnummer. Das Impressum gilt ausdrücklich auch für Bingo.
+2. **`kontakt@scpisteundprosecco.de` ist eine Weiterleitung** über „E-Mail-Routing“ bei Cloudflare an Sebastians Postfach, kein Postfach. Ergänzt Technik Nr. 5 vom 04.12.2026 (Vorklärung): Die Weiterleitung belegt die Mail-Einträge der Hauptadresse; ein späteres Vereinspostfach würde sie ersetzen.
+3. **Datenschutzerklärung vollständig, aber kurz**, mit „du“: Verantwortlicher, je Abschnitt (Vereinsseite, Bingo) was, wo, wie lange und warum, dazu Rechte und das allgemeine Beschwerderecht ohne bestimmte Behörde. Cloudflare und Resend werden als US-Unternehmen genannt.
+4. **Der Abschnitt „Bingo“ beschreibt den Stand zur Fahrt** (alles in `sebivtt/bingo` Entschiedene, auch noch nicht Gebautes) mit „Stand: <Datum>“. Ändert Bingo, welche Daten wo und wie lange liegen, legt es vorher ein Issue hier an (`sebivtt/bingo#44`).
+5. **Wortlaut:** Die KI entwirft, Sebastian gibt ihn in der Vorschau und im Pull Request frei. Ob die Texte rechtlich reichen, entscheidet Sebastian.
+
+### Technik
+
+1. **Angaben als Variablen der Umgebung `production`, nicht als Geheimnisse.** Sie stehen ohnehin öffentlich auf der Seite; als Variablen kann Sebastian sie bei GitHub nachlesen und ändern. Setzt Technik Nr. 4 der Vorklärung um (`IMPRINT_NAME`, `IMPRINT_ADDRESS`, `IMPRINT_EMAIL`, `docs/betrieb.md`).
+2. **Nur das Veröffentlichen verlangt die Angaben** (`IMPRINT_REQUIRED`): Fehlt dort eine, bricht der Bau mit ihrem Namen ab, bevor etwas hochgeladen wird; die bisherige Seite bleibt online. Jeder andere Bau setzt erfundene Angaben ein. So kann keine Vorschau echte Angaben zeigen und keine echte Seite erfundene.
+3. **Die Links „Impressum · Datenschutz“ stehen im gemeinsamen Grundgerüst der Seiten** (`src/layouts/Base.astro`), damit jede neue Seite und die Fehlerseite sie ohne eigenes Zutun haben.
+

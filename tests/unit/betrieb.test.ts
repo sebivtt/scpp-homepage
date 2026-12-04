@@ -56,6 +56,10 @@ describe('Vorschau je Pull Request', () => {
     assert.ok(preview().includes('<title>Ski Club Piste&amp;Prosecco</title>'));
   });
 
+  it('zeigt nie echte Angaben für das Impressum (S6)', () => {
+    assert.doesNotMatch(preview(), /IMPRINT_/);
+  });
+
   it('läuft nicht für Pull Requests aus fremden Kopien des Repos', () => {
     assert.ok(preview().includes('github.event.pull_request.head.repo.full_name == github.repository'));
   });
@@ -83,6 +87,14 @@ describe('Veröffentlichen nach dem Übernehmen in main', () => {
     assert.ok(guarded >= 3, 'Installieren, Bauen und Veröffentlichen sind an die Prüfung gebunden');
   });
 
+  it('setzt beim Bauen Name, Anschrift und Kontakt aus der Umgebung production ein und verlangt sie (REC-01, S9)', () => {
+    const build = publish().slice(positionOf(publish(), 'name: Seite bauen'), positionOf(publish(), 'name: Seite veröffentlichen'));
+    for (const variable of ['IMPRINT_NAME', 'IMPRINT_ADDRESS', 'IMPRINT_EMAIL']) {
+      assert.ok(build.includes(`${variable}: ${'${{'} vars.${variable} }}`), variable);
+    }
+    assert.ok(build.includes("IMPRINT_REQUIRED: 'true'"));
+  });
+
   it('veröffentlicht nie zwei Fassungen gleichzeitig', () => {
     assert.match(publish(), /concurrency:\s*\n\s+group: production\s*\n\s+cancel-in-progress: false/);
   });
@@ -100,6 +112,11 @@ describe('Hosting bei Cloudflare', () => {
     assert.equal(wrangler().name, 'scpp-homepage');
     assert.equal(wrangler().workers_dev, false);
     assert.equal(wrangler().preview_urls, true);
+  });
+
+  it('/impressum und /datenschutz antworten ohne Umweg über einen Schrägstrich am Ende (Bingo verlinkt darauf, #3)', () => {
+    // Cloudflare leitet bei Ordnern (impressum/index.html) /impressum auf /impressum/ um; bei impressum.html nicht.
+    assert.match(read('astro.config.mjs'), /build:\s*\{\s*format:\s*'file'/);
   });
 
   it('liefert die gebaute Seite aus, zeigt bei unbekannten Pfaden die Fehlerseite und prüft vorher auf www', () => {

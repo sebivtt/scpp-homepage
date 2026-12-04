@@ -1,0 +1,37 @@
+---
+// Impressum (REC-01, Issue #3). Gilt für die Vereinsseite und für Bingo; Bingo verlinkt auf diese feste Adresse.
+import Base from '../layouts/Base.astro';
+import { legalDetails } from '../lib/legal.ts';
+
+const { name, address, email } = legalDetails();
+---
+
+<Base title="Impressum – Ski Club Piste&Prosecco">
+  <h1>Impressum</h1>
+  <p>
+    Dieses Impressum gilt für die Seite des Ski Club Piste&amp;Prosecco (<code>scpisteundprosecco.de</code>) und für
+    Bingo (<code>bingo.scpisteundprosecco.de</code>).
+  </p>
+
+  <h2>Verantwortlich</h2>
+  <p>
+    Der Ski Club Piste&amp;Prosecco ist kein eingetragener Verein. Verantwortlich für beide Seiten, auch für ihren Inhalt,
+    ist:
+  </p>
+  <address>
+    <span class="lines">{name}<br />{address}</span><br />
+    Mail: <a href={`mailto:${email}`}>{email}</a>
+  </address>
+
+  <p>Datenschutz: siehe <a href="/datenschutz">Datenschutzerklärung</a>.</p>
+</Base>
+
+<style>
+  address {
+    font-style: normal;
+  }
+  /* Eine Anschrift über mehrere Zeilen erscheint so, wie sie bei GitHub eingetragen ist. */
+  .lines {
+    white-space: pre-line;
+  }
+</style>

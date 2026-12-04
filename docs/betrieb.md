@@ -10,6 +10,7 @@ Wo die Vereinsseite im Internet läuft, wie Änderungen dorthin kommen und was S
 | Seite, echt | Cloudflare, Worker `scpp-homepage` | https://scpisteundprosecco.de (`www.` leitet dorthin um) |
 | Seite, Vorschau je Pull Request | Cloudflare, Worker `scpp-homepage` | `https://pr-<nummer>-scpp-homepage.scpisteundprosecco.workers.dev` |
 | Bingo (eigenes Repo) | Cloudflare, Worker `bingo` | https://bingo.scpisteundprosecco.de |
+| Mail an `kontakt@scpisteundprosecco.de` | Cloudflare, „E-Mail-Routing“, Weiterleitung an Sebastians Postfach (Schritt C) | – |
 | Prüfungen | GitHub, `.github/workflows/pruefungen.yml` | bei jedem Pull Request und auf `main` |
 | Vorschau | GitHub, `.github/workflows/vorschau.yml` | bei jedem Pull Request |
 | Veröffentlichen | GitHub, `.github/workflows/veroeffentlichen.yml` | nach grünen Prüfungen auf `main` |
@@ -34,7 +35,15 @@ GitHub hat zwei **Umgebungen** (Sammlungen von Geheimnissen): `preview` für Vor
 | `CLOUDFLARE_API_TOKEN` | je Umgebung, zwei verschiedene | Cloudflare, Schritt A3 (`preview`) und A4 (`production`) | Seite hochladen; nur der von `production` darf Einträge der Adresse ändern |
 | `CLOUDFLARE_ACCOUNT_ID` | Repository | Cloudflare, Schritt A1 | Seite hochladen |
 
-Name und Anschrift für das Impressum kommen mit #3 dazu.
+Name, Anschrift und Kontakt für Impressum und Datenschutz (#3) sind keine Geheimnisse, sondern **Variablen** der Umgebung `production` (Schritt C). Sie stehen ohnehin öffentlich auf der Seite; als Variablen kann Sebastian sie bei GitHub später nachlesen und ändern. Vorschauen, Prüfungen und der Bau auf dem Mac bekommen sie nie und zeigen erfundene Angaben („Erika Musterfrau“, `kontakt@example.org`).
+
+| Variable (Umgebung `production`) | Inhalt |
+|---|---|
+| `IMPRINT_NAME` | Vor- und Nachname, wie er im Impressum stehen soll |
+| `IMPRINT_ADDRESS` | Wohnanschrift; Zeilenumbrüche erscheinen auf der Seite genauso |
+| `IMPRINT_EMAIL` | `kontakt@scpisteundprosecco.de` |
+
+Fehlt beim Veröffentlichen eine davon oder ist sie leer, bricht der Lauf „Veröffentlichen“ beim Bauen ab und nennt sie; die bisherige Seite bleibt online.
 
 ## Einrichten (einmalig)
 
@@ -58,9 +67,20 @@ Die Bezeichnungen der Knöpfe sind die vom Dezember 2026; die Dienste ändern si
 
 Danach den Lauf „Vorschau“ des offenen Pull Requests neu starten („Actions“ → „Vorschau“ → „Re-run all jobs“).
 
+**C. Impressum und Kontaktadresse** (einmalig für #3, **bevor** der Pull Request zu #3 übernommen wird; sonst bricht das Veröffentlichen ab)
+
+1. Bei GitHub im Repo `sebivtt/scpp-homepage` → „Settings“ → „Environments“ → `production` → unter „Environment variables“ „Add environment variable“. Name `IMPRINT_NAME`, Wert: dein Name → „Add variable“. Wichtig: bei „Environment variables“, nicht bei „Environment secrets“, und nicht bei den Variablen des ganzen Repos (dann sähe sie auch die Vorschau).
+2. Genauso `IMPRINT_ADDRESS` mit der Wohnanschrift (z. B. Straße und Hausnummer, Zeilenumbruch, Postleitzahl und Ort) und `IMPRINT_EMAIL` mit `kontakt@scpisteundprosecco.de`. Danach stehen unter „Environment variables“ genau diese drei Namen.
+3. Bei Cloudflare (https://dash.cloudflare.com) die Adresse `scpisteundprosecco.de` wählen → links „E-Mail“ → „E-Mail-Routing“ → „Erste Schritte“ bzw. „E-Mail-Routing aktivieren“.
+4. „Benutzerdefinierte Adresse“: `kontakt`, Aktion „An eine E-Mail senden“, Ziel: dein privates Postfach → „Speichern“. Cloudflare schickt an dein Postfach eine Mail mit dem Betreff „Verify email address“ o. ä.; den Link darin öffnen. Danach steht das Ziel als „Verifiziert“.
+5. Cloudflare schlägt nun DNS-Einträge vor (drei vom Typ `MX` und einen `TXT` mit `v=spf1 include:_spf.mx.cloudflare.net ~all`, alle mit dem Namen `scpisteundprosecco.de` bzw. `@`) → „Einträge hinzufügen und aktivieren“. **Nicht anfassen:** die Einträge `send` (für Resend), `resend._domainkey`, `_dmarc` und `bingo`. Bietet Cloudflare an, bestehende Einträge zu löschen oder zu ersetzen, die nicht zur Hauptadresse gehören, abbrechen und der KI Bescheid sagen.
+6. Probe: Von einem anderen Postfach eine Mail an `kontakt@scpisteundprosecco.de` schicken. Sie kommt nach spätestens wenigen Minuten in deinem Postfach an (eventuell im Spam-Ordner nachsehen). Bingo-Anmeldemails kommen weiter an (einmal bei Bingo anmelden).
+
 ## Wenn etwas schiefgeht
 
 - **Vorschau scheitert bei „Vorschau-Adresse prüfen“:** Meist sind beim Worker die Vorschau-Adressen ausgeschaltet (Schritt A2). Einschalten, dann den Lauf neu starten.
 - **Vorschau oder Veröffentlichen scheitert bei „hochladen“ mit „Authentication error“:** Token oder Account ID falsch oder in der falschen Umgebung (Schritte B1–B3). Bei Cloudflare einen neuen Token anlegen und eintragen.
 - **Veröffentlichen scheitert mit „Publishing to Custom Domain … was skipped“:** Der Token fürs Veröffentlichen darf die Einträge der Adresse nicht ändern. Schritt A4 prüfen (Zeile „Zone“ → „DNS“ → „Bearbeiten“, Zone `scpisteundprosecco.de`), dann den Lauf neu starten.
+- **Veröffentlichen scheitert bei „Seite bauen“ mit „Impressum: In der GitHub-Umgebung production fehlt …“:** Die genannte Variable fehlt oder ist leer, oder sie steht bei den Geheimnissen bzw. beim ganzen Repo statt bei den Variablen von `production`. Schritt C1–C2 prüfen, dann den Lauf neu starten („Re-run all jobs“). Die bisherige Seite war die ganze Zeit online.
+- **Mail an `kontakt@` kommt nicht an:** bei Cloudflare unter „E-Mail-Routing“ nachsehen, ob die Adresse aktiv und das Ziel „Verifiziert“ ist (Schritt C4) und ob die Einträge aus Schritt C5 stehen.
 - **Die Seite zeigt nach dem Veröffentlichen noch „Hello World“ oder einen alten Stand:** einige Minuten warten, dann im Browser neu laden. Hilft das nicht, unter „Actions“ → „Veröffentlichen“ nachsehen, ob der Lauf grün ist; ein übersprungener Lauf („Übersprungen: main ist inzwischen bei …“) ist in Ordnung.

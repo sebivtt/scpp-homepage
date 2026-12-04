@@ -4,7 +4,7 @@ Die Website des Ski Club Piste&Prosecco unter `scpisteundprosecco.de`: Infos zum
 
 ## Stand
 
-Vorklärung abgeschlossen (04.12.2026). Technisches Grundgerüst mit Platzhalter-Startseite, Prüfungen, Vorschau und Veröffentlichen (#2). Ziel: Grundgerüst mit Impressum und Datenschutz online bis **31.01.2027**, Meilenstein „Start Vereinsseite“ auf GitHub. Stil und Inhalte folgen danach.
+Vorklärung abgeschlossen (04.12.2026). Technisches Grundgerüst mit Platzhalter-Startseite, Prüfungen, Vorschau und Veröffentlichen (#2). Impressum und Datenschutz unter `/impressum` und `/datenschutz` (#3). Ziel: Grundgerüst mit Impressum und Datenschutz online bis **31.01.2027**, Meilenstein „Start Vereinsseite“ auf GitHub. Stil und Inhalte folgen danach.
 
 ## Wo was steht
 
