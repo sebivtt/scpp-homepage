@@ -1,0 +1,66 @@
+# Betrieb
+
+Wo die Vereinsseite im Internet läuft, wie Änderungen dorthin kommen und was Sebastian einmalig einrichtet. Eingerichtet mit #2; warum so: `docs/entscheidungen.md`, 04.12.2026, „Technik“.
+
+## Wo was läuft
+
+| Was | Wo | Adresse |
+|---|---|---|
+| Internet-Adresse `scpisteundprosecco.de` | gekauft bei INWX, verwaltet bei Cloudflare (eingerichtet für Bingo, `sebivtt/bingo`, `docs/betrieb.md`, Schritt A1–A4) | – |
+| Seite, echt | Cloudflare, Worker `scpp-homepage` | https://scpisteundprosecco.de (`www.` leitet dorthin um) |
+| Seite, Vorschau je Pull Request | Cloudflare, Worker `scpp-homepage` | `https://pr-<nummer>-scpp-homepage.scpisteundprosecco.workers.dev` |
+| Bingo (eigenes Repo) | Cloudflare, Worker `bingo` | https://bingo.scpisteundprosecco.de |
+| Prüfungen | GitHub, `.github/workflows/pruefungen.yml` | bei jedem Pull Request und auf `main` |
+| Vorschau | GitHub, `.github/workflows/vorschau.yml` | bei jedem Pull Request |
+| Veröffentlichen | GitHub, `.github/workflows/veroeffentlichen.yml` | nach grünen Prüfungen auf `main` |
+
+Die Seite besteht aus fertigen Dateien (Ordner `dist` nach `npm run build`). Davor sitzt bei Cloudflare nur ein kleines Programm (`src/worker.ts`), das `www.scpisteundprosecco.de` auf die Hauptadresse umleitet. Es gibt keine Datenbank. Das kostenlose Kontingent von Cloudflare (100.000 Aufrufe am Tag) reicht weit.
+
+## Wie Änderungen ins Internet kommen
+
+1. **Pull Request:** GitHub baut die Seite und lädt sie als Vorschau hoch. Die Vorschau-Adresse bleibt für den Pull Request gleich und zeigt immer den letzten Stand. Die echte Seite bleibt unberührt.
+2. **Übernehmen in `main`:** Sobald die Prüfungen für den neuen Stand grün sind, veröffentlicht GitHub die Seite unter `scpisteundprosecco.de`. Das dauert wenige Minuten. Schlagen die Prüfungen fehl, wird nichts veröffentlicht.
+
+Vorschauen sind für alle erreichbar, die die Adresse kennen.
+
+## Zugangsschlüssel
+
+Alle Schlüssel trägt Sebastian selbst ein; sie stehen nur bei Cloudflare und als Geheimnisse bei GitHub, nie im Repo.
+
+GitHub hat zwei **Umgebungen** (Sammlungen von Geheimnissen): `preview` für Vorschauen und `production` für das Veröffentlichen. `production` gibt GitHub nur an Abläufe auf `main` heraus. Grenze, wie bei Bingo: Der Cloudflare-Token der Vorschau gilt für das ganze Konto und könnte technisch auch die echte Seite oder Bingo austauschen (Cloudflare trennt das Hochladen einer Vorschau nicht vom Veröffentlichen). Ein Pull Request führt seine eigene Fassung des Ablaufs „Vorschau“ aus, noch bevor jemand ihn prüft. Der eigentliche Schutz ist deshalb, dass nur Sebastian und von ihm freigeschaltete Mitpflegende Zweige in diesem Repo anlegen dürfen; die Tests in `tests/unit/betrieb.test.ts` fangen nur versehentliche Änderungen ab.
+
+| Geheimnis | Wo bei GitHub | Woher | Wofür |
+|---|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | je Umgebung, zwei verschiedene | Cloudflare, Schritt A3 (`preview`) und A4 (`production`) | Seite hochladen; nur der von `production` darf Einträge der Adresse ändern |
+| `CLOUDFLARE_ACCOUNT_ID` | Repository | Cloudflare, Schritt A1 | Seite hochladen |
+
+Name und Anschrift für das Impressum kommen mit #3 dazu.
+
+## Einrichten (einmalig)
+
+Die Bezeichnungen der Knöpfe sind die vom Dezember 2026; die Dienste ändern sie gelegentlich. Die KI begleitet jeden Schritt im Chat. Das Cloudflare-Konto und die Adresse gibt es schon (von Bingo).
+
+**A. Cloudflare**
+
+1. https://dash.cloudflare.com öffnen, links „Workers & Pages“. Auf der Übersicht steht rechts die **Account ID** (dieselbe wie bei Bingo): kopieren.
+2. „Erstellen“ → „Worker“ → „Hello World“ → Name `scpp-homepage` → „Bereitstellen“. Danach im Worker `scpp-homepage` → „Einstellungen“ → „Domains und Routen“ → „Vorschau-URLs“ einschalten. (Die Vorschau braucht einen vorhandenen Worker; die erste Veröffentlichung ersetzt „Hello World“ durch die Seite.)
+3. **Token für Vorschauen:** Oben rechts aufs Profil → „Profil“ → „API-Token“ → „Token erstellen“ → ganz unten „Benutzerdefiniertes Token erstellen“. Name `scpp-homepage-vorschau`. Berechtigung: „Konto“ → „Workers-Skripte“ → „Bearbeiten“. Kontoressourcen: das eigene Konto. Keine Zonen. „Weiter zur Übersicht“ → „Token erstellen“ → den Token kopieren; er wird nur einmal angezeigt. Gleich in Schritt B1 eintragen.
+4. **Token fürs Veröffentlichen:** wieder „Token erstellen“ → Vorlage „Cloudflare Workers bearbeiten“. Name `scpp-homepage-veroeffentlichen`. Bei „Kontoressourcen“ das eigene Konto, bei „Zonenressourcen“ „Bestimmte Zone“ → `scpisteundprosecco.de`. Unter „Berechtigungen“ eine Zeile ergänzen: „Zone“ → „DNS“ → „Bearbeiten“ (damit Cloudflare die Einträge für die Hauptadresse und `www` selbst anlegen kann). „Weiter zur Übersicht“ → „Token erstellen“ → kopieren und gleich in Schritt B2 eintragen.
+5. Links „Domains“ (bzw. die Adresse wählen) → „DNS“ → „Einträge“ nachsehen: Gibt es schon einen Eintrag vom Typ `A`, `AAAA` oder `CNAME` mit dem Namen `scpisteundprosecco.de` (bzw. `@`) oder `www`, **ersetzt die erste Veröffentlichung ihn ohne Rückfrage**. Steht dort etwas, das du noch brauchst, der KI Bescheid sagen, bevor der Pull Request übernommen wird. Die Einträge von Resend (`send`, `resend._domainkey`) und für Bingo (`bingo`) bleiben unberührt.
+6. Links „SSL/TLS“ → „Edge-Zertifikate“ → „Immer HTTPS verwenden“ einschalten, damit auch `http://scpisteundprosecco.de` verschlüsselt geöffnet wird. (Für `www` erledigt das schon `src/worker.ts`.)
+
+**B. GitHub** (im Repo `sebivtt/scpp-homepage` → „Settings“)
+
+1. „Environments“ → „New environment“ → Name `preview` → „Configure environment“ → unter „Environment secrets“ „Add environment secret“: Name `CLOUDFLARE_API_TOKEN`, Wert aus Schritt A3.
+2. „Environments“ → „New environment“ → Name `production`. Unter „Deployment branches and tags“ „Selected branches and tags“ → „Add deployment branch or tag rule“ → `main`. Dann „Add environment secret“: Name `CLOUDFLARE_API_TOKEN`, Wert aus Schritt A4.
+3. „Secrets and variables“ → „Actions“ → „New repository secret“: Name `CLOUDFLARE_ACCOUNT_ID`, Wert aus Schritt A1.
+4. Empfohlen, wie bei Bingo: „Branches“ → „Add classic branch protection rule“ → Branch name pattern `main` → „Require a pull request before merging“ und „Require status checks to pass before merging“ mit der Prüfung `pruefen` → „Create“.
+
+Danach den Lauf „Vorschau“ des offenen Pull Requests neu starten („Actions“ → „Vorschau“ → „Re-run all jobs“).
+
+## Wenn etwas schiefgeht
+
+- **Vorschau scheitert bei „Vorschau-Adresse prüfen“:** Meist sind beim Worker die Vorschau-Adressen ausgeschaltet (Schritt A2). Einschalten, dann den Lauf neu starten.
+- **Vorschau oder Veröffentlichen scheitert bei „hochladen“ mit „Authentication error“:** Token oder Account ID falsch oder in der falschen Umgebung (Schritte B1–B3). Bei Cloudflare einen neuen Token anlegen und eintragen.
+- **Veröffentlichen scheitert mit „Publishing to Custom Domain … was skipped“:** Der Token fürs Veröffentlichen darf die Einträge der Adresse nicht ändern. Schritt A4 prüfen (Zeile „Zone“ → „DNS“ → „Bearbeiten“, Zone `scpisteundprosecco.de`), dann den Lauf neu starten.
+- **Die Seite zeigt nach dem Veröffentlichen noch „Hello World“ oder einen alten Stand:** einige Minuten warten, dann im Browser neu laden. Hilft das nicht, unter „Actions“ → „Veröffentlichen“ nachsehen, ob der Lauf grün ist; ein übersprungener Lauf („Übersprungen: main ist inzwischen bei …“) ist in Ordnung.

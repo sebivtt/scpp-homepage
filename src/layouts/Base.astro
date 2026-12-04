@@ -1,0 +1,38 @@
+---
+/** Grundgerüst jeder Seite: Sprache, Titel und schlichter Stil, bis #4 den Vereinsstil bringt. */
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+---
+
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <main>
+      <slot />
+    </main>
+  </body>
+</html>
+
+<style is:global>
+  /* Schlicht und mit Systemschrift, damit nichts von fremden Servern kommt (NFA-03). */
+  :root {
+    color-scheme: light dark;
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+  }
+  body {
+    margin: 0;
+    padding: 2rem 1rem;
+  }
+  main {
+    max-width: 40rem;
+    margin: 0 auto;
+  }
+</style>
