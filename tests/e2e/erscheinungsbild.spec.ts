@@ -179,8 +179,11 @@ for (const [label, viewport] of [
   test.describe(`Fußzeile in ${label}-Größe`, () => {
     test.use({ viewport });
 
+    // Bis #7 war die Startseite die kurze Seite; seit dem Abschnitt „Pisten-Bingo“ ist sie auf dem iPhone länger als
+    // der Bildschirm. Die Fehlerseite bleibt kurz; das prüft die erste Zeile, damit die Annahme nicht still wegfällt.
     test('steht auf einer kurzen Seite ganz unten am Bildschirmrand', async ({ page }) => {
-      await page.goto('/');
+      await page.goto('/gibt-es-nicht');
+      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(viewport.height);
       const footer = await page.getByRole('contentinfo').boundingBox();
       expect(Math.abs((footer?.y ?? 0) + (footer?.height ?? 0) - viewport.height)).toBeLessThanOrEqual(1);
     });
