@@ -2,7 +2,9 @@
  * Laden und Speichern der Abschnitte über GitHub für den Bearbeitungsbereich (SPT-02 Teil B, Issue #23).
  * Gespeichert wird nie direkt in `main`, sondern über einen Pull Request von einem Zweig `redaktion/…`. Solange ein
  * solcher Pull Request offen ist, bearbeiten alle dessen Stand weiter, damit eine zweite Änderung die erste nicht
- * verliert. Wer auf einem veralteten Stand speichert, bekommt `conflict` statt still zu überschreiben (S15).
+ * verliert. Wer auf einem veralteten Stand speichert, bekommt `conflict` statt still zu überschreiben (S15). Wurde der
+ * offene Pull Request inzwischen übernommen (#24) und hat sonst niemand Abschnitte geändert, kommt die Änderung in
+ * einen neuen Pull Request (#29).
  * Warum so: `docs/entscheidungen.md`, Eintrag zu #23.
  */
 import { SECTIONS_DIR, type ChangePlan, type SectionFileEntry } from './editor.ts';
@@ -140,17 +142,46 @@ export async function loadState(api: GitHubApi): Promise<LoadedState> {
   return { access: true, login, base, files, pullRequest };
 }
 
-/** Ob seit dem Laden jemand anderes gespeichert hat; sonst der Stand, auf dem die neue Änderung aufbaut. */
-async function currentParent(api: GitHubApi, base: Base): Promise<string | undefined> {
+/** Der aktuelle Stand von `main`, wenn dort die Abschnitte `treeSha` sind. Andere Änderungen (z. B. Code) stören nicht. */
+async function mainIfSections(api: GitHubApi, treeSha: string): Promise<string | undefined> {
+  const head = await mainSha(api);
+  return (await sectionsTreeSha(api, head)) === treeSha ? head : undefined;
+}
+
+/** Zustand eines Pull Requests: noch offen, übernommen oder ohne Übernahme geschlossen. */
+async function pullState(api: GitHubApi, number: number): Promise<'open' | 'merged' | 'closed'> {
+  const pull = await api<{ state: string; merged?: boolean }>('GET', `/repos/${REPO}/pulls/${number}`);
+  if (pull.state === 'open') return 'open';
+  return pull.merged ? 'merged' : 'closed';
+}
+
+/**
+ * Wurde der Pull Request, auf dem `base` beruht, übernommen, und hat danach niemand Abschnitte geändert oder einen
+ * neuen Pull Request angelegt, der aktuelle Stand von `main` für einen neuen Pull Request (#29, S1–S3); sonst
+ * `undefined` und damit der Hinweis (S4–S6). Ein ohne Übernahme geschlossener Pull Request zählt nie (S6).
+ */
+async function parentAfterMerge(api: GitHubApi, base: Base): Promise<string | undefined> {
+  if (!base.pullRequest || (await pullState(api, base.pullRequest.number)) !== 'merged') return undefined;
+  if (await openEditorPull(api)) return undefined;
+  return mainIfSections(api, base.sectionsTreeSha);
+}
+
+/** Worauf die neue Änderung aufbaut, und ob sie in den offenen Pull Request aus `base` kommt. */
+interface Target {
+  parent: string;
+  intoOpenPull: boolean;
+}
+
+/** Ob seit dem Laden jemand anderes gespeichert hat (`undefined`); sonst, worauf die neue Änderung aufbaut. */
+async function currentTarget(api: GitHubApi, base: Base): Promise<Target | undefined> {
   const pull = await openEditorPull(api);
-  if (base.pullRequest) {
-    if (pull?.number !== base.pullRequest.number) return undefined;
-    return (await branchSha(api, pull.head.ref)) === base.commitSha ? base.commitSha : undefined;
+  if (base.pullRequest && pull?.number === base.pullRequest.number) {
+    const sameHead = (await branchSha(api, pull.head.ref)) === base.commitSha;
+    return sameHead ? { parent: base.commitSha, intoOpenPull: true } : undefined;
   }
   if (pull) return undefined;
-  const head = await mainSha(api);
-  // Andere Änderungen an main (z. B. Code) stören nicht, nur geänderte Abschnitte.
-  return (await sectionsTreeSha(api, head)) === base.sectionsTreeSha ? head : undefined;
+  const parent = base.pullRequest ? await parentAfterMerge(api, base) : await mainIfSections(api, base.sectionsTreeSha);
+  return parent ? { parent, intoOpenPull: false } : undefined;
 }
 
 /**
@@ -203,22 +234,55 @@ async function openPull(api: GitHubApi, commitSha: string, login: string): Promi
   return { number: pull.number, url: pull.html_url };
 }
 
-/**
- * Speichert die Änderungen: auf dem offenen Pull Request des Bearbeitungsbereichs oder in einem neuen. Hat seit dem
- * Laden jemand anderes gespeichert, wird nichts geschrieben und `conflict` gemeldet (S15).
- */
-export async function saveChanges(api: GitHubApi, base: Base, plan: ChangePlan, login: string): Promise<SaveResult> {
-  assertOnlySections(plan);
-  const parent = await currentParent(api, base);
-  if (!parent) return { status: 'conflict' };
+/** Speichert die Änderung als neuen Pull Request auf `parent`; ein schon vorhandener Zweig gleichen Namens heißt S15. */
+async function saveAsNewPull(api: GitHubApi, parent: string, plan: ChangePlan, login: string): Promise<SaveResult> {
   const commitSha = await createCommit(api, parent, plan, login);
   try {
-    if (!base.pullRequest) return { status: 'saved', pullRequest: await openPull(api, commitSha, login) };
-    // Ohne „force“ lehnt GitHub ab, wenn der Zweig inzwischen weiter ist; so geht nichts verloren.
-    await api('PATCH', `/repos/${REPO}/git/refs/heads/${base.pullRequest.branch}`, { sha: commitSha, force: false });
-    return { status: 'saved', pullRequest: { number: base.pullRequest.number, url: base.pullRequest.url } };
+    return { status: 'saved', pullRequest: await openPull(api, commitSha, login) };
   } catch (error) {
     if (isConflict(error)) return { status: 'conflict' };
     throw error;
   }
+}
+
+/**
+ * Nach dem Weiterschieben des Zweigs: Ist der Pull Request noch offen oder mit dieser Änderung übernommen, ist sie
+ * gespeichert. Wurde er kurz davor ohne sie übernommen, läge sie auf einem Zweig, der nie mehr online geht; dann kommt
+ * sie in einen neuen Pull Request (#29, S2).
+ */
+async function confirmPushed(api: GitHubApi, base: Base, pull: PullRequestInfo, commitSha: string, plan: ChangePlan, login: string) {
+  const saved: SaveResult = { status: 'saved', pullRequest: { number: pull.number, url: pull.url } };
+  const state = await pullState(api, pull.number);
+  if (state === 'open') return saved;
+  if (state === 'merged' && (await mainIfSections(api, await sectionsTreeSha(api, commitSha)))) return saved;
+  return retryAfterMerge(api, base, plan, login);
+}
+
+/** Speichert nach einer Übernahme mitten im Speichern neu auf `main` (#29, S2), sonst `conflict` (S15). */
+async function retryAfterMerge(api: GitHubApi, base: Base, plan: ChangePlan, login: string): Promise<SaveResult> {
+  const parent = await parentAfterMerge(api, base);
+  return parent ? saveAsNewPull(api, parent, plan, login) : { status: 'conflict' };
+}
+
+/**
+ * Speichert die Änderungen: auf dem offenen Pull Request des Bearbeitungsbereichs oder in einem neuen, auch wenn der
+ * vorige vor oder während des Speicherns übernommen wurde (#29). Hat seit dem Laden jemand anderes gespeichert oder
+ * Abschnitte geändert, oder wurde der Pull Request ohne Übernahme geschlossen, wird nichts geschrieben und `conflict`
+ * gemeldet (S15).
+ */
+export async function saveChanges(api: GitHubApi, base: Base, plan: ChangePlan, login: string): Promise<SaveResult> {
+  assertOnlySections(plan);
+  const target = await currentTarget(api, base);
+  if (!target) return { status: 'conflict' };
+  if (!target.intoOpenPull || !base.pullRequest) return saveAsNewPull(api, target.parent, plan, login);
+  const commitSha = await createCommit(api, target.parent, plan, login);
+  try {
+    // Ohne „force“ lehnt GitHub ab, wenn der Zweig inzwischen weiter ist; so geht nichts verloren.
+    await api('PATCH', `/repos/${REPO}/git/refs/heads/${base.pullRequest.branch}`, { sha: commitSha, force: false });
+  } catch (error) {
+    if (!isConflict(error)) throw error;
+    // Jemand war schneller (S15), oder der Zweig ist nach der Übernahme schon gelöscht (#29, S2).
+    return retryAfterMerge(api, base, plan, login);
+  }
+  return confirmPushed(api, base, base.pullRequest, commitSha, plan, login);
 }
