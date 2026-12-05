@@ -108,7 +108,6 @@ Umgesetzt mit #24, nach der Klärung von #9 (Frage 3 und 4). Eine Frage beim Ums
 2. **Ein eigener Ablauf übernimmt** (`.github/workflows/automatisch-uebernehmen.yml`), gestartet, wenn die Prüfungen eines Pull Requests fertig sind („workflow_run“). GitHub nimmt dafür immer die Fassung aus `main`; ein Pull Request kann die Regel nicht für sich ändern (S12). Übernommen wird genau der geprüfte Stand; der Zweigschutz von `main` (Prüfung `pruefen`) gilt dabei weiter. Nicht gewählt: die eingebaute „automatische Übernahme“ von GitHub, weil sie einzeln je Pull Request eingeschaltet werden muss und dieselbe Einschränkung beim Veröffentlichen hätte (Punkt 3).
 3. **Danach startet der Ablauf die Prüfungen auf `main`**, und „Veröffentlichen“ läuft wie nach einem Push. Grund: Übernimmt ein Ablauf mit seinem eigenen Zugang von GitHub, startet GitHub danach keine weiteren Abläufe; nur das ausdrückliche Starten eines Ablaufs ist ausgenommen. Ein persönlicher Schlüssel von Sebastian hätte das umgangen, hätte aber breitere Rechte und müsste erneuert werden.
 
-
 ## 2026-12-05 Speichern nach der automatischen Übernahme (#29)
 
 Geklärt mit `grill-me` am 05.12.2026; Protokoll und Szenarien S1–S6 in #29. Ergänzt Punkt 2 des Eintrags zu #23, ohne ihn zu ersetzen.

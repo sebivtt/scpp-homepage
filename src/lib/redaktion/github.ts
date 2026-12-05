@@ -5,7 +5,7 @@
  * verliert. Wer auf einem veralteten Stand speichert, bekommt `conflict` statt still zu überschreiben (S15). Wurde der
  * offene Pull Request inzwischen übernommen (#24) und hat sonst niemand Abschnitte geändert, kommt die Änderung in
  * einen neuen Pull Request (#29).
- * Warum so: `docs/entscheidungen.md`, Eintrag zu #23.
+ * Warum so: `docs/entscheidungen.md`, Einträge zu #23 und #29.
  */
 import { SECTIONS_DIR, type ChangePlan, type SectionFileEntry } from './editor.ts';
 
@@ -176,8 +176,16 @@ interface Target {
 async function currentTarget(api: GitHubApi, base: Base): Promise<Target | undefined> {
   const pull = await openEditorPull(api);
   if (base.pullRequest && pull?.number === base.pullRequest.number) {
-    const sameHead = (await branchSha(api, pull.head.ref)) === base.commitSha;
-    return sameHead ? { parent: base.commitSha, intoOpenPull: true } : undefined;
+    const head = await branchSha(api, pull.head.ref).catch((error: unknown) => {
+      // Zweig fehlt: Der Pull Request wurde gerade übernommen und der Zweig gelöscht (#29, S2, Prüfung, Befund 1).
+      if (error instanceof GitHubError && error.status === 404) return undefined;
+      throw error;
+    });
+    if (head === undefined) {
+      const parent = await parentAfterMerge(api, base);
+      return parent ? { parent, intoOpenPull: false } : undefined;
+    }
+    return head === base.commitSha ? { parent: base.commitSha, intoOpenPull: true } : undefined;
   }
   if (pull) return undefined;
   const parent = base.pullRequest ? await parentAfterMerge(api, base) : await mainIfSections(api, base.sectionsTreeSha);
@@ -250,9 +258,10 @@ async function saveAsNewPull(api: GitHubApi, parent: string, plan: ChangePlan, l
  * gespeichert. Wurde er kurz davor ohne sie übernommen, läge sie auf einem Zweig, der nie mehr online geht; dann kommt
  * sie in einen neuen Pull Request (#29, S2).
  */
-async function confirmPushed(api: GitHubApi, base: Base, pull: PullRequestInfo, commitSha: string, plan: ChangePlan, login: string) {
-  const saved: SaveResult = { status: 'saved', pullRequest: { number: pull.number, url: pull.url } };
-  const state = await pullState(api, pull.number);
+async function confirmPushed(api: GitHubApi, base: Base & { pullRequest: PullRequestInfo }, commitSha: string, plan: ChangePlan, login: string) {
+  const { number, url } = base.pullRequest;
+  const saved: SaveResult = { status: 'saved', pullRequest: { number, url } };
+  const state = await pullState(api, number);
   if (state === 'open') return saved;
   if (state === 'merged' && (await mainIfSections(api, await sectionsTreeSha(api, commitSha)))) return saved;
   return retryAfterMerge(api, base, plan, login);
@@ -284,5 +293,5 @@ export async function saveChanges(api: GitHubApi, base: Base, plan: ChangePlan, 
     // Jemand war schneller (S15), oder der Zweig ist nach der Übernahme schon gelöscht (#29, S2).
     return retryAfterMerge(api, base, plan, login);
   }
-  return confirmPushed(api, base, base.pullRequest, commitSha, plan, login);
+  return confirmPushed(api, { ...base, pullRequest: base.pullRequest }, commitSha, plan, login);
 }
