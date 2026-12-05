@@ -1,0 +1,224 @@
+// Nachgebautes GitHub für die Tests des Bearbeitungsbereichs (SPT-02 Teil B, Issue #23). Es kennt nur die Teile der
+// Schnittstelle, die `/redaktion` braucht, und hält Dateien, Zweige und Pull Requests im Speicher. So lassen sich die
+// Szenarien ohne echtes GitHub-Konto prüfen; Unit-Tests rufen `handle` direkt auf, die Rauchtests über `page.route`.
+// Alle Personen sind erfunden (Anna, Dirk: freigeschaltet; Carla: GitHub-Konto ohne Schreibrecht).
+import { createHash } from 'node:crypto';
+
+export const REPO = 'sebivtt/scpp-homepage';
+const SECTIONS = 'src/content/sections/';
+
+/** Wer sich mit welchem Schlüssel meldet und ob er im Repo schreiben darf. */
+export const USERS: Record<string, { login: string; push: boolean }> = {
+  'token-anna': { login: 'anna-beispiel', push: true },
+  'token-dirk': { login: 'dirk-beispiel', push: true },
+  'token-carla': { login: 'carla-beispiel', push: false },
+};
+
+interface Commit {
+  sha: string;
+  parent?: string;
+  files: Map<string, string>;
+  message: string;
+}
+
+interface Pull {
+  number: number;
+  head: string;
+  title: string;
+  body: string;
+  user: string;
+  state: 'open' | 'closed';
+}
+
+const sha = (text: string) => createHash('sha1').update(text).digest('hex');
+const toBase64 = (text: string) => Buffer.from(text, 'utf8').toString('base64');
+
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'authorization, content-type, accept, x-github-api-version',
+  'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS',
+};
+
+function json(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...CORS } });
+}
+
+/**
+ * Erzeugt ein GitHub mit den angegebenen Dateien auf `main` (Pfad im Repo → Inhalt). Mit `lagPullHeads` meldet die
+ * Liste der Pull Requests den Stand eines Zweigs noch einen Schritt zu alt, wie das echte GitHub kurz nach einem
+ * Push (unabhängige Prüfung zu #23, Befund 5).
+ */
+export function createFakeGitHub(initialFiles: Record<string, string>, options: { lagPullHeads?: boolean } = {}) {
+  const commits = new Map<string, Commit>();
+  const trees = new Map<string, Map<string, string>>();
+  const blobs = new Map<string, string>();
+  const refs = new Map<string, string>();
+  const previousRefs = new Map<string, string>();
+  const expired = new Set<string>();
+  const pulls: Pull[] = [];
+  /** Jede Anfrage als „METHODE pfad“, damit Tests sehen, was der Bearbeitungsbereich tut. */
+  const requests: string[] = [];
+
+  function addCommit(files: Map<string, string>, message: string, parent?: string) {
+    const commit: Commit = { sha: sha(`${parent}|${message}|${[...files].join('|')}|${commits.size}`), parent, files, message };
+    commits.set(commit.sha, commit);
+    return commit;
+  }
+
+  function sectionsTree(files: Map<string, string>) {
+    const entries = new Map([...files].filter(([path]) => path.startsWith(SECTIONS)));
+    const treeSha = sha(`tree|${[...entries].sort().join('|')}`);
+    trees.set(treeSha, entries);
+    return treeSha;
+  }
+
+  function isAncestor(ancestor: string, start: string | undefined) {
+    for (let current = start; current; current = commits.get(current)?.parent) if (current === ancestor) return true;
+    return false;
+  }
+
+  refs.set('main', addCommit(new Map(Object.entries(initialFiles)), 'Anfang').sha);
+
+  const routes: [string, RegExp, (match: RegExpMatchArray, body: Record<string, unknown>, user: { login: string; push: boolean }, url: URL) => Response][] = [
+    ['GET', /^\/user$/, (_m, _b, user) => json(200, { login: user.login })],
+    ['GET', /^\/repos\/[^/]+\/[^/]+$/, (_m, _b, user) => json(200, { full_name: REPO, permissions: { push: user.push, pull: true } })],
+    ['GET', /^\/repos\/[^/]+\/[^/]+\/pulls$/, () => json(200, pulls.filter((pull) => pull.state === 'open').map(pullJson))],
+    ['GET', /^\/repos\/[^/]+\/[^/]+\/git\/ref\/heads\/(.+)$/, (m) => {
+      const target = refs.get(m[1]);
+      return target ? json(200, { ref: `refs/heads/${m[1]}`, object: { sha: target } }) : json(404, { message: 'Not Found' });
+    }],
+    ['GET', /^\/repos\/[^/]+\/[^/]+\/contents\/src\/content$/, (_m, _b, _u, url) => {
+      const commit = commits.get(url.searchParams.get('ref') ?? '');
+      if (!commit) return json(404, { message: 'No commit found' });
+      return json(200, [{ name: 'sections', path: 'src/content/sections', type: 'dir', sha: sectionsTree(commit.files) }]);
+    }],
+    ['GET', /^\/repos\/[^/]+\/[^/]+\/git\/trees\/([0-9a-f]+)$/, (m) => {
+      const entries = trees.get(m[1]);
+      if (!entries) return json(404, { message: 'Not Found' });
+      return json(200, {
+        sha: m[1],
+        tree: [...entries].map(([path, text]) => {
+          blobs.set(sha(text), text);
+          return { path: path.slice(SECTIONS.length), type: 'blob', mode: '100644', sha: sha(text) };
+        }),
+      });
+    }],
+    ['GET', /^\/repos\/[^/]+\/[^/]+\/git\/blobs\/([0-9a-f]+)$/, (m) => {
+      const text = blobs.get(m[1]);
+      return text === undefined ? json(404, { message: 'Not Found' }) : json(200, { content: toBase64(text), encoding: 'base64' });
+    }],
+    ['GET', /^\/repos\/[^/]+\/[^/]+\/git\/commits\/([0-9a-f]+)$/, (m) => {
+      const commit = commits.get(m[1]);
+      if (!commit) return json(404, { message: 'Not Found' });
+      trees.set(`root-${commit.sha}`, commit.files);
+      return json(200, { sha: commit.sha, tree: { sha: `root-${commit.sha}` } });
+    }],
+    ['POST', /^\/repos\/[^/]+\/[^/]+\/git\/trees$/, (_m, body) => {
+      const files = new Map(trees.get(String(body.base_tree)) ?? []);
+      for (const entry of body.tree as { path: string; content?: string; sha?: null }[]) {
+        if (entry.sha === null) {
+          if (!files.has(entry.path)) return json(422, { message: `path ${entry.path} not in tree` });
+          files.delete(entry.path);
+        } else files.set(entry.path, entry.content ?? '');
+      }
+      const id = `tree-${sha([...files].join('|'))}`;
+      trees.set(id, files);
+      return json(201, { sha: id });
+    }],
+    ['POST', /^\/repos\/[^/]+\/[^/]+\/git\/commits$/, (_m, body) => {
+      const files = trees.get(String(body.tree));
+      if (!files) return json(422, { message: 'tree not found' });
+      const commit = addCommit(files, String(body.message), (body.parents as string[])[0]);
+      return json(201, { sha: commit.sha });
+    }],
+    ['POST', /^\/repos\/[^/]+\/[^/]+\/git\/refs$/, (_m, body) => {
+      const name = String(body.ref).replace(/^refs\/heads\//, '');
+      if (refs.has(name)) return json(422, { message: 'Reference already exists' });
+      refs.set(name, String(body.sha));
+      return json(201, { ref: body.ref, object: { sha: body.sha } });
+    }],
+    ['PATCH', /^\/repos\/[^/]+\/[^/]+\/git\/refs\/heads\/(.+)$/, (m, body) => {
+      const current = refs.get(m[1]);
+      if (!current) return json(422, { message: 'Reference does not exist' });
+      if (!body.force && !isAncestor(current, String(body.sha))) return json(422, { message: 'Update is not a fast forward' });
+      previousRefs.set(m[1], current);
+      refs.set(m[1], String(body.sha));
+      return json(200, { ref: `refs/heads/${m[1]}`, object: { sha: body.sha } });
+    }],
+    ['POST', /^\/repos\/[^/]+\/[^/]+\/pulls$/, (_m, body, user) => {
+      if (!refs.has(String(body.head))) return json(422, { message: 'head not found' });
+      const pull: Pull = { number: 100 + pulls.length, head: String(body.head), title: String(body.title), body: String(body.body ?? ''), user: user.login, state: 'open' };
+      pulls.push(pull);
+      return json(201, pullJson(pull));
+    }],
+  ];
+
+  function pullJson(pull: Pull) {
+    return {
+      number: pull.number,
+      state: pull.state,
+      title: pull.title,
+      html_url: `https://github.com/${REPO}/pull/${pull.number}`,
+      user: { login: pull.user },
+      head: {
+        ref: pull.head,
+        sha: (options.lagPullHeads && previousRefs.get(pull.head)) || refs.get(pull.head),
+        repo: { full_name: REPO },
+      },
+      base: { ref: 'main' },
+    };
+  }
+
+  /** Beantwortet eine Anfrage an `https://api.github.com` wie GitHub, soweit nachgebaut. */
+  async function handle(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    requests.push(`${request.method} ${url.pathname}`);
+    const token = (request.headers.get('authorization') ?? '').replace(/^Bearer /, '');
+    const user = expired.has(token) ? undefined : USERS[token];
+    if (!user) return json(401, { message: 'Bad credentials' });
+    const body = request.method === 'GET' ? {} : ((await request.json()) as Record<string, unknown>);
+    if (request.method !== 'GET' && !user.push) return json(404, { message: 'Not Found' });
+    for (const [method, pattern, answer] of routes) {
+      const match = url.pathname.match(pattern);
+      if (method === request.method && match) return answer(match, body, user, url);
+    }
+    return json(404, { message: `Nicht nachgebaut: ${request.method} ${url.pathname}` });
+  }
+
+  /** Dateien auf einem Zweig (Pfad → Inhalt). */
+  function filesOn(branch: string) {
+    return Object.fromEntries(commits.get(refs.get(branch) ?? '')?.files ?? []);
+  }
+
+  /** Sebastian übernimmt einen Pull Request: `main` bekommt dessen Stand, der Pull Request ist zu. */
+  function mergePull(number: number) {
+    const pull = pulls.find((candidate) => candidate.number === number);
+    if (!pull) throw new Error(`Pull Request ${number} gibt es nicht`);
+    const head = commits.get(refs.get(pull.head) ?? '');
+    refs.set('main', addCommit(new Map(head?.files), `Merge #${number}`, refs.get('main')).sha);
+    pull.state = 'closed';
+  }
+
+  /** Jemand ändert eine Datei direkt auf `main` (z. B. Sebastian über einen eigenen Pull Request). */
+  function changeMain(path: string, content: string) {
+    const files = new Map(commits.get(refs.get('main') ?? '')?.files);
+    files.set(path, content);
+    refs.set('main', addCommit(files, `Änderung an ${path}`, refs.get('main')).sha);
+  }
+
+  return {
+    handle,
+    filesOn,
+    mergePull,
+    changeMain,
+    requests,
+    openPulls: () => pulls.filter((pull) => pull.state === 'open').map(pullJson),
+    pullBody: (number: number) => pulls.find((pull) => pull.number === number)?.body ?? '',
+    branches: () => [...refs.keys()],
+    /** Der Zugang läuft ab (nach 8 Stunden beim echten GitHub): Ab jetzt antwortet GitHub darauf mit 401. */
+    expireToken: (token: string) => expired.add(token),
+  };
+}
+
+export type FakeGitHub = ReturnType<typeof createFakeGitHub>;

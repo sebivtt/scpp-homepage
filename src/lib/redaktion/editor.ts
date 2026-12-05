@@ -1,0 +1,133 @@
+/**
+ * Regeln hinter den Knöpfen des Bearbeitungsbereichs (SPT-02 Teil B, Issue #23, Szenarien S4–S7, S10, S13, S16 aus
+ * #9): Abschnitte anlegen, löschen, verschieben, Pflichtangaben prüfen und daraus die zu schreibenden Dateien
+ * ableiten. Ohne Browser und ohne GitHub, damit es sich einzeln testen lässt. „Pisten-Bingo“ bleibt immer zuletzt
+ * und lässt sich weder löschen noch verschieben (Klärung von #7 und #9).
+ */
+import { lastSectionId, orderSections } from '../sections.ts';
+import { parseSectionFile, writeSectionFile } from './section-file.ts';
+
+/** Ordner der Abschnitts-Dateien im Repo; nur hier darf der Bearbeitungsbereich schreiben. */
+export const SECTIONS_DIR = 'src/content/sections';
+
+/** Ein Abschnitt, wie ihn der Bearbeitungsbereich zeigt. `id` ist der Dateiname ohne `.md`, bei neuen noch leer. */
+export interface EditorSection {
+  /** Eindeutig innerhalb der Liste, auch für neue Abschnitte; wird nie gespeichert. */
+  key: string;
+  id?: string;
+  title: string;
+  body: string;
+}
+
+/** Eine Abschnitts-Datei, wie sie im Repo liegt. */
+export interface SectionFileEntry {
+  id: string;
+  text: string;
+}
+
+/** Fehlende Pflichtangabe eines Abschnitts (S13). */
+export interface MissingField {
+  key: string;
+  field: 'title' | 'body';
+}
+
+/** Dateien, die beim Speichern geschrieben oder gelöscht werden (Pfade im Repo). */
+export interface ChangePlan {
+  writes: { path: string; content: string }[];
+  deletes: string[];
+}
+
+let newKeys = 0;
+
+const isLast = (section: EditorSection) => section.id === lastSectionId;
+const pathOf = (id: string) => `${SECTIONS_DIR}/${id}.md`;
+
+/** Macht aus den Dateien die Liste in der Reihenfolge der Startseite (S2), mit denselben Regeln wie dort. */
+export function sectionsFromFiles(files: SectionFileEntry[]): EditorSection[] {
+  const entries = files.map(({ id, text }) => {
+    const { title, position, body } = parseSectionFile(text);
+    return { id, body, data: { title, position } };
+  });
+  return orderSections(entries).map(({ id, body, data }) => ({ key: `datei-${id}`, id, title: data.title, body }));
+}
+
+/** Ob sich ein Abschnitt um eine Stelle nach oben (-1) oder unten (1) verschieben lässt; nie hinter Pisten-Bingo. */
+export function canMove(list: EditorSection[], key: string, delta: -1 | 1): boolean {
+  const index = list.findIndex((section) => section.key === key);
+  const target = list[index + delta];
+  return index >= 0 && !isLast(list[index]) && target !== undefined && !isLast(target);
+}
+
+/** Verschiebt einen Abschnitt um eine Stelle; was nicht erlaubt ist (S10), ändert nichts. */
+export function moveSection(list: EditorSection[], key: string, delta: -1 | 1): EditorSection[] {
+  if (!canMove(list, key, delta)) return list;
+  const index = list.findIndex((section) => section.key === key);
+  const result = [...list];
+  [result[index], result[index + delta]] = [result[index + delta], result[index]];
+  return result;
+}
+
+/** Entfernt einen Abschnitt aus der Liste (S6, S16); Pisten-Bingo bleibt immer (S10). */
+export function removeSection(list: EditorSection[], key: string): EditorSection[] {
+  return list.filter((section) => section.key !== key || isLast(section));
+}
+
+/** Hängt einen leeren Abschnitt an, direkt vor Pisten-Bingo (S4). */
+export function addSection(list: EditorSection[]): EditorSection[] {
+  newKeys += 1;
+  const added: EditorSection = { key: `neu-${newKeys}`, title: '', body: '' };
+  const lastIndex = list.findIndex(isLast);
+  return lastIndex < 0 ? [...list, added] : [...list.slice(0, lastIndex), added, ...list.slice(lastIndex)];
+}
+
+/** Alle leeren Überschriften und Texte, in der Reihenfolge auf dem Bildschirm (S13). */
+export function findMissing(list: EditorSection[]): MissingField[] {
+  return list.flatMap((section) =>
+    (['title', 'body'] as const)
+      .filter((field) => !section[field].trim())
+      .map((field) => ({ key: section.key, field })),
+  );
+}
+
+/** Dateiname für einen neuen Abschnitt aus seiner Überschrift: klein, ohne Umlaute, eindeutig, nie `bingo`. */
+export function newSectionId(title: string, taken: string[]): string {
+  const base =
+    title
+      .toLowerCase()
+      .replaceAll('ä', 'ae')
+      .replaceAll('ö', 'oe')
+      .replaceAll('ü', 'ue')
+      .replaceAll('ß', 'ss')
+      .normalize('NFKD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60)
+      .replace(/-+$/, '') || 'abschnitt';
+  const used = new Set([...taken, lastSectionId]);
+  let id = base;
+  for (let counter = 2; used.has(id); counter += 1) id = `${base}-${counter}`;
+  return id;
+}
+
+/**
+ * Leitet aus der Liste ab, welche Dateien sich ändern. Die Position folgt der Reihenfolge in Zehnerschritten
+ * (10, 20, …), wie in den bestehenden Dateien; Pisten-Bingo behält seine. Nur Dateien, deren Inhalt sich wirklich
+ * ändert, werden geschrieben.
+ */
+export function planChanges(list: EditorSection[], files: SectionFileEntry[]): ChangePlan {
+  const originals = new Map(files.map(({ id, text }) => [id, text]));
+  const taken = [...originals.keys()];
+  const writes: ChangePlan['writes'] = [];
+  list.forEach((section, index) => {
+    const id = section.id ?? newSectionId(section.title, taken);
+    taken.push(id);
+    const original = originals.get(id);
+    const position = isLast(section) && original ? parseSectionFile(original).position : (index + 1) * 10;
+    const content = writeSectionFile({ title: section.title, position, body: section.body }, original);
+    if (content !== original) writes.push({ path: pathOf(id), content });
+  });
+  const kept = new Set(list.map((section) => section.id));
+  const deletes = [...originals.keys()].filter((id) => !kept.has(id) && id !== lastSectionId).map(pathOf);
+  return { writes, deletes };
+}
