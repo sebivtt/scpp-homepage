@@ -75,6 +75,8 @@ function checksRun(overrides: Partial<ChecksRun> = {}): ChecksRun {
     headSha: SHA,
     headBranch: 'redaktion/20270110093000',
     headRepo: REPO,
+    workflowPath: '.github/workflows/pruefungen.yml',
+    pullRequests: [{ number: 31, base: 'main' }],
     ...overrides,
   };
 }
@@ -201,6 +203,25 @@ describe('Nur fertige, grüne Pull Requests aus dem Bearbeitungsbereich', () => 
     assert.deepEqual(github.writes(), []);
   });
 
+  it('übernimmt nicht nach einem gleichnamigen Ablauf aus einer anderen Datei (unabhängige Prüfung, Befund 1)', async () => {
+    const github = fakeGitHub();
+    const result = await autoMerge(github.api, checksRun({ workflowPath: '.github/workflows/immer-gruen.yml' }));
+    assert.equal(result.status, 'skipped');
+    assert.deepEqual(github.calls, []);
+  });
+
+  it('übernimmt nicht, wenn die Prüfungen für einen Pull Request auf einen anderen Zweig liefen (Befund 1)', async () => {
+    for (const pullRequests of [
+      [{ number: 99, base: 'evil' }],
+      [{ number: 31, base: 'main' }, { number: 99, base: 'evil' }],
+      [],
+    ]) {
+      const github = fakeGitHub();
+      assert.equal((await autoMerge(github.api, checksRun({ pullRequests }))).status, 'skipped', JSON.stringify(pullRequests));
+      assert.deepEqual(github.writes(), []);
+    }
+  });
+
   it('nach den Prüfungen von main selbst passiert nichts', async () => {
     const github = fakeGitHub();
     assert.equal((await autoMerge(github.api, checksRun({ event: 'push', headBranch: 'main' }))).status, 'skipped');
@@ -259,8 +280,16 @@ describe('Ablauf „Automatisch übernehmen“ auf GitHub', () => {
     assert.match(autoWorkflow(), /permissions:\s*\n\s+contents: write\s*\n\s+pull-requests: write\s*\n\s+actions: write\s*\n/);
   });
 
-  it('übernimmt nie zwei Pull Requests gleichzeitig', () => {
-    assert.match(autoWorkflow(), /concurrency:\s*\n\s+group: automatisch-uebernehmen\s*\n\s+cancel-in-progress: false/);
+  it('verwirft keinen wartenden Lauf (unabhängige Prüfung, Befund 2)', () => {
+    // GitHub hält je Warteschlange nur einen wartenden Lauf und bricht ältere ab; die Übernahme ist über den geprüften
+    // Stand ohnehin gegen Wettläufe geschützt.
+    assert.doesNotMatch(autoWorkflow(), /concurrency:/);
+  });
+
+  it('gibt die Datei des Prüflaufs und seine Pull Requests an die Regel weiter (Befund 1)', () => {
+    const script = readFileSync(new URL('scripts/auto-merge.ts', root), 'utf8');
+    assert.ok(script.includes('run.path'));
+    assert.ok(script.includes('run.pull_requests'));
   });
 
   it('die Prüfungen auf main lassen sich vom Ablauf starten, und danach wird veröffentlicht', () => {
