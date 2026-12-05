@@ -18,9 +18,8 @@ permissions:
   pull-requests: write
   actions: write
 
-concurrency:
-  group: automatisch-uebernehmen
-  cancel-in-progress: false
+# Bewusst ohne „concurrency“: GitHub hielte je Warteschlange nur einen wartenden Lauf und bräche ältere still ab. Gegen
+# Wettläufe schützt, dass nur genau der geprüfte Stand übernommen wird.
 
 jobs:
   uebernehmen:

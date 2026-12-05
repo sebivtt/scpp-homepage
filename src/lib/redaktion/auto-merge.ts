@@ -14,7 +14,14 @@ export interface ChecksRun {
   headSha: string;
   headBranch: string;
   headRepo: string | undefined;
+  /** Datei des Ablaufs, der gelaufen ist; nur `pruefungen.yml` zählt. */
+  workflowPath: string;
+  /** Pull Requests, für die GitHub den Lauf gestartet hat, mit ihrem Ziel-Zweig. */
+  pullRequests: { number: number; base: string }[];
 }
+
+/** Die Prüfungen, nach denen übernommen werden darf. */
+const CHECKS_WORKFLOW = '.github/workflows/pruefungen.yml';
 
 /** Ergebnis: übernommen (mit Nummer des Pull Requests) oder übersprungen (mit Grund fürs Protokoll). */
 export type AutoMergeResult = { status: 'merged'; number: number } | { status: 'skipped'; reason: string };
@@ -41,6 +48,7 @@ const skipped = (reason: string): AutoMergeResult => ({ status: 'skipped', reaso
 function runProblem(run: ChecksRun): string | undefined {
   if (run.event !== 'pull_request') return 'keine Prüfungen eines Pull Requests';
   if (run.conclusion !== 'success') return `Prüfungen nicht grün (${run.conclusion ?? 'ohne Ergebnis'})`;
+  if (run.workflowPath !== CHECKS_WORKFLOW) return `Lauf aus ${run.workflowPath}, nicht aus ${CHECKS_WORKFLOW}`;
   if (run.headRepo !== REPO) return 'Pull Request aus einer fremden Kopie des Repos';
   if (!run.headBranch.startsWith(BRANCH_PREFIX)) return `Zweig ${run.headBranch} ist nicht aus dem Bearbeitungsbereich`;
   return undefined;
@@ -68,6 +76,10 @@ async function changedPaths(api: GitHubApi, number: number): Promise<string[] | 
 /** Grund, warum der Pull Request nicht automatisch übernommen wird, oder `undefined`. */
 async function pullProblem(api: GitHubApi, pull: PullJson | undefined, run: ChecksRun): Promise<string | undefined> {
   if (!pull) return 'kein offener Pull Request zu diesem Zweig';
+  // Ein Pull Request desselben Zweigs auf einen anderen Ziel-Zweig liefe mit dessen Fassung der Prüfungen und könnte
+  // sie grün färben (unabhängige Prüfung zu #24, Befund 1). Im Zweifel wartet der Pull Request auf Sebastian.
+  const onlyThisPull = run.pullRequests.length > 0 && run.pullRequests.every((entry) => entry.number === pull.number && entry.base === 'main');
+  if (!onlyThisPull) return `Prüfungen liefen nicht eindeutig für Pull Request Nr. ${pull.number} nach main`;
   if (pull.draft) return `Pull Request Nr. ${pull.number} ist ein Entwurf`;
   if (pull.head.sha !== run.headSha) return `Pull Request Nr. ${pull.number} hat inzwischen einen neueren Stand`;
   const paths = await changedPaths(api, pull.number);

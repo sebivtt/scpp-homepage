@@ -14,6 +14,8 @@ interface WorkflowRunEvent {
     head_sha: string;
     head_branch: string;
     head_repository: { full_name: string } | null;
+    path: string;
+    pull_requests: { number: number; base: { ref: string } }[];
   };
 }
 
@@ -27,6 +29,8 @@ const result = await autoMerge(createApi(token), {
   headSha: run.head_sha,
   headBranch: run.head_branch,
   headRepo: run.head_repository?.full_name,
+  workflowPath: run.path,
+  pullRequests: run.pull_requests.map((pull) => ({ number: pull.number, base: pull.base.ref })),
 });
 
 // Hinweise in dieser Form zeigt GitHub oben in der Übersicht des Laufs an.
