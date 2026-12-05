@@ -4,7 +4,7 @@ Die Website des Ski Club Piste&Prosecco unter `scpisteundprosecco.de`: Infos zum
 
 ## Stand
 
-Vorklärung abgeschlossen (04.12.2026). Technisches Grundgerüst mit Platzhalter-Startseite, Prüfungen, Vorschau und Veröffentlichen (#2). Impressum und Datenschutz unter `/impressum` und `/datenschutz` (#3). Erscheinungsbild des Vereins, hell und dunkel (#4, `docs/erscheinungsbild.md`). Ziel: Grundgerüst mit Impressum und Datenschutz online bis **31.01.2027**, Meilenstein „Start Vereinsseite“ auf GitHub. Inhalte folgen danach.
+Vorklärung abgeschlossen (04.12.2026). Technisches Grundgerüst mit Platzhalter-Startseite, Prüfungen, Vorschau und Veröffentlichen (#2). Impressum und Datenschutz unter `/impressum` und `/datenschutz` (#3). Erscheinungsbild des Vereins, hell und dunkel (#4, `docs/erscheinungsbild.md`). Auf der Startseite der Hinweis auf Pisten-Bingo mit Link (#7). Ziel: Grundgerüst mit Impressum und Datenschutz online bis **31.01.2027**, Meilenstein „Start Vereinsseite“ auf GitHub. Inhalte folgen danach.
 
 ## Wo was steht
 
@@ -40,7 +40,7 @@ Freiwillig: Ausprobieren geht einfacher über die Vorschau-Adresse jedes Pull Re
    ```bash
    npm run dev
    ```
-2. Die Adresse im Browser öffnen. Zu sehen ist oben das Logo im Sandton, darunter die Überschrift „Ski Club Piste&Prosecco“ und der Satz „Hier entsteht unsere Vereinsseite.“
+2. Die Adresse im Browser öffnen. Zu sehen ist oben das Logo im Sandton, darunter die Überschrift „Ski Club Piste&Prosecco“ und der Abschnitt „Pisten-Bingo“ mit dem Link „Zum Pisten-Bingo“.
 3. Zum Beenden im Terminal `ctrl` + `C` drücken.
 
 **Tests lokal ausführen** (für die Entwicklung; GitHub macht das bei jedem Pull Request ohnehin)

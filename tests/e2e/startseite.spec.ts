@@ -1,11 +1,12 @@
 // Rauchtests der Startseite (NFA-02, NFA-03, Issue #2) mit WebKit in iPhone-Größe.
 import { expect, test } from '@playwright/test';
 
-test('Startseite zeigt Vereinsnamen und Platzhalter', async ({ page }) => {
+// Seit #7 ist der Platzhaltersatz weg (Akzeptanzkriterium „Der Satz … ist weg“); der Test prüft jetzt das Gegenteil.
+test('Startseite zeigt Vereinsnamen und keinen Platzhalter mehr', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle('Ski Club Piste&Prosecco');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ski Club Piste&Prosecco');
-  await expect(page.getByText('Hier entsteht unsere Vereinsseite.')).toBeVisible();
+  await expect(page.getByText('Hier entsteht unsere Vereinsseite.')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
 });
 
