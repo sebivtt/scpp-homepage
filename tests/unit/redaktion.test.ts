@@ -430,6 +430,19 @@ describe('Speichern nach der automatischen Übernahme (#29)', () => {
     });
   }
 
+  it('wird der Vorschlag übernommen und sein Zweig gelöscht, während das Speichern ihn noch liest, landet die Änderung im neuen Vorschlag (S2, Prüfung, Befund 1)', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    const { anna, state, first } = await annaWithOpenPull(fake);
+    fake.setBeforeRequest((request) => {
+      if (request.includes('/git/ref/heads/redaktion/') && fake.openPulls().length === 1) fake.mergePull(first, { deleteBranch: true });
+    });
+    const result = await edit(anna, 1, 'Zweite Änderung.', state);
+    fake.setBeforeRequest(undefined);
+    assert.equal(result.status, 'saved');
+    assert.equal(fake.openPulls().length, 1);
+    assert.match(fake.filesOn(fake.openPulls()[0].head.ref)[GRUENDUNG], /Zweite Änderung\./);
+  });
+
   it('wird der Vorschlag direkt nach dem Speichern mit Annas Änderung übernommen, bleibt es bei der Meldung (S2)', async () => {
     const fake = createFakeGitHub(repoFiles());
     const { anna, state, first } = await annaWithOpenPull(fake);
