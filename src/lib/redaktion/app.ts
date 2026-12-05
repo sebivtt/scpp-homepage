@@ -48,16 +48,26 @@ function show(...children: (Node | string | false | undefined)[]) {
 
 function showLogin(message?: string) {
   loaded = undefined;
+  // Der Zufallswert steht schon in der Adresse, kommt aber erst beim Klick in den Browser-Speicher: Wer nur schaut,
+  // dessen Browser merkt sich nichts (NFA-03; unabhängige Prüfung zu #23, Befund 1).
   const state = crypto.randomUUID();
-  sessionStorage.setItem(STATE_KEY, state);
+  const remember = () => sessionStorage.setItem(STATE_KEY, state);
   show(
     h('p', {}, 'Hier pflegen freigeschaltete Personen die Texte der Startseite. Angemeldet wird mit dem eigenen GitHub-Konto.'),
     message && h('p', { role: 'alert', class: 'hint' }, message),
-    h('p', {}, h('a', { class: 'button', href: `/redaktion/anmelden?state=${encodeURIComponent(state)}` }, 'Anmelden mit GitHub')),
+    h('p', {}, h('a', { class: 'button', href: `/redaktion/anmelden?state=${encodeURIComponent(state)}`, click: remember }, 'Anmelden mit GitHub')),
   );
 }
 
+const hasUnsavedChanges = () => {
+  if (!loaded) return false;
+  const plan = planChanges(sections, loaded.files);
+  return plan.writes.length > 0 || plan.deletes.length > 0;
+};
+
+/** Meldet ab; mit ungespeicherten Änderungen erst nach Rückfrage, weil sie sonst ohne Warnung weg wären (Befund 2). */
 function logout() {
+  if (hasUnsavedChanges() && !confirm('Deine Änderungen sind noch nicht gespeichert und gehen beim Abmelden verloren. Trotzdem abmelden?')) return;
   sessionStorage.removeItem(TOKEN_KEY);
   showLogin();
 }
@@ -238,6 +248,14 @@ function showConflict() {
   );
 }
 
+/** Meldung, wenn Speichern scheitert. Nach 8 Stunden läuft der Zugang ab; dann hilft nur neu anmelden (Befund 2). */
+function saveFailedMessage(error: unknown) {
+  if (error instanceof GitHubError && error.status === 401) {
+    return 'Die Anmeldung ist abgelaufen. Deine Eingaben sind noch da: Kopiere, was du behalten willst, melde dich ab und wieder an und füge es dann ein.';
+  }
+  return 'Speichern hat nicht geklappt. Deine Eingaben sind noch da; bitte gleich noch einmal versuchen.';
+}
+
 /** Prüft die Pflichtfelder (S13) und speichert über einen Pull Request; bei veraltetem Stand ein Hinweis (S15). */
 async function save() {
   if (!loaded) return;
@@ -259,8 +277,8 @@ async function save() {
       return showConflict();
     }
     await openEditor(`Gespeichert. Die Änderung wartet als Vorschlag Nr. ${result.pullRequest.number} auf die Übernahme; erst dann ist sie online.`);
-  } catch {
-    setMessage('Speichern hat nicht geklappt. Deine Eingaben sind noch da; bitte gleich noch einmal versuchen.');
+  } catch (error) {
+    setMessage(saveFailedMessage(error));
   } finally {
     if (button?.isConnected) button.disabled = false;
   }
@@ -268,9 +286,7 @@ async function save() {
 
 /** Warnt vor dem Verlassen der Seite, solange etwas nicht gespeichert ist. */
 function warnBeforeLeaving(event: BeforeUnloadEvent) {
-  if (!loaded) return;
-  const plan = planChanges(sections, loaded.files);
-  if (plan.writes.length > 0 || plan.deletes.length > 0) event.preventDefault();
+  if (hasUnsavedChanges()) event.preventDefault();
 }
 
 /** Startet den Bearbeitungsbereich im Element `element`. */
@@ -280,6 +296,12 @@ export async function start(element: HTMLElement) {
   show(h('p', {}, 'Lade …'));
   window.addEventListener('beforeunload', warnBeforeLeaving);
   const params = new URLSearchParams(location.search);
+  if (params.has('error')) {
+    // Abgebrochen oder abgelehnt bei GitHub (unabhängige Prüfung zu #23, Befund 3).
+    history.replaceState(null, '', '/redaktion');
+    sessionStorage.removeItem(STATE_KEY);
+    return showLogin('Die Anmeldung hat nicht geklappt. Bitte noch einmal versuchen.');
+  }
   if (params.has('code')) {
     const token = await finishLogin(params);
     if (!token) return showLogin('Die Anmeldung hat nicht geklappt. Bitte noch einmal versuchen.');

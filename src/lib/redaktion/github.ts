@@ -98,9 +98,15 @@ async function sectionsTreeSha(api: GitHubApi, commitSha: string): Promise<strin
   return sections.sha;
 }
 
-async function mainSha(api: GitHubApi): Promise<string> {
-  return (await api<{ object: { sha: string } }>('GET', `/repos/${REPO}/git/ref/heads/main`)).object.sha;
+/**
+ * Aktueller Stand eines Zweigs. Für Zweige von Pull Requests nicht `head.sha` aus der Liste der Pull Requests nehmen:
+ * GitHub aktualisiert ihn dort erst kurz nach einem Push (unabhängige Prüfung zu #23, Befund 5).
+ */
+async function branchSha(api: GitHubApi, branch: string): Promise<string> {
+  return (await api<{ object: { sha: string } }>('GET', `/repos/${REPO}/git/ref/heads/${branch}`)).object.sha;
 }
+
+const mainSha = (api: GitHubApi) => branchSha(api, 'main');
 
 async function readSections(api: GitHubApi, treeSha: string): Promise<SectionFileEntry[]> {
   const tree = await api<{ tree: { path: string; type: string; sha: string }[] }>('GET', `/repos/${REPO}/git/trees/${treeSha}`);
@@ -122,7 +128,7 @@ export async function loadState(api: GitHubApi): Promise<LoadedState> {
   const repo = await api<{ permissions?: { push?: boolean } }>('GET', `/repos/${REPO}`);
   if (!repo.permissions?.push) return { access: false, login };
   const pull = await openEditorPull(api);
-  const commitSha = pull ? pull.head.sha : await mainSha(api);
+  const commitSha = pull ? await branchSha(api, pull.head.ref) : await mainSha(api);
   const treeSha = await sectionsTreeSha(api, commitSha);
   const files = await readSections(api, treeSha);
   const pullRequest = pull ? { number: pull.number, url: pull.html_url } : undefined;
@@ -134,8 +140,8 @@ export async function loadState(api: GitHubApi): Promise<LoadedState> {
 async function currentParent(api: GitHubApi, base: Base): Promise<string | undefined> {
   const pull = await openEditorPull(api);
   if (base.pullRequest) {
-    const unchanged = pull?.number === base.pullRequest.number && pull.head.sha === base.commitSha;
-    return unchanged ? base.commitSha : undefined;
+    if (pull?.number !== base.pullRequest.number) return undefined;
+    return (await branchSha(api, pull.head.ref)) === base.commitSha ? base.commitSha : undefined;
   }
   if (pull) return undefined;
   const head = await mainSha(api);
@@ -143,9 +149,17 @@ async function currentParent(api: GitHubApi, base: Base): Promise<string | undef
   return (await sectionsTreeSha(api, head)) === base.sectionsTreeSha ? head : undefined;
 }
 
+/**
+ * Lässt nur Markdown-Dateien direkt im Ordner der Abschnitte zu. Bestehende Dateien dürfen beliebig heißen (z. B. mit
+ * Unterstrich, Prüfung zu #23, Befund 4); nur Unterordner und `..` sind ausgeschlossen.
+ */
 function assertOnlySections(plan: ChangePlan) {
   const paths = [...plan.writes.map(({ path }) => path), ...plan.deletes];
-  const outside = paths.filter((path) => !new RegExp(`^${SECTIONS_DIR}/[a-z0-9-]+\\.md$`).test(path));
+  const isSection = (path: string) => {
+    const name = path.startsWith(`${SECTIONS_DIR}/`) ? path.slice(SECTIONS_DIR.length + 1) : '';
+    return /^[^/\\]+\.md$/.test(name) && !name.startsWith('.');
+  };
+  const outside = paths.filter((path) => !isSection(path));
   if (outside.length > 0) throw new Error(`Der Bearbeitungsbereich ändert nur Abschnitte, nicht ${outside.join(', ')}.`);
 }
 
