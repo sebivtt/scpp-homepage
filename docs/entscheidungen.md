@@ -69,3 +69,12 @@ Geklärt mit `grill-me` am 04.12.2026; Fragen und Antworten im Issue #4, Komment
 2. **Schriften als npm-Pakete von Fontsource** (`@fontsource-variable/playfair-display`, `@fontsource-variable/montserrat`, `@fontsource/pinyon-script`, Lizenz SIL Open Font License). Astro legt die Schriftdateien beim Bauen in die Seite; Besucher laden sie von unserer Adresse (NFA-03). Gewählt statt eines Downloads beim Bauen (Schriftfunktion von Astro), weil die Fassung so in `package-lock.json` feststeht, `npm audit` sie prüft und der Bau ohne fremden Server auskommt.
 3. **Das Logo ist eine Zeichnung im Code** (`src/components/Logo.astro`), keine Bilddatei. Der Berg steht nur in `src/lib/logo.ts`; daraus entsteht auch das Symbol im Browser-Tab (`/favicon.svg`). Das echte Logo ersetzt beides (#17).
 4. **Kontrast prüft ein Rauchtest an den fertigen Seiten** (`tests/e2e/erscheinungsbild.spec.ts`): Er rechnet für jeden sichtbaren Text, hell und dunkel, Schriftfarbe gegen Hintergrund nach. So fallen auch Paare auf, die erst durch eine neue Seite entstehen.
+
+## 2026-12-05 Gründungsfahrt 2027 ohne Anmeldung (#6)
+
+Geklärt mit `grill-me` am 05.12.2026 zusammen mit #5 und #7; Protokoll im Kommentar von #7, Szenarien S6–S8 im Issue #6, Kommentar „Szenarien (05.12.2026)“.
+
+1. **Für die Fahrt 2027 ist die Anmeldung geschlossen.** Die Startseite stellt die Gründungsfahrt ins Zillertal vor und sagt das; Termin, Kosten und eine Mail-Adresse zum Anmelden stehen dort nicht. INH-02 in `docs/anforderungen.md` bleibt unverändert und gilt für künftige Fahrten.
+2. **Anmeldung per Mail an `kontakt@scpisteundprosecco.de` erst ab der nächsten Fahrt** (Frage 9 der Klärung). Das beantwortet die offene Frage aus Technik Nr. 5 der Vorklärung (04.12.2026); umgesetzt wird es mit #8 und #9.
+3. **Die Skigebiete Mayrhofen und Zillertal Arena sind nur verlinkt**, auf ihre offiziellen Seiten und im selben Fenster wie der Link zum Bingo. Bilder, Karten oder Schriften von dort werden nicht eingebunden (NFA-03), deshalb bleibt die Datenschutzerklärung unverändert.
+4. **Der Text stellt sich nach der Fahrt nicht selbst um**; er bleibt, bis er geändert wird.
