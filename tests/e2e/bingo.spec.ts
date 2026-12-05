@@ -24,6 +24,9 @@ test('Pisten-Bingo ist der letzte Abschnitt der Startseite, direkt über der Fu�
   await page.goto('/');
   const headings = await page.getByRole('main').getByRole('heading', { level: 2 }).allTextContents();
   expect(headings.at(-1)).toBe('Pisten-Bingo');
+  // Auch nichts ohne Überschrift darf danach kommen (unabhängige Prüfung, B2).
+  const lastInMain = await page.getByRole('main').evaluate((main) => main.lastElementChild?.getAttribute('aria-labelledby'));
+  expect(lastInMain).toBe('bingo');
 });
 
 test('Anna tippt auf „Zum Pisten-Bingo“, landet im selben Fenster bei Bingo und kommt mit „Zurück“ wieder (S1)', async ({
