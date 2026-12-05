@@ -28,6 +28,7 @@ interface Pull {
   body: string;
   user: string;
   state: 'open' | 'closed';
+  merged: boolean;
 }
 
 const sha = (text: string) => createHash('sha1').update(text).digest('hex');
@@ -58,6 +59,8 @@ export function createFakeGitHub(initialFiles: Record<string, string>, options: 
   const pulls: Pull[] = [];
   /** Jede Anfrage als „METHODE pfad“, damit Tests sehen, was der Bearbeitungsbereich tut. */
   const requests: string[] = [];
+  /** Läuft vor jeder Anfrage; so lässt sich etwas genau zwischen zwei Schritten des Speicherns einschieben (#29, S2). */
+  let beforeRequest: ((request: string) => void) | undefined;
 
   function addCommit(files: Map<string, string>, message: string, parent?: string) {
     const commit: Commit = { sha: sha(`${parent}|${message}|${[...files].join('|')}|${commits.size}`), parent, files, message };
@@ -83,6 +86,10 @@ export function createFakeGitHub(initialFiles: Record<string, string>, options: 
     ['GET', /^\/user$/, (_m, _b, user) => json(200, { login: user.login })],
     ['GET', /^\/repos\/[^/]+\/[^/]+$/, (_m, _b, user) => json(200, { full_name: REPO, permissions: { push: user.push, pull: true } })],
     ['GET', /^\/repos\/[^/]+\/[^/]+\/pulls$/, () => json(200, pulls.filter((pull) => pull.state === 'open').map(pullJson))],
+    ['GET', /^\/repos\/[^/]+\/[^/]+\/pulls\/(\d+)$/, (m) => {
+      const pull = pulls.find((candidate) => candidate.number === Number(m[1]));
+      return pull ? json(200, pullJson(pull)) : json(404, { message: 'Not Found' });
+    }],
     ['GET', /^\/repos\/[^/]+\/[^/]+\/git\/ref\/heads\/(.+)$/, (m) => {
       const target = refs.get(m[1]);
       return target ? json(200, { ref: `refs/heads/${m[1]}`, object: { sha: target } }) : json(404, { message: 'Not Found' });
@@ -147,7 +154,15 @@ export function createFakeGitHub(initialFiles: Record<string, string>, options: 
     }],
     ['POST', /^\/repos\/[^/]+\/[^/]+\/pulls$/, (_m, body, user) => {
       if (!refs.has(String(body.head))) return json(422, { message: 'head not found' });
-      const pull: Pull = { number: 100 + pulls.length, head: String(body.head), title: String(body.title), body: String(body.body ?? ''), user: user.login, state: 'open' };
+      const pull: Pull = {
+        number: 100 + pulls.length,
+        head: String(body.head),
+        title: String(body.title),
+        body: String(body.body ?? ''),
+        user: user.login,
+        state: 'open',
+        merged: false,
+      };
       pulls.push(pull);
       return json(201, pullJson(pull));
     }],
@@ -157,6 +172,7 @@ export function createFakeGitHub(initialFiles: Record<string, string>, options: 
     return {
       number: pull.number,
       state: pull.state,
+      merged: pull.merged,
       title: pull.title,
       html_url: `https://github.com/${REPO}/pull/${pull.number}`,
       user: { login: pull.user },
@@ -174,6 +190,7 @@ export function createFakeGitHub(initialFiles: Record<string, string>, options: 
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     requests.push(`${request.method} ${url.pathname}`);
+    beforeRequest?.(`${request.method} ${url.pathname}`);
     const token = (request.headers.get('authorization') ?? '').replace(/^Bearer /, '');
     const user = expired.has(token) ? undefined : USERS[token];
     if (!user) return json(401, { message: 'Bad credentials' });
@@ -191,13 +208,29 @@ export function createFakeGitHub(initialFiles: Record<string, string>, options: 
     return Object.fromEntries(commits.get(refs.get(branch) ?? '')?.files ?? []);
   }
 
-  /** Sebastian übernimmt einen Pull Request: `main` bekommt dessen Stand, der Pull Request ist zu. */
-  function mergePull(number: number) {
+  function findPull(number: number) {
     const pull = pulls.find((candidate) => candidate.number === number);
     if (!pull) throw new Error(`Pull Request ${number} gibt es nicht`);
+    return pull;
+  }
+
+  /**
+   * Ein Pull Request wird übernommen (von Sebastian oder automatisch, #24): `main` bekommt dessen Stand, der Pull
+   * Request ist zu. Mit `deleteBranch` löscht GitHub danach den Zweig, wie bei der Einstellung „Automatically delete
+   * head branches“.
+   */
+  function mergePull(number: number, options: { deleteBranch?: boolean } = {}) {
+    const pull = findPull(number);
     const head = commits.get(refs.get(pull.head) ?? '');
     refs.set('main', addCommit(new Map(head?.files), `Merge #${number}`, refs.get('main')).sha);
     pull.state = 'closed';
+    pull.merged = true;
+    if (options.deleteBranch) refs.delete(pull.head);
+  }
+
+  /** Sebastian schließt einen Pull Request, ohne ihn zu übernehmen. */
+  function closePull(number: number) {
+    findPull(number).state = 'closed';
   }
 
   /** Jemand ändert eine Datei direkt auf `main` (z. B. Sebastian über einen eigenen Pull Request). */
@@ -211,7 +244,12 @@ export function createFakeGitHub(initialFiles: Record<string, string>, options: 
     handle,
     filesOn,
     mergePull,
+    closePull,
     changeMain,
+    /** Setzt, was vor jeder weiteren Anfrage passiert (`undefined`: nichts). */
+    setBeforeRequest: (hook: ((request: string) => void) | undefined) => {
+      beforeRequest = hook;
+    },
     requests,
     openPulls: () => pulls.filter((pull) => pull.state === 'open').map(pullJson),
     pullBody: (number: number) => pulls.find((pull) => pull.number === number)?.body ?? '',

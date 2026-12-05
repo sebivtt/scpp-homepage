@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import {
   addSection,
   canMove,
@@ -16,7 +16,7 @@ import {
   sectionsFromFiles,
   type EditorSection,
 } from '../../src/lib/redaktion/editor.ts';
-import { createApi, loadState, saveChanges } from '../../src/lib/redaktion/github.ts';
+import { createApi, loadState, saveChanges, type GitHubApi, type LoadedState } from '../../src/lib/redaktion/github.ts';
 import { parseSectionFile, writeSectionFile } from '../../src/lib/redaktion/section-file.ts';
 import { createFakeGitHub, type FakeGitHub } from '../support/fake-github.ts';
 
@@ -293,23 +293,6 @@ describe('Anmelden und Speichern über GitHub', () => {
     assert.match(fake.filesOn(fake.openPulls()[0].head.ref)['src/content/sections/gruendungsfahrt.md'], /Annas zweite Änderung\./);
   });
 
-  it('wurde der Pull Request inzwischen übernommen, bekommt Dirk ebenfalls den Hinweis (S15)', async () => {
-    const fake = createFakeGitHub(repoFiles());
-    const anna = api(fake, 'token-anna');
-    const first = await loadState(anna);
-    assert.ok(first.access);
-    const list = sectionsFromFiles(first.files);
-    list[0].body = 'Erste Änderung.';
-    await saveChanges(anna, first.base, planChanges(list, first.files), 'anna-beispiel');
-    const dirk = api(fake, 'token-dirk');
-    const dirkState = await loadState(dirk);
-    assert.ok(dirkState.access);
-    fake.mergePull(fake.openPulls()[0].number);
-    const dirkList = sectionsFromFiles(dirkState.files);
-    dirkList[1].body = 'Dirks Änderung.';
-    assert.deepEqual(await saveChanges(dirk, dirkState.base, planChanges(dirkList, dirkState.files), 'dirk-beispiel'), { status: 'conflict' });
-  });
-
   it('ändert sich auf main ein Abschnitt, gibt es den Hinweis; Änderungen an anderen Dateien stören nicht (S15)', async () => {
     const fake = createFakeGitHub(repoFiles());
     const anna = api(fake, 'token-anna');
@@ -370,5 +353,168 @@ describe('Anmelden und Speichern über GitHub', () => {
       await assert.rejects(saveChanges(github, state.base, { writes: [{ path, content: 'x' }], deletes: [] }, state.login), /Abschnitt/);
     }
     assert.deepEqual(fake.openPulls(), []);
+  });
+});
+
+// Issue #29, Szenarien im Kommentar „Szenarien (05.12.2026)“: Speichern, nachdem oder während der vorige Vorschlag
+// automatisch übernommen wurde (#24). Anna und Dirk sind erfunden.
+describe('Speichern nach der automatischen Übernahme (#29)', () => {
+  const sectionFile = (text: string) => `---\ntitle: Über uns\nposition: 10\n---\n\n${text}\n`;
+  const UEBER_UNS = 'src/content/sections/ueber-uns.md';
+  const GRUENDUNG = 'src/content/sections/gruendungsfahrt.md';
+
+  // Neue Zweige heißen nach der Uhrzeit auf die Sekunde; zwischen zwei Speichern vergehen hier wie im Leben Sekunden.
+  beforeEach(() => mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-10T10:00:00Z') }));
+  afterEach(() => mock.timers.reset());
+
+  /** Lädt, ändert den Abschnitt an Stelle `index` und speichert; gibt den Stand vor dem Speichern und das Ergebnis. */
+  async function edit(github: GitHubApi, index: number, text: string, state?: LoadedState) {
+    const loaded = state ?? (await loadState(github));
+    assert.ok(loaded.access);
+    const list = sectionsFromFiles(loaded.files);
+    list[index].body = text;
+    mock.timers.tick(5000);
+    return saveChanges(github, loaded.base, planChanges(list, loaded.files), loaded.login);
+  }
+
+  /** Anna speichert einmal; der Vorschlag ist offen, Anna hat danach wie in der Oberfläche neu geladen. */
+  async function annaWithOpenPull(fake: FakeGitHub) {
+    const anna = api(fake, 'token-anna');
+    assert.equal((await edit(anna, 0, 'Erste Änderung.')).status, 'saved');
+    const state = await loadState(anna);
+    assert.ok(state.access && state.pullRequest);
+    return { anna, state, first: state.pullRequest.number };
+  }
+
+  it('Annas Vorschlag ist online, sie speichert noch einmal: neuer Vorschlag, kein Hinweis, beides geht online (S1)', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    const { anna, state, first } = await annaWithOpenPull(fake);
+    fake.mergePull(first);
+    const result = await edit(anna, 1, 'Zweite Änderung.', state);
+    assert.equal(result.status, 'saved');
+    assert.equal(fake.openPulls().length, 1);
+    const [second] = fake.openPulls();
+    assert.notEqual(second.number, first);
+    assert.equal(result.status === 'saved' && result.pullRequest.number, second.number);
+    fake.mergePull(second.number);
+    assert.match(fake.filesOn('main')[UEBER_UNS], /Erste Änderung\./);
+    assert.match(fake.filesOn('main')[GRUENDUNG], /Zweite Änderung\./);
+  });
+
+  it('S1 gilt auch, wenn GitHub den Zweig des übernommenen Vorschlags gelöscht hat', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    const { anna, state, first } = await annaWithOpenPull(fake);
+    fake.mergePull(first, { deleteBranch: true });
+    assert.equal((await edit(anna, 1, 'Zweite Änderung.', state)).status, 'saved');
+    assert.match(fake.filesOn(fake.openPulls()[0].head.ref)[GRUENDUNG], /Zweite Änderung\./);
+  });
+
+  for (const deleteBranch of [false, true]) {
+    it(`Annas Vorschlag geht genau beim zweiten Speichern online: die Änderung landet im neuen Vorschlag (S2${deleteBranch ? ', Zweig gelöscht' : ''})`, async () => {
+      const fake = createFakeGitHub(repoFiles());
+      const { anna, state, first } = await annaWithOpenPull(fake);
+      // Übernommen in dem Moment, in dem der Bearbeitungsbereich den Zweig weiterschieben will.
+      fake.setBeforeRequest((request) => {
+        if (request.startsWith('PATCH ') && fake.openPulls().length === 1) fake.mergePull(first, { deleteBranch });
+      });
+      const result = await edit(anna, 1, 'Zweite Änderung.', state);
+      fake.setBeforeRequest(undefined);
+      assert.equal(result.status, 'saved');
+      assert.equal(fake.openPulls().length, 1);
+      const [second] = fake.openPulls();
+      assert.notEqual(second.number, first);
+      assert.equal(result.status === 'saved' && result.pullRequest.number, second.number);
+      fake.mergePull(second.number);
+      assert.match(fake.filesOn('main')[UEBER_UNS], /Erste Änderung\./);
+      assert.match(fake.filesOn('main')[GRUENDUNG], /Zweite Änderung\./);
+    });
+  }
+
+  it('wird der Vorschlag übernommen und sein Zweig gelöscht, während das Speichern ihn noch liest, landet die Änderung im neuen Vorschlag (S2, Prüfung, Befund 1)', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    const { anna, state, first } = await annaWithOpenPull(fake);
+    fake.setBeforeRequest((request) => {
+      if (request.includes('/git/ref/heads/redaktion/') && fake.openPulls().length === 1) fake.mergePull(first, { deleteBranch: true });
+    });
+    const result = await edit(anna, 1, 'Zweite Änderung.', state);
+    fake.setBeforeRequest(undefined);
+    assert.equal(result.status, 'saved');
+    assert.equal(fake.openPulls().length, 1);
+    assert.match(fake.filesOn(fake.openPulls()[0].head.ref)[GRUENDUNG], /Zweite Änderung\./);
+  });
+
+  it('wird der Vorschlag direkt nach dem Speichern mit Annas Änderung übernommen, bleibt es bei der Meldung (S2)', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    const { anna, state, first } = await annaWithOpenPull(fake);
+    let pushed = false;
+    fake.setBeforeRequest((request) => {
+      if (request.startsWith('PATCH ')) pushed = true;
+      else if (pushed && fake.openPulls().length === 1) fake.mergePull(first);
+    });
+    const result = await edit(anna, 1, 'Zweite Änderung.', state);
+    fake.setBeforeRequest(undefined);
+    // Fragt der Bearbeitungsbereich nach dem Weiterschieben nicht mehr nach, wird jetzt übernommen.
+    if (fake.openPulls().length === 1) fake.mergePull(first);
+    assert.deepEqual(result.status === 'saved' && result.pullRequest.number, first);
+    assert.match(fake.filesOn('main')[GRUENDUNG], /Zweite Änderung\./);
+    assert.deepEqual(fake.openPulls(), []);
+  });
+
+  it('Dirk lädt bei offenem Vorschlag, Annas Vorschlag geht online, Dirk speichert: kein Hinweis, Annas Änderung bleibt (S3)', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    const { first } = await annaWithOpenPull(fake);
+    const dirk = api(fake, 'token-dirk');
+    const dirkState = await loadState(dirk);
+    fake.mergePull(first);
+    assert.equal((await edit(dirk, 1, 'Dirks Änderung.', dirkState)).status, 'saved');
+    const files = fake.filesOn(fake.openPulls()[0].head.ref);
+    assert.match(files[UEBER_UNS], /Erste Änderung\./);
+    assert.match(files[GRUENDUNG], /Dirks Änderung\./);
+  });
+
+  it('ändert Sebastian nach der Übernahme einen Abschnitt, bekommt Anna den Hinweis; nichts wird überschrieben (S4)', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    const { anna, state, first } = await annaWithOpenPull(fake);
+    fake.mergePull(first);
+    fake.changeMain(UEBER_UNS, sectionFile('Sebastians Text.'));
+    assert.deepEqual(await edit(anna, 0, 'Annas Text.', state), { status: 'conflict' });
+    assert.deepEqual(fake.openPulls(), []);
+    assert.match(fake.filesOn('main')[UEBER_UNS], /Sebastians Text\./);
+  });
+
+  it('Änderungen an anderen Dateien nach der Übernahme stören nicht (S1)', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    const { anna, state, first } = await annaWithOpenPull(fake);
+    fake.mergePull(first);
+    fake.changeMain('src/pages/impressum.astro', '<h1>Impressum neu</h1>');
+    assert.equal((await edit(anna, 1, 'Zweite Änderung.', state)).status, 'saved');
+  });
+
+  it('hat Dirk nach Annas Laden in den Vorschlag gespeichert und ist er dann online, bekommt Anna den Hinweis (S5)', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    const { anna, state, first } = await annaWithOpenPull(fake);
+    assert.equal((await edit(api(fake, 'token-dirk'), 1, 'Dirks Änderung.')).status, 'saved');
+    fake.mergePull(first);
+    assert.deepEqual(await edit(anna, 0, 'Annas Text.', state), { status: 'conflict' });
+    assert.deepEqual(fake.openPulls(), []);
+  });
+
+  it('hat nach der Übernahme schon jemand einen neuen Vorschlag gespeichert, bekommt Anna den Hinweis; nur einer bleibt offen', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    const { anna, state, first } = await annaWithOpenPull(fake);
+    fake.mergePull(first);
+    assert.equal((await edit(api(fake, 'token-dirk'), 1, 'Dirks Änderung.')).status, 'saved');
+    assert.deepEqual(await edit(anna, 0, 'Annas Text.', state), { status: 'conflict' });
+    assert.equal(fake.openPulls().length, 1);
+    assert.doesNotMatch(fake.filesOn(fake.openPulls()[0].head.ref)[UEBER_UNS], /Annas Text\./);
+  });
+
+  it('schließt Sebastian Annas Vorschlag ohne Übernahme, bekommt sie den Hinweis; nichts kommt still zurück (S6)', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    const { anna, state, first } = await annaWithOpenPull(fake);
+    fake.closePull(first);
+    assert.deepEqual(await edit(anna, 1, 'Zweite Änderung.', state), { status: 'conflict' });
+    assert.deepEqual(fake.openPulls(), []);
+    assert.equal(fake.filesOn('main')[UEBER_UNS], repoFiles()[UEBER_UNS]);
   });
 });
