@@ -2,7 +2,20 @@
 import Base from '../layouts/Base.astro';
 ---
 
+<!--
+  Reihenfolge der Abschnitte (Issue #7, Klärung vom 05.12.2026): „Über uns“ (#5), Gründungsfahrt (#6), „Pisten-Bingo“.
+  Neue Abschnitte kommen deshalb über „Pisten-Bingo“.
+-->
 <Base title="Ski Club Piste&Prosecco" home>
   <h1>Ski Club Piste&amp;Prosecco</h1>
-  <p>Hier entsteht unsere Vereinsseite.</p>
+
+  <section aria-labelledby="bingo">
+    <h2 id="bingo">Pisten-Bingo</h2>
+    <p>
+      Unser Spiel für die Fahrt: Aufgaben auf der Piste abhaken, mit Foto oder Video als Beweis. Mitspielen kannst du mit
+      einer Einladung von deiner Gruppe.
+    </p>
+    <!-- Selbes Fenster, kein target="_blank" (Klärung vom 05.12.2026): „Zurück“ führt wieder hierher. -->
+    <p><a href="https://bingo.scpisteundprosecco.de">Zum Pisten-Bingo</a></p>
+  </section>
 </Base>
