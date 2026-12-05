@@ -14,6 +14,7 @@ Wo die Vereinsseite im Internet läuft, wie Änderungen dorthin kommen und was S
 | Prüfungen | GitHub, `.github/workflows/pruefungen.yml` | bei jedem Pull Request und auf `main` |
 | Vorschau | GitHub, `.github/workflows/vorschau.yml` | bei jedem Pull Request |
 | Veröffentlichen | GitHub, `.github/workflows/veroeffentlichen.yml` | nach grünen Prüfungen auf `main` |
+| Automatisch übernehmen (#24) | GitHub, `.github/workflows/automatisch-uebernehmen.yml` | nach grünen Prüfungen eines Pull Requests aus `/redaktion` |
 | Bearbeitungsbereich (#23) | Seite `/redaktion`, Anmeldung über die GitHub App `scpp-redaktion` (Schritt D) | https://scpisteundprosecco.de/redaktion |
 
 Die Seite besteht aus fertigen Dateien (Ordner `dist` nach `npm run build`). Davor sitzt bei Cloudflare nur ein kleines Programm (`src/worker.ts`), das `www.scpisteundprosecco.de` auf die Hauptadresse umleitet und bei der Anmeldung im Bearbeitungsbereich den Code von GitHub gegen einen Zugang tauscht. Es gibt keine Datenbank. Das kostenlose Kontingent von Cloudflare (100.000 Aufrufe am Tag) reicht weit.
@@ -22,6 +23,8 @@ Die Seite besteht aus fertigen Dateien (Ordner `dist` nach `npm run build`). Dav
 
 1. **Pull Request:** GitHub baut die Seite und lädt sie als Vorschau hoch. Die Vorschau-Adresse bleibt für den Pull Request gleich und zeigt immer den letzten Stand. Die echte Seite bleibt unberührt.
 2. **Übernehmen in `main`:** Sobald die Prüfungen für den neuen Stand grün sind, veröffentlicht GitHub die Seite unter `scpisteundprosecco.de`. Das dauert wenige Minuten. Schlagen die Prüfungen fehl, wird nichts veröffentlicht.
+
+Wer übernimmt: Pull Requests aus dem Bearbeitungsbereich `/redaktion` (Zweige `redaktion/…`), die nur Abschnitte der Startseite ändern (`src/content/sections/`), übernimmt GitHub selbst, sobald ihre Prüfungen grün sind (#24); nach etwa 3–5 Minuten steht der neue Text online. Alle anderen Pull Requests übernimmt Sebastian, auch reine Textänderungen der KI und alles, was daneben Code, Abläufe oder Einstellungen ändert. Die Regel steht in `src/lib/redaktion/auto-merge.ts`; der Ablauf nimmt sie immer aus `main`, ein Pull Request kann sie also nicht für sich selbst ändern. Weil GitHub nach einer Übernahme durch einen Ablauf von selbst nichts weiter startet, stößt „Automatisch übernehmen“ danach die Prüfungen auf `main` an, und nach denen veröffentlicht „Veröffentlichen“ wie gewohnt.
 
 Vorschauen sind für alle erreichbar, die die Adresse kennen.
 
@@ -43,6 +46,8 @@ Name, Anschrift und Kontakt für Impressum und Datenschutz (#3) sind keine Gehei
 | `IMPRINT_NAME` | Vor- und Nachname, wie er im Impressum stehen soll |
 | `IMPRINT_ADDRESS` | Wohnanschrift; Zeilenumbrüche erscheinen auf der Seite genauso |
 | `IMPRINT_EMAIL` | `kontakt@scpisteundprosecco.de` |
+
+Der Ablauf „Automatisch übernehmen“ (#24) bekommt keine dieser Umgebungen, also weder Cloudflare-Schlüssel noch Angaben fürs Impressum; er darf nur Pull Requests übernehmen und Prüfungen starten.
 
 Für die Anmeldung im Bearbeitungsbereich (#23) braucht das Programm bei Cloudflare zwei Angaben der GitHub App. Sie stehen **nur bei Cloudflare** als Geheimnisse des Workers `scpp-homepage` (Schritt D), nicht bei GitHub und nicht im Repo. Fehlen sie, zeigt `/redaktion` „Die Anmeldung ist noch nicht eingerichtet.“; der Rest der Seite läuft normal.
 
@@ -103,6 +108,13 @@ Eine **GitHub App** ist ein Zugang, den GitHub für eine bestimmte Seite ausstel
 5. Probe: https://scpisteundprosecco.de/redaktion öffnen → „Anmelden mit GitHub“ → GitHub fragt einmal „Authorize scpp-redaktion“ → bestätigen. Danach stehen die Abschnitte der Startseite zum Bearbeiten da.
 6. Empfohlen: im Repo → „Settings“ → „General“ → unter „Pull Requests“ „Automatically delete head branches“ anhaken. Dann verschwinden die Zweige `redaktion/…` nach dem Übernehmen von selbst.
 
+**E. Automatische Übernahme aus `/redaktion`** (einmalig für #24, nach dem Übernehmen des Pull Requests)
+
+1. Zweigschutz nachsehen: im Repo → „Settings“ → „Branches“ → bei der Regel `main` „Edit“. Angehakt sein müssen „Require a pull request before merging“ und „Require status checks to pass before merging“ mit der Prüfung `pruefen`; **nicht** angehakt sein darf „Require approvals“ (sonst lehnt GitHub jede automatische Übernahme ab). Am 05.12.2026 war das genau so eingerichtet (Schritt B4); dann nichts ändern, nur „Cancel“.
+2. Falls noch nicht geschehen: Schritt D6 („Automatically delete head branches“), damit die Zweige `redaktion/…` nach dem Übernehmen verschwinden.
+3. Jede Person, die unter `/redaktion` speichert, stellt einmal ein, dass GitHub ihr bei einer fehlgeschlagenen Prüfung eine Mail schickt: auf https://github.com/settings/notifications unter „System“ → „Actions“ den Haken bei „Email“ setzen und „Only notify for failed workflows“ anhaken. (Das ist bei GitHub meist schon voreingestellt.)
+4. Probe: unter https://scpisteundprosecco.de/redaktion einen Text leicht ändern und speichern. Nach etwa 3–5 Minuten steht er auf der Startseite. Unter „Actions“ steht dann ein grüner Lauf „Automatisch übernehmen“ mit dem Hinweis „Pull Request Nr. … übernommen“, danach je ein grüner Lauf „Prüfungen“ und „Veröffentlichen“ für `main`.
+
 **Eine Person freischalten**
 
 1. Die Person legt sich selbst ein GitHub-Konto an (https://github.com/signup) und schickt dir ihren GitHub-Namen.
@@ -124,5 +136,8 @@ Eine **GitHub App** ist ein Zugang, den GitHub für eine bestimmte Seite ausstel
 - **`/redaktion` zeigt „Die Anmeldung ist noch nicht eingerichtet.“:** Bei Cloudflare fehlt `GITHUB_CLIENT_ID` oder `GITHUB_CLIENT_SECRET` (Schritt D3), oder sie stehen als „Text“ statt als „Geheimnis“.
 - **`/redaktion` zeigt „Die Anmeldung hat nicht geklappt.“:** Meist passt die „Callback URL“ der App nicht (Schritt D1, genau `https://scpisteundprosecco.de/redaktion`) oder der Schlüssel bei Cloudflare ist veraltet. In der App einen neuen Schlüssel erzeugen und in Schritt D3 eintragen.
 - **Speichern im Bearbeitungsbereich meldet „Speichern hat nicht geklappt“:** Meist ist die App nicht im Repo installiert (Schritt D4) oder ihr fehlen die Rechte aus Schritt D1. Nach einer Änderung der Rechte fragt GitHub dich unter „Settings“ → „Applications“ → „Installed GitHub Apps“, ob du sie annimmst.
+- **Eine Änderung aus `/redaktion` fällt bei einer Prüfung durch** (z. B. wegen eines kaputten Links): Nichts geht online, der alte Text bleibt stehen, und der Pull Request bleibt offen. Die Person, die gespeichert hat, bekommt von GitHub eine Mail (Schritt E3); du siehst den Pull Request mit rotem Kreuz unter „Pull requests“. Ist der Fehler im Text, kann sie ihn unter `/redaktion` korrigieren und noch einmal speichern; das kommt in denselben Pull Request, und sind die Prüfungen dann grün, geht alles zusammen online. Sonst eine neue Session der KI bitten: „Die Prüfung in Pull Request #<nummer> ist fehlgeschlagen. Bitte nach `CLAUDE.md` klären, warum.“ Soll die Änderung ganz weg, den Pull Request auf GitHub unten mit „Close pull request“ schließen; danach beginnt `/redaktion` wieder beim Stand der Startseite.
+- **Ein Pull Request aus `/redaktion` ist grün, wird aber nicht übernommen:** Unter „Actions“ → „Automatisch übernehmen“ den letzten Lauf öffnen; oben steht der Grund („Nicht automatisch übernommen: …“). „ändert nicht nur Texte“ heißt: Er wartet absichtlich auf dich. Ist der Lauf rot mit „405“ oder „Required status check“, passt der Zweigschutz nicht (Schritt E1). Ist er aus einem anderen Grund rot, oder steht dort „Prüfungen liefen nicht eindeutig …“ (dann gibt es zum selben Zweig noch einen Pull Request auf einen anderen Zweig als `main`), den Link zum Lauf einer neuen Session der KI geben. Ist der Lauf „abgebrochen“ (graues Zeichen), „Re-run all jobs“ wählen.
+- **Übernommen, aber die Seite zeigt nach 10 Minuten noch den alten Text:** Unter „Actions“ nachsehen, ob nach „Automatisch übernehmen“ ein Lauf „Prüfungen“ für `main` gestartet ist und nach dessen grünem Ende ein Lauf „Veröffentlichen“. Fehlt einer der beiden, „Actions“ → links „Prüfungen“ → rechts „Run workflow“ → Branch `main` → „Run workflow“. Nach dessen grünem Ende veröffentlicht „Veröffentlichen“ von selbst.
 - **Mail an `kontakt@` kommt nicht an:** bei Cloudflare unter „E-Mail-Routing“ nachsehen, ob die Adresse aktiv und das Ziel „Verifiziert“ ist (Schritt C4) und ob die Einträge aus Schritt C5 stehen.
 - **Die Seite zeigt nach dem Veröffentlichen noch „Hello World“ oder einen alten Stand:** einige Minuten warten, dann im Browser neu laden. Hilft das nicht, unter „Actions“ → „Veröffentlichen“ nachsehen, ob der Lauf grün ist; ein übersprungener Lauf („Übersprungen: main ist inzwischen bei …“) ist in Ordnung.

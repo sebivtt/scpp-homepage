@@ -5,6 +5,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Startet der Ablauf „Automatisch übernehmen“ nach einer Übernahme (#24): GitHub löst nach dessen Übernahme kein
+  # „push“ aus. Läuft er für main durch, veröffentlicht „Veröffentlichen“ wie nach einem Push.
+  workflow_dispatch:
 
 permissions:
   contents: read

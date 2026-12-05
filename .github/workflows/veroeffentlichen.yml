@@ -23,8 +23,9 @@ concurrency:
 
 jobs:
   veroeffentlichen:
-    # Nur nach einem Push auf main, nicht nach Prüfungen eines Pull Requests, der zufällig von „main“ heißt.
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    # Nur nach einem Push auf main oder nach Prüfungen, die „Automatisch übernehmen“ für main gestartet hat (#24),
+    # nicht nach Prüfungen eines Pull Requests, der zufällig von „main“ heißt.
+    if: github.event.workflow_run.conclusion == 'success' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
     runs-on: ubuntu-latest
     # Die Umgebung „production“ enthält den Schlüssel, der die echte Adresse ändern darf; GitHub gibt sie nur an main heraus.
     environment: production

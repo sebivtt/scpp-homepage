@@ -25,7 +25,7 @@ export class GitHubError extends Error {
 }
 
 /** Eine Anfrage an die Schnittstelle von GitHub mit dem Zugang der angemeldeten Person. */
-export type GitHubApi = <T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown) => Promise<T>;
+export type GitHubApi = <T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT', path: string, body?: unknown) => Promise<T>;
 
 /** Wovon der geladene Stand stammt: von `main` oder vom offenen Pull Request des Bearbeitungsbereichs. */
 export interface Base {
@@ -54,7 +54,10 @@ interface PullJson {
   head: { ref: string; sha: string; repo: { full_name: string } | null };
 }
 
-/** Baut den Zugang zur Schnittstelle von GitHub; `fetcher` ersetzen nur Tests. */
+/**
+ * Baut den Zugang zur Schnittstelle von GitHub; `fetcher` ersetzen nur Tests. Antworten ohne Inhalt (204, z. B. beim
+ * Starten eines Ablaufs für #24) ergeben `undefined`.
+ */
 export function createApi(token: string, fetcher: typeof fetch = (input, init) => fetch(input, init)): GitHubApi {
   return async <T>(method: string, path: string, body?: unknown) => {
     const response = await fetcher(`${API_ROOT}${path}`, {
@@ -72,6 +75,7 @@ export function createApi(token: string, fetcher: typeof fetch = (input, init) =
       const detail = await response.text().catch(() => '');
       throw new GitHubError(response.status, `GitHub antwortet ${response.status} auf ${method} ${path}: ${detail.slice(0, 200)}`);
     }
+    if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
   };
 }
@@ -150,16 +154,20 @@ async function currentParent(api: GitHubApi, base: Base): Promise<string | undef
 }
 
 /**
- * Lässt nur Markdown-Dateien direkt im Ordner der Abschnitte zu. Bestehende Dateien dürfen beliebig heißen (z. B. mit
- * Unterstrich, Prüfung zu #23, Befund 4); nur Unterordner und `..` sind ausgeschlossen.
+ * Ob ein Pfad eine Abschnitts-Datei ist: eine Markdown-Datei direkt im Ordner der Abschnitte. Bestehende Dateien
+ * dürfen beliebig heißen (z. B. mit Unterstrich, Prüfung zu #23, Befund 4); nur Unterordner, versteckte Dateien und
+ * `..` sind ausgeschlossen. Dieselbe Regel entscheidet, was der Bearbeitungsbereich schreibt (#23) und welche Pull
+ * Requests automatisch übernommen werden (#24).
  */
+export function isSectionPath(path: string): boolean {
+  const name = path.startsWith(`${SECTIONS_DIR}/`) ? path.slice(SECTIONS_DIR.length + 1) : '';
+  return /^[^/\\]+\.md$/.test(name) && !name.startsWith('.');
+}
+
+/** Lässt nur Abschnitts-Dateien zu (`isSectionPath`). */
 function assertOnlySections(plan: ChangePlan) {
   const paths = [...plan.writes.map(({ path }) => path), ...plan.deletes];
-  const isSection = (path: string) => {
-    const name = path.startsWith(`${SECTIONS_DIR}/`) ? path.slice(SECTIONS_DIR.length + 1) : '';
-    return /^[^/\\]+\.md$/.test(name) && !name.startsWith('.');
-  };
-  const outside = paths.filter((path) => !isSection(path));
+  const outside = paths.filter((path) => !isSectionPath(path));
   if (outside.length > 0) throw new Error(`Der Bearbeitungsbereich ändert nur Abschnitte, nicht ${outside.join(', ')}.`);
 }
 
@@ -189,7 +197,7 @@ async function openPull(api: GitHubApi, commitSha: string, login: string): Promi
     body: [
       `Gespeichert im Bearbeitungsbereich \`/redaktion\` von ${login}. Weitere Änderungen dort kommen in diesen Pull Request.`,
       '',
-      'Ändert nur Texte der Startseite (`src/content/sections/`). Bis #24 übernimmt Sebastian ihn selbst.',
+      'Ändert nur Texte der Startseite (`src/content/sections/`). Sind alle Prüfungen grün, wird er automatisch übernommen und veröffentlicht (#24, `docs/betrieb.md`).',
     ].join('\n'),
   });
   return { number: pull.number, url: pull.html_url };

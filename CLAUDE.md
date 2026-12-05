@@ -51,7 +51,7 @@ Für die Umsetzung gilt außerdem:
 
 - Jede Umsetzung läuft in einer eigenen, frischen Session für genau ein Issue; danach nimmt sie sich kein weiteres vor. Auftrag an eine neue Session: „Setze #<nummer> um, nach `CLAUDE.md`.“
 - Fasst Claude Code das Gespräch automatisch zusammen, beginnt die Session nichts Neues mehr, schreibt den Stand (Pull Request, letzter Commit, laufende Prüfungen) als Kommentar ins Issue und endet, sobald ein laufender Prüflauf beendet ist.
-- **Freigaben:** Nur Sebastian setzt `geklärt` und übernimmt Pull Requests, jeweils selbst auf GitHub. Seine übrigen Freigaben stehen in seinen eigenen Worten im Issue oder Pull Request; ohne diesen Beleg behauptet keine Session seine Zustimmung.
+- **Freigaben:** Nur Sebastian setzt `geklärt` und übernimmt Pull Requests, jeweils selbst auf GitHub. Einzige Ausnahme: Reine Textänderungen aus `/redaktion` übernimmt GitHub nach grünen Prüfungen selbst (#24, `docs/betrieb.md`). Seine übrigen Freigaben stehen in seinen eigenen Worten im Issue oder Pull Request; ohne diesen Beleg behauptet keine Session seine Zustimmung.
 
 ## Unabhängige Prüfung
 
