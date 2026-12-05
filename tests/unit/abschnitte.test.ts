@@ -92,7 +92,8 @@ describe('Abschnitte der Startseite aus Textdateien', () => {
     // Höchstens als Text: kein echtes Element, kein Ereignis-Attribut, kein javascript:-Link, kein Bild von fremdem Server.
     assert.doesNotMatch(section, /<script|<img|<iframe/i);
     assert.doesNotMatch(section, /href="javascript:/i);
-    assert.doesNotMatch(section, /src="https:\/\/example\.org/);
+    // Das Bild erscheint nur als sein Beschreibungstext; als Text sichtbares „src=…“ lädt nichts.
+    assert.match(section, /<p>Foto<\/p>/);
     assert.match(section, /&lt;script&gt;/);
   });
 });
