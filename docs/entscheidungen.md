@@ -7,6 +7,7 @@ Was hier steht, ist entschieden. Neue Einträge kommen mit Datum unten dazu; bes
 - Umfang, Inhalte, Pflege, Impressum und Datenschutz: 04.12.2026, „Protokoll“.
 - Technik und Betrieb: 04.12.2026, „Technik“.
 - Arbeitsregeln: 04.12.2026, „Arbeitsweise“.
+- Pflege der Inhalte: 05.12.2026, „Bearbeitungsbereich für die Startseite (#9)“; löst Protokoll Nr. 3 vom 04.12.2026 ab.
 
 ## 2026-12-04 Vorklärung des Projekts
 
@@ -78,3 +79,12 @@ Geklärt mit `grill-me` am 05.12.2026 zusammen mit #5 und #7; Protokoll im Komme
 2. **Anmeldung per Mail an `kontakt@scpisteundprosecco.de` erst ab der nächsten Fahrt** (Frage 9 der Klärung). Das beantwortet die offene Frage aus Technik Nr. 5 der Vorklärung (04.12.2026); umgesetzt wird es mit #8 und #9.
 3. **Die Skigebiete Mayrhofen und Zillertal Arena sind nur verlinkt**, auf ihre offiziellen Seiten und im selben Fenster wie der Link zum Bingo. Bilder, Karten oder Schriften von dort werden nicht eingebunden (NFA-03), deshalb bleibt die Datenschutzerklärung unverändert.
 4. **Der Text stellt sich nach der Fahrt nicht selbst um**; er bleibt, bis er geändert wird.
+
+## 2026-12-05 Bearbeitungsbereich für die Startseite (#9)
+
+Geklärt mit `grill-me` am 05.12.2026; Protokoll und Szenarien S1–S19 in #9, Kommentare „Protokoll der Klärung (05.12.2026)“ und „Szenarien (05.12.2026)“. Umgesetzt in drei Teilen: #22, #23, #24.
+
+1. **Wer pflegt die Inhalte?** Sebastian und 1–3 Personen aus dem Club, über einen eigenen Bearbeitungsbereich `/redaktion` mit Anmeldung über GitHub (#23). Reine Textänderungen gehen nach grünen Prüfungen ohne eigene Freigabe online (#24). Das **löst die Vorklärung vom 04.12.2026, Protokoll Nr. 3 ab** („Erst nur Sebastian, über Issues und Pull Requests“). Code, Impressum und Datenschutz ändert weiter nur Sebastian.
+2. **SPT-02 ist eine Muss-Anforderung** (Frage 10 der Klärung); `docs/anforderungen.md` ist entsprechend geändert.
+3. **Jeder Abschnitt der Startseite ist eine eigene Textdatei** in `src/content/sections/` (#22): oben Überschrift (`title`) und Position (`position`), darunter der Text in Markdown. Fehlt Überschrift oder Text, bricht der Bau ab und nennt die Datei; so geht nie ein leerer Abschnitt online. Der Dateiname wird zur Kennung des Abschnitts auf der Seite; „Pisten-Bingo“ (`bingo.md`) steht immer zuletzt, seine Position wird nicht beachtet.
+4. **Im Text wirken nur Absätze, Links, fett, kursiv und Aufzählungen** (Frage 6). HTML erscheint als sichtbarer Text, Links mit unsicherer Adresse (z. B. `javascript:`) bleiben nur als Text stehen, Bilder werden bis #25 zu ihrem Beschreibungstext. Technik: der Markdown-Übersetzer, der ohnehin zu Astro gehört (`@astrojs/markdown-satteri`), mit einer kleinen eigenen Erweiterung (`src/lib/plain-markdown.ts`). Ohne „schlaue“ Satzzeichen, weil die englische statt deutscher Anführungszeichen setzen würden.
