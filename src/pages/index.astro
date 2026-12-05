@@ -1,52 +1,25 @@
 ---
+/**
+ * Startseite: fester Titel, darunter die Abschnitte aus `src/content/sections/` (SPT-02 Teil A, Issue #22).
+ * Reihenfolge nach Position, „Pisten-Bingo“ immer zuletzt (Klärung von #7 und #9).
+ */
+import { getCollection, render } from 'astro:content';
 import Base from '../layouts/Base.astro';
+import { orderSections } from '../lib/sections.ts';
+
+const sections = await Promise.all(
+  orderSections(await getCollection('sections')).map(async (entry) => ({ entry, ...(await render(entry)) })),
+);
 ---
 
-<!--
-  Reihenfolge der Abschnitte (Issue #7, Klärung vom 05.12.2026): „Über uns“ (#5), Gründungsfahrt (#6), „Pisten-Bingo“.
-  Neue Abschnitte kommen deshalb über „Pisten-Bingo“.
--->
 <Base title="Ski Club Piste&Prosecco" home>
   <h1>Ski Club Piste&amp;Prosecco</h1>
-
-  <!-- Wortlaut aus Issue #5; ohne echte Namen und ohne Bild (INH-01). -->
-  <section aria-labelledby="ueber-uns">
-    <h2 id="ueber-uns">Über uns</h2>
-    <p>
-      Wir sind eine Freundesgruppe von etwa zehn Leuten und haben uns 2026 als Ski Club Piste&amp;Prosecco
-      zusammengetan, privat und ohne eingetragenen Verein. Unsere Gründungsfahrt geht 2027 ins Zillertal. Bei uns ist
-      alles dabei, von blutigen Anfänger:innen bis zu Profis. Das Wichtigste ist, Spaß zu haben, ob auf der Piste oder
-      daneben, mit oder ohne Prosecco.
-    </p>
-    <p>Mitfahren kann, wer von jemandem aus der Gruppe eingeladen wird.</p>
-  </section>
-
-  <!--
-    Wortlaut aus Issue #6. Für 2027 bewusst ohne Termin, Kosten und Mail-Adresse, weil die Anmeldung geschlossen ist
-    (docs/entscheidungen.md, Eintrag zu #6). Die Skigebiete sind nur verlinkt, nichts von dort wird geladen (NFA-03);
-    selbes Fenster wie beim Bingo-Link.
-  -->
-  <section aria-labelledby="gruendungsfahrt">
-    <h2 id="gruendungsfahrt">Gründungsfahrt 2027: Zillertal</h2>
-    <p>
-      Unsere erste Fahrt geht ins Zillertal, in unsere beiden Hausgebiete Mayrhofen und Zillertal Arena. Wir wohnen in
-      Ramsau, nur 15 Minuten mit dem Bus von Haustür zu Haustür. Breite Pisten, Hütten mit Aussicht und am Ende des
-      Tages ein Glas Prosecco.
-    </p>
-    <!-- In einer Zeile: Ein Zeilenumbruch nach „·“ würde beim Bauen samt Leerzeichen entfernt. -->
-    <p>
-      Mehr zu den Skigebieten: <a href="https://www.mayrhofner-bergbahnen.com/">Mayrhofen</a> · <a href="https://www.zillertalarena.com/">Zillertal Arena</a>
-    </p>
-    <p>Die Anmeldung für 2027 ist geschlossen; die für die nächste Fahrt öffnet hier.</p>
-  </section>
-
-  <section aria-labelledby="bingo">
-    <h2 id="bingo">Pisten-Bingo</h2>
-    <p>
-      Unser Spiel für die Fahrt: Aufgaben auf der Piste abhaken, mit Foto oder Video als Beweis. Mitspielen kannst du mit
-      einer Einladung von deiner Gruppe.
-    </p>
-    <!-- Selbes Fenster, kein target="_blank" (Klärung vom 05.12.2026): „Zurück“ führt wieder hierher. -->
-    <p><a href="https://bingo.scpisteundprosecco.de">Zum Pisten-Bingo</a></p>
-  </section>
+  {
+    sections.map(({ entry, Content }) => (
+      <section aria-labelledby={entry.id}>
+        <h2 id={entry.id}>{entry.data.title}</h2>
+        <Content />
+      </section>
+    ))
+  }
 </Base>

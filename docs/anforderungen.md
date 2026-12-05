@@ -34,12 +34,19 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | INH-02 | „Nächste Fahrt“: Termin, Ort und Kosten der nächsten Fahrt und wie man sich anmeldet (zunächst per Mail, ohne Formular). | Soll |
 | INH-03 | Hinweis und Link auf Bingo (`bingo.scpisteundprosecco.de`). | Soll |
 
+## Pflege (SPT-02)
+
+SPT-02 war vorgemerkt und ist seit der Klärung von #9 am 05.12.2026 eine Muss-Anforderung (Sebastians Zustimmung: Frage 10 der Klärung, `docs/entscheidungen.md`, 05.12.2026). Die ID bleibt.
+
+| ID | Anforderung | Priorität |
+|---|---|---|
+| SPT-02 | Sebastian und 1–3 weitere Personen aus dem Club können nach einer Anmeldung Texte und Abschnitte der Startseite selbst ändern, anlegen, löschen und umsortieren, ohne GitHub zu bedienen und ohne KI. Umgesetzt in drei Teilen: #22, #23, #24. | Muss |
+
 ## Später (vorgemerkt)
 
 | ID | Anforderung |
 |---|---|
 | SPT-01 | Anmeldung zur Fahrt über ein eigenes Formular auf der Seite. |
-| SPT-02 | Ein Redaktionssystem (CMS), damit weitere Personen Texte ohne GitHub ändern können. |
 | SPT-03 | Fotogalerie vergangener Fahrten, nur mit Einwilligung der abgebildeten Personen. |
 
 ## Glossar
