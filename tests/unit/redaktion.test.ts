@@ -329,4 +329,46 @@ describe('Anmelden und Speichern über GitHub', () => {
     assert.deepEqual(await saveChanges(github, freshState.base, planChanges(freshList, freshState.files), 'anna-beispiel'), { status: 'conflict' });
     assert.deepEqual(fresh.openPulls(), []);
   });
+
+  it('wer zweimal hintereinander speichert, bekommt keinen falschen Hinweis, auch wenn GitHub kurz den alten Stand meldet (Prüfung, Befund 5)', async () => {
+    const fake = createFakeGitHub(repoFiles(), { lagPullHeads: true });
+    const github = api(fake, 'token-anna');
+    for (const text of ['Erste Änderung.', 'Zweite Änderung.', 'Dritte Änderung.']) {
+      const state = await loadState(github);
+      assert.ok(state.access);
+      const list = sectionsFromFiles(state.files);
+      assert.notEqual(list[0].body, text);
+      list[0].body = text;
+      assert.equal((await saveChanges(github, state.base, planChanges(list, state.files), state.login)).status, 'saved');
+    }
+    const state = await loadState(github);
+    assert.ok(state.access);
+    assert.equal(sectionsFromFiles(state.files)[0].body, 'Dritte Änderung.');
+    assert.equal(fake.openPulls().length, 1);
+  });
+
+  it('auch Dateien mit anderen Namen, z. B. mit Unterstrich, lassen sich beim Umsortieren speichern (Prüfung, Befund 4)', async () => {
+    const files = repoFiles();
+    files['src/content/sections/ueber_uns.md'] = files['src/content/sections/ueber-uns.md'];
+    delete files['src/content/sections/ueber-uns.md'];
+    const fake = createFakeGitHub(files);
+    const github = api(fake, 'token-anna');
+    const state = await loadState(github);
+    assert.ok(state.access);
+    const list = sectionsFromFiles(state.files);
+    const moved = moveSection(list, keyOf(list, 'Gründungsfahrt 2027: Zillertal'), -1);
+    assert.equal((await saveChanges(github, state.base, planChanges(moved, state.files), state.login)).status, 'saved');
+    assert.match(fake.filesOn(fake.openPulls()[0].head.ref)['src/content/sections/ueber_uns.md'], /position: 20/);
+  });
+
+  it('Pfade außerhalb des Ordners der Abschnitte werden auch mit Tricks abgelehnt (S11)', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    const github = api(fake, 'token-anna');
+    const state = await loadState(github);
+    assert.ok(state.access);
+    for (const path of ['src/content/sections/../../pages/impressum.md', 'src/content/sections/a/b.md', 'src/content/sections/..md']) {
+      await assert.rejects(saveChanges(github, state.base, { writes: [{ path, content: 'x' }], deletes: [] }, state.login), /Abschnitt/);
+    }
+    assert.deepEqual(fake.openPulls(), []);
+  });
 });

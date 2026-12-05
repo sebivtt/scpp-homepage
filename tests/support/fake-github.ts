@@ -43,12 +43,18 @@ function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...CORS } });
 }
 
-/** Erzeugt ein GitHub mit den angegebenen Dateien auf `main` (Pfad im Repo → Inhalt). */
-export function createFakeGitHub(initialFiles: Record<string, string>) {
+/**
+ * Erzeugt ein GitHub mit den angegebenen Dateien auf `main` (Pfad im Repo → Inhalt). Mit `lagPullHeads` meldet die
+ * Liste der Pull Requests den Stand eines Zweigs noch einen Schritt zu alt, wie das echte GitHub kurz nach einem
+ * Push (unabhängige Prüfung zu #23, Befund 5).
+ */
+export function createFakeGitHub(initialFiles: Record<string, string>, options: { lagPullHeads?: boolean } = {}) {
   const commits = new Map<string, Commit>();
   const trees = new Map<string, Map<string, string>>();
   const blobs = new Map<string, string>();
   const refs = new Map<string, string>();
+  const previousRefs = new Map<string, string>();
+  const expired = new Set<string>();
   const pulls: Pull[] = [];
   /** Jede Anfrage als „METHODE pfad“, damit Tests sehen, was der Bearbeitungsbereich tut. */
   const requests: string[] = [];
@@ -135,6 +141,7 @@ export function createFakeGitHub(initialFiles: Record<string, string>) {
       const current = refs.get(m[1]);
       if (!current) return json(422, { message: 'Reference does not exist' });
       if (!body.force && !isAncestor(current, String(body.sha))) return json(422, { message: 'Update is not a fast forward' });
+      previousRefs.set(m[1], current);
       refs.set(m[1], String(body.sha));
       return json(200, { ref: `refs/heads/${m[1]}`, object: { sha: body.sha } });
     }],
@@ -153,7 +160,11 @@ export function createFakeGitHub(initialFiles: Record<string, string>) {
       title: pull.title,
       html_url: `https://github.com/${REPO}/pull/${pull.number}`,
       user: { login: pull.user },
-      head: { ref: pull.head, sha: refs.get(pull.head), repo: { full_name: REPO } },
+      head: {
+        ref: pull.head,
+        sha: (options.lagPullHeads && previousRefs.get(pull.head)) || refs.get(pull.head),
+        repo: { full_name: REPO },
+      },
       base: { ref: 'main' },
     };
   }
@@ -163,7 +174,8 @@ export function createFakeGitHub(initialFiles: Record<string, string>) {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     requests.push(`${request.method} ${url.pathname}`);
-    const user = USERS[(request.headers.get('authorization') ?? '').replace(/^Bearer /, '')];
+    const token = (request.headers.get('authorization') ?? '').replace(/^Bearer /, '');
+    const user = expired.has(token) ? undefined : USERS[token];
     if (!user) return json(401, { message: 'Bad credentials' });
     const body = request.method === 'GET' ? {} : ((await request.json()) as Record<string, unknown>);
     if (request.method !== 'GET' && !user.push) return json(404, { message: 'Not Found' });
@@ -204,6 +216,8 @@ export function createFakeGitHub(initialFiles: Record<string, string>) {
     openPulls: () => pulls.filter((pull) => pull.state === 'open').map(pullJson),
     pullBody: (number: number) => pulls.find((pull) => pull.number === number)?.body ?? '',
     branches: () => [...refs.keys()],
+    /** Der Zugang läuft ab (nach 8 Stunden beim echten GitHub): Ab jetzt antwortet GitHub darauf mit 401. */
+    expireToken: (token: string) => expired.add(token),
   };
 }
 

@@ -61,6 +61,15 @@ test.describe('ohne Anmeldung', () => {
     await expect(login).toHaveAttribute('href', /^\/redaktion\/anmelden\?state=[\w-]{20,}$/);
     await expect(page.getByRole('textbox')).toHaveCount(0);
     await expect(page.getByRole('main')).not.toContainText('Über uns');
+    // Ohne Anmeldung merkt sich der Browser nichts, auch keinen Zufallswert (NFA-03; Prüfung, Befund 1).
+    expect(await page.evaluate(() => sessionStorage.length + localStorage.length)).toBe(0);
+  });
+
+  test('bricht Anna die Anmeldung bei GitHub ab, steht ein Hinweis da und die Adresse ist sauber (Prüfung, Befund 3)', async ({ page }) => {
+    await page.goto('/redaktion?error=access_denied&state=zustand-beispiel');
+    await expect(page.getByRole('main')).toContainText('Die Anmeldung hat nicht geklappt.');
+    await expect(page.getByRole('link', { name: 'Anmelden mit GitHub' })).toBeVisible();
+    await expect(page).toHaveURL('/redaktion');
   });
 
   test('/redaktion lädt ohne Anmeldung nichts von fremden Servern und setzt keine Cookies (S8)', async ({ page, context, baseURL }) => {
@@ -288,6 +297,21 @@ test.describe('angemeldet', () => {
     await expect(textField(card(page, 0))).toHaveValue(code);
     await expect(titleField(card(page, 0))).toHaveValue(code);
     expect(dialogs).toBe(0);
+  });
+
+  test('Ist die Anmeldung beim Speichern abgelaufen, sagt die Seite das, und die Texte bleiben stehen (Prüfung, Befund 2)', async ({ page }) => {
+    const fake = createFakeGitHub(repoFiles());
+    await openAs(page, fake, 'token-anna');
+    await textField(card(page, 0)).fill('Annas wichtiger Text.');
+    fake.expireToken('token-anna');
+    await save(page);
+    await expect(page.getByRole('status')).toContainText('Die Anmeldung ist abgelaufen.');
+    await expect(textField(card(page, 0))).toHaveValue('Annas wichtiger Text.');
+    // Abmelden fragt nach, solange etwas nicht gespeichert ist; „Abbrechen“ lässt alles stehen.
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await page.getByRole('button', { name: 'Abmelden' }).click();
+    await expect(textField(card(page, 0))).toHaveValue('Annas wichtiger Text.');
+    expect(fake.openPulls()).toEqual([]);
   });
 
   test('Abmelden vergisst die Anmeldung im Browser', async ({ page }) => {
