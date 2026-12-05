@@ -1,0 +1,41 @@
+# Automatische Übernahme von Textänderungen aus /redaktion (Issue #24, docs/betrieb.md): Sind die Prüfungen eines
+# Pull Requests aus dem Bearbeitungsbereich grün und ändert er nur Abschnitte der Startseite, wird er übernommen und
+# danach veröffentlicht. Die Regel steht in src/lib/redaktion/auto-merge.ts.
+#
+# Sicherheit: GitHub nimmt für „workflow_run“ immer die Fassung dieser Datei aus main, nie die aus dem Pull Request,
+# und ausgecheckt wird ebenfalls main. Ein Pull Request kann diese Regel also nicht für sich selbst ändern (S12).
+name: Automatisch übernehmen
+
+on:
+  workflow_run:
+    workflows: [Prüfungen]
+    types: [completed]
+
+# Übernehmen (contents, pull-requests) und danach die Prüfungen auf main starten (actions). Keine Umgebung, also
+# weder Cloudflare-Schlüssel noch Angaben fürs Impressum.
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: automatisch-uebernehmen
+  cancel-in-progress: false
+
+jobs:
+  uebernehmen:
+    # Nach den Prüfungen von main selbst gibt es nichts zu übernehmen.
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # Braucht keine Pakete: Node führt die TypeScript-Dateien direkt aus.
+      - name: Übernehmen, wenn nur Texte geändert sind
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/auto-merge.ts
