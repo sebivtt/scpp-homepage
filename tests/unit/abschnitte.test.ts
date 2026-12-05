@@ -96,4 +96,42 @@ describe('Abschnitte der Startseite aus Textdateien', () => {
     assert.match(section, /<p>Foto<\/p>/);
     assert.match(section, /&lt;script&gt;/);
   });
+
+  it('andere Markdown-Gestaltung erscheint als einfacher Text, Bingo bleibt zuletzt (unabhängige Prüfung, Befund 1)', () => {
+    const extras = [
+      '## Zwischentitel',
+      '',
+      '```',
+      '<b>Code</b>',
+      '```',
+      '',
+      '| a | b |',
+      '|---|---|',
+      '| 1 | 2 |',
+      '',
+      '- [x] erledigt',
+      '',
+      '~~weg~~ und `klein`',
+      '',
+      '> Zitat',
+      '',
+      '---',
+      '',
+      'Fuß[^1] und www.example.org',
+      '',
+      '[^1]: Notiz',
+    ].join('\n');
+    const { status, output, html } = buildWith({
+      'extras.md': `---\ntitle: Extras\nposition: 60\n---\n\n${extras}\n`,
+      'bingo.md': '---\ntitle: Pisten-Bingo\nposition: 1000\n---\n\nText[^2]\n\n[^2]: Fußnote\n',
+    });
+    assert.equal(status, 0, output);
+    assert.deepEqual(headings(html), ['Über uns', 'Gründungsfahrt 2027: Zillertal', 'Extras', 'Pisten-Bingo']);
+    const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
+    assert.doesNotMatch(main, /<h[3-6]|<pre|<code|<table|<input|<del|<blockquote|<hr|data-footnote|Footnotes/);
+    assert.match(main, /<strong>Zwischentitel<\/strong>/);
+    assert.match(main, /&lt;b&gt;Code&lt;\/b&gt;/);
+    // Adressen ohne Klammern werden weiter automatisch zu Links.
+    assert.match(main, /<a href="http:\/\/www\.example\.org">www\.example\.org<\/a>/);
+  });
 });
