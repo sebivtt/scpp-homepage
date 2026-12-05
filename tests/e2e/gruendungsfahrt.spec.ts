@@ -69,14 +69,16 @@ test('Ben liest, dass die Anmeldung für 2027 geschlossen ist, und findet keine 
   await expect(section.locator('a[href^="mailto:"]')).toHaveCount(0);
   // Kein Termin und keine Kosten (Akzeptanzkriterium): keine Daten wie „12.3.“, keine Monate, kein Geldbetrag.
   expect(text).not.toMatch(/\d{1,2}\.\s?\d{1,2}\./);
-  expect(text).not.toMatch(/Januar|Februar|März|April|Dezember/);
+  expect(text).not.toMatch(/Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember/);
   expect(text).not.toMatch(/€|EUR|Euro/);
 });
 
 test('Der Abschnitt bindet nichts von den Skigebieten ein, er verlinkt sie nur (S8)', async ({ page, baseURL }) => {
   const foreign: string[] = [];
   page.on('request', (request) => {
-    if (new URL(request.url()).origin !== new URL(baseURL ?? '').origin) foreign.push(request.url());
+    const url = new URL(request.url());
+    // Wie in startseite.spec.ts: data:-Adressen kommen mit der Seite, nicht von einem fremden Server.
+    if (url.origin !== new URL(baseURL ?? '').origin && url.protocol !== 'data:') foreign.push(request.url());
   });
   await page.goto('/', { waitUntil: 'networkidle' });
   await expect(tripSection(page)).toBeVisible();
