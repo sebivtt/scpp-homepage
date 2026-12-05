@@ -1,0 +1,111 @@
+---
+/**
+ * Bearbeitungsbereich für die Abschnitte der Startseite (SPT-02 Teil B, Issue #23). Ohne JavaScript steht hier nur der
+ * Hinweis (S19); alles andere baut `src/lib/redaktion/app.ts` nach der Anmeldung über GitHub im Browser auf. Das
+ * Skript kommt mit der Seite von der eigenen Adresse, nicht von einem fremden Server (NFA-03).
+ */
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Bearbeitungsbereich – Ski Club Piste&Prosecco" noindex>
+  <h1>Bearbeitungsbereich</h1>
+  <!-- Statt <noscript>: Den Satz ersetzt app.ts, sobald JavaScript läuft. So steht er auch in Browsern da, die
+       <noscript> trotz ausgeschaltetem JavaScript verstecken (S19). -->
+  <div id="redaktion" class="redaktion"><p>Der Bearbeitungsbereich braucht JavaScript.</p></div>
+</Base>
+
+<script>
+  import { start } from '../lib/redaktion/app.ts';
+
+  const element = document.getElementById('redaktion');
+  if (element) void start(element);
+</script>
+
+<style is:global>
+  /* Global, weil app.ts die Elemente erst im Browser anlegt; alles hängt an .redaktion. */
+  .redaktion label {
+    display: block;
+    margin-top: var(--space-s);
+    font-weight: 600;
+  }
+  .redaktion input,
+  .redaktion textarea {
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: var(--space-xs);
+    padding: var(--space-xs);
+    border: 1px solid var(--color-line);
+    border-radius: 4px;
+    background: var(--color-page);
+    color: var(--color-text);
+    /* 16px verhindert, dass Safari auf dem iPhone beim Tippen hineinzoomt. */
+    font: 1rem/1.5 var(--font-text);
+  }
+  .redaktion textarea {
+    resize: vertical;
+  }
+  .redaktion [aria-invalid='true'] {
+    border: 2px solid var(--color-link);
+  }
+  .redaktion .field-hint,
+  .redaktion .hint {
+    color: var(--color-link);
+    font-weight: 600;
+  }
+  .redaktion .field-hint {
+    margin: var(--space-xs) 0 0;
+  }
+  .redaktion .cards {
+    list-style: none;
+    padding: 0;
+  }
+  .redaktion .card {
+    margin-block: var(--space-m);
+    padding: var(--space-s);
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+  }
+  .redaktion .toolbar,
+  .redaktion .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+  }
+  .redaktion .toolbar {
+    margin-top: var(--space-xs);
+  }
+  .redaktion .note {
+    font-size: 0.9rem;
+  }
+  .redaktion button,
+  .redaktion .button {
+    display: inline-block;
+    padding: var(--space-xs) var(--space-s);
+    border: 2px solid var(--color-link);
+    border-radius: 4px;
+    background: var(--color-link);
+    color: var(--color-page);
+    font: 600 1rem var(--font-text);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .redaktion button.secondary {
+    background: transparent;
+    color: var(--color-link);
+  }
+  .redaktion button.small {
+    padding: 0.25rem var(--space-xs);
+    font-size: 0.9rem;
+  }
+  .redaktion button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .redaktion .account {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs);
+  }
+</style>

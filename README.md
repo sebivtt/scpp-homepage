@@ -4,7 +4,7 @@ Die Website des Ski Club Piste&Prosecco unter `scpisteundprosecco.de`: Infos zum
 
 ## Stand
 
-Vorklärung abgeschlossen (04.12.2026). Technisches Grundgerüst mit Platzhalter-Startseite, Prüfungen, Vorschau und Veröffentlichen (#2). Impressum und Datenschutz unter `/impressum` und `/datenschutz` (#3). Erscheinungsbild des Vereins, hell und dunkel (#4, `docs/erscheinungsbild.md`). Auf der Startseite „Über uns“ (#5), die Gründungsfahrt 2027 (#6) und der Hinweis auf Pisten-Bingo mit Link (#7). Jeder dieser Abschnitte ist eine eigene Textdatei in `src/content/sections/` (#22): oben Überschrift und Position, darunter der Text in Markdown. Ziel: Grundgerüst mit Impressum und Datenschutz online bis **31.01.2027**, Meilenstein „Start Vereinsseite“ auf GitHub. Inhalte folgen danach.
+Vorklärung abgeschlossen (04.12.2026). Technisches Grundgerüst mit Platzhalter-Startseite, Prüfungen, Vorschau und Veröffentlichen (#2). Impressum und Datenschutz unter `/impressum` und `/datenschutz` (#3). Erscheinungsbild des Vereins, hell und dunkel (#4, `docs/erscheinungsbild.md`). Auf der Startseite „Über uns“ (#5), die Gründungsfahrt 2027 (#6) und der Hinweis auf Pisten-Bingo mit Link (#7). Jeder dieser Abschnitte ist eine eigene Textdatei in `src/content/sections/` (#22): oben Überschrift und Position, darunter der Text in Markdown. Freigeschaltete Personen bearbeiten die Abschnitte unter `/redaktion` nach der Anmeldung mit GitHub; Speichern legt einen Pull Request an (#23, Einrichten: `docs/betrieb.md`, Schritt D). Ziel: Grundgerüst mit Impressum und Datenschutz online bis **31.01.2027**, Meilenstein „Start Vereinsseite“ auf GitHub. Inhalte folgen danach.
 
 ## Wo was steht
 
@@ -46,5 +46,5 @@ Freiwillig: Ausprobieren geht einfacher über die Vorschau-Adresse jedes Pull Re
 **Tests lokal ausführen** (für die Entwicklung; GitHub macht das bei jedem Pull Request ohnehin)
 
 - `npm run check`, `npm run lint`: Typprüfung und Linter
-- `npm test`: Tests zur www-Umleitung und zu den Abläufen
+- `npm test`: Tests zur www-Umleitung, zu den Abläufen, zu den Abschnitten und zum Bearbeitungsbereich
 - `npx playwright install webkit`, dann `npm run test:e2e`: Rauchtests mit WebKit in iPhone-Größe

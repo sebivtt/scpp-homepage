@@ -15,7 +15,7 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 |---|---|---|
 | NFA-01 | Die Seite ist unter `https://scpisteundprosecco.de` erreichbar; `www.scpisteundprosecco.de` leitet dorthin um. | Muss |
 | NFA-02 | Die Seite ist ohne Anmeldung lesbar und auf dem Handy (iPhone-Größe) wie am Rechner gut zu bedienen. | Muss |
-| NFA-03 | Die Seite lädt nichts von fremden Servern, setzt keine Cookies und zählt keine Besucher. | Muss |
+| NFA-03 | Die Seite lädt nichts von fremden Servern, setzt keine Cookies und zählt keine Besucher. Ausgenommen ist der Bearbeitungsbereich `/redaktion`: Er spricht mit GitHub und merkt sich die Anmeldung im Browser, nur bei Angemeldeten. (Ausnahme mit Sebastians Zustimmung, Frage 8 der Klärung von #9, umgesetzt in #23.) | Muss |
 | NFA-04 | Die Seite trägt den ruhigen Stil des Vereins (Vorlage Anmeldebestätigung: Sand, Karamell, Serifenschrift), hell und dunkel passend zur Einstellung des Handys. Alle Texte erfüllen Kontrast nach WCAG AA. | Soll |
 
 ## Rechtliches (REC)

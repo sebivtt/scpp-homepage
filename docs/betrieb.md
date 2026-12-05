@@ -14,8 +14,9 @@ Wo die Vereinsseite im Internet läuft, wie Änderungen dorthin kommen und was S
 | Prüfungen | GitHub, `.github/workflows/pruefungen.yml` | bei jedem Pull Request und auf `main` |
 | Vorschau | GitHub, `.github/workflows/vorschau.yml` | bei jedem Pull Request |
 | Veröffentlichen | GitHub, `.github/workflows/veroeffentlichen.yml` | nach grünen Prüfungen auf `main` |
+| Bearbeitungsbereich (#23) | Seite `/redaktion`, Anmeldung über die GitHub App `scpp-redaktion` (Schritt D) | https://scpisteundprosecco.de/redaktion |
 
-Die Seite besteht aus fertigen Dateien (Ordner `dist` nach `npm run build`). Davor sitzt bei Cloudflare nur ein kleines Programm (`src/worker.ts`), das `www.scpisteundprosecco.de` auf die Hauptadresse umleitet. Es gibt keine Datenbank. Das kostenlose Kontingent von Cloudflare (100.000 Aufrufe am Tag) reicht weit.
+Die Seite besteht aus fertigen Dateien (Ordner `dist` nach `npm run build`). Davor sitzt bei Cloudflare nur ein kleines Programm (`src/worker.ts`), das `www.scpisteundprosecco.de` auf die Hauptadresse umleitet und bei der Anmeldung im Bearbeitungsbereich den Code von GitHub gegen einen Zugang tauscht. Es gibt keine Datenbank. Das kostenlose Kontingent von Cloudflare (100.000 Aufrufe am Tag) reicht weit.
 
 ## Wie Änderungen ins Internet kommen
 
@@ -42,6 +43,13 @@ Name, Anschrift und Kontakt für Impressum und Datenschutz (#3) sind keine Gehei
 | `IMPRINT_NAME` | Vor- und Nachname, wie er im Impressum stehen soll |
 | `IMPRINT_ADDRESS` | Wohnanschrift; Zeilenumbrüche erscheinen auf der Seite genauso |
 | `IMPRINT_EMAIL` | `kontakt@scpisteundprosecco.de` |
+
+Für die Anmeldung im Bearbeitungsbereich (#23) braucht das Programm bei Cloudflare zwei Angaben der GitHub App. Sie stehen **nur bei Cloudflare** als Geheimnisse des Workers `scpp-homepage` (Schritt D), nicht bei GitHub und nicht im Repo. Fehlen sie, zeigt `/redaktion` „Die Anmeldung ist noch nicht eingerichtet.“; der Rest der Seite läuft normal.
+
+| Geheimnis (Cloudflare, Worker `scpp-homepage`) | Woher | Wofür |
+|---|---|---|
+| `GITHUB_CLIENT_ID` | GitHub App, Schritt D2 | Anmeldung im Bearbeitungsbereich |
+| `GITHUB_CLIENT_SECRET` | GitHub App, Schritt D2 | Code von GitHub gegen einen Zugang tauschen |
 
 Fehlt beim Veröffentlichen eine davon oder ist sie leer, bricht der Lauf „Veröffentlichen“ beim Bauen ab und nennt sie; die bisherige Seite bleibt online.
 
@@ -76,11 +84,45 @@ Danach den Lauf „Vorschau“ des offenen Pull Requests neu starten („Actions
 5. Cloudflare schlägt nun DNS-Einträge vor (drei vom Typ `MX` und einen `TXT` mit `v=spf1 include:_spf.mx.cloudflare.net ~all`, alle mit dem Namen `scpisteundprosecco.de` bzw. `@`) → „Einträge hinzufügen und aktivieren“. **Nicht anfassen:** die Einträge `send` (für Resend), `resend._domainkey`, `_dmarc` und `bingo`. Bietet Cloudflare an, bestehende Einträge zu löschen oder zu ersetzen, die nicht zur Hauptadresse gehören, abbrechen und der KI Bescheid sagen.
 6. Probe: Von einem anderen Postfach eine Mail an `kontakt@scpisteundprosecco.de` schicken. Sie kommt nach spätestens wenigen Minuten in deinem Postfach an (eventuell im Spam-Ordner nachsehen). Bingo-Anmeldemails kommen weiter an (einmal bei Bingo anmelden).
 
+**D. Bearbeitungsbereich `/redaktion`** (einmalig für #23, nach dem Übernehmen des Pull Requests)
+
+Eine **GitHub App** ist ein Zugang, den GitHub für eine bestimmte Seite ausstellt. Wer sich im Bearbeitungsbereich anmeldet, bekommt darüber einen Zugang, der nur für dieses Repo gilt, nur Texte und Pull Requests betrifft und nach 8 Stunden abläuft.
+
+1. Bei GitHub oben rechts aufs Profilbild → „Settings“ → ganz unten links „Developer settings“ → „GitHub Apps“ → „New GitHub App“. Ausfüllen:
+   - „GitHub App name“: `scpp-redaktion` (ist der Name vergeben, z. B. `scpp-redaktion-sebivtt`)
+   - „Homepage URL“: `https://scpisteundprosecco.de`
+   - „Callback URL“: `https://scpisteundprosecco.de/redaktion`
+   - „Expire user authorization tokens“: angehakt lassen. „Request user authorization (OAuth) during installation“ und „Enable Device Flow“: nicht anhaken.
+   - „Webhook“: den Haken bei „Active“ entfernen.
+   - „Permissions“ → „Repository permissions“: „Contents“ auf „Read and write“, „Pull requests“ auf „Read and write“. „Metadata“ steht dann von selbst auf „Read-only“. Alles andere bleibt „No access“.
+   - „Where can this GitHub App be installed?“: „Only on this account“.
+   - „Create GitHub App“. Danach steht die Seite der App da.
+2. Auf dieser Seite steht oben die **Client ID** (beginnt mit `Iv`): kopieren. Darunter „Generate a new client secret“ → den angezeigten Schlüssel kopieren; er wird nur einmal angezeigt.
+3. Bei Cloudflare (https://dash.cloudflare.com) → „Workers & Pages“ → `scpp-homepage` → „Einstellungen“ → „Variablen und Geheimnisse“ → „Hinzufügen“: Typ „Geheimnis“, Name `GITHUB_CLIENT_ID`, Wert die Client ID → „Bereitstellen“. Genauso `GITHUB_CLIENT_SECRET` mit dem Schlüssel aus Schritt D2. Danach stehen dort genau diese zwei Namen als „Geheimnis“.
+4. Zurück bei GitHub auf der Seite der App links „Install App“ → bei deinem Konto „Install“ → „Only select repositories“ → `scpp-homepage` → „Install“.
+5. Probe: https://scpisteundprosecco.de/redaktion öffnen → „Anmelden mit GitHub“ → GitHub fragt einmal „Authorize scpp-redaktion“ → bestätigen. Danach stehen die Abschnitte der Startseite zum Bearbeiten da.
+6. Empfohlen: im Repo → „Settings“ → „General“ → unter „Pull Requests“ „Automatically delete head branches“ anhaken. Dann verschwinden die Zweige `redaktion/…` nach dem Übernehmen von selbst.
+
+**Eine Person freischalten**
+
+1. Die Person legt sich selbst ein GitHub-Konto an (https://github.com/signup) und schickt dir ihren GitHub-Namen.
+2. Im Repo `sebivtt/scpp-homepage` → „Settings“ → „Collaborators“ → „Add people“ → den GitHub-Namen eingeben → Rolle **„Write“** → „Add“. GitHub schickt der Person eine Einladung per Mail.
+3. Die Person nimmt die Einladung an (Link in der Mail) und meldet sich unter https://scpisteundprosecco.de/redaktion an. Sieht sie „Dein GitHub-Konto … hat keinen Zugriff“, ist die Einladung noch nicht angenommen.
+4. Mitpflegende, die auch auf GitHub als Protokoll oder Freigabe zählen sollen, trägst du zusätzlich in `docs/entscheidungen.md` ein (`CLAUDE.md`, „Datenschutz und Sicherheit“). Für den Bearbeitungsbereich allein ist das nicht nötig.
+
+**Eine Person wieder sperren**
+
+1. Im Repo → „Settings“ → „Collaborators“ → bei der Person „Remove“. Ab dann lehnt GitHub jedes Speichern von ihr ab.
+2. Ist die Person gerade angemeldet, gilt ihr Zugang noch bis zu 8 Stunden, aber speichern kann sie nichts mehr: GitHub prüft bei jedem Speichern, ob sie noch Schreibrecht hat. Lesen kann sie die Texte ohnehin, weil das Repo öffentlich ist.
+
 ## Wenn etwas schiefgeht
 
 - **Vorschau scheitert bei „Vorschau-Adresse prüfen“:** Meist sind beim Worker die Vorschau-Adressen ausgeschaltet (Schritt A2). Einschalten, dann den Lauf neu starten.
 - **Vorschau oder Veröffentlichen scheitert bei „hochladen“ mit „Authentication error“:** Token oder Account ID falsch oder in der falschen Umgebung (Schritte B1–B3). Bei Cloudflare einen neuen Token anlegen und eintragen.
 - **Veröffentlichen scheitert mit „Publishing to Custom Domain … was skipped“:** Der Token fürs Veröffentlichen darf die Einträge der Adresse nicht ändern. Schritt A4 prüfen (Zeile „Zone“ → „DNS“ → „Bearbeiten“, Zone `scpisteundprosecco.de`), dann den Lauf neu starten.
 - **Veröffentlichen scheitert bei „Seite bauen“ mit „Impressum: In der GitHub-Umgebung production fehlt …“:** Die genannte Variable fehlt oder ist leer, oder sie steht bei den Geheimnissen bzw. beim ganzen Repo statt bei den Variablen von `production`. Schritt C1–C2 prüfen, dann den Lauf neu starten („Re-run all jobs“). Die bisherige Seite war die ganze Zeit online.
+- **`/redaktion` zeigt „Die Anmeldung ist noch nicht eingerichtet.“:** Bei Cloudflare fehlt `GITHUB_CLIENT_ID` oder `GITHUB_CLIENT_SECRET` (Schritt D3), oder sie stehen als „Text“ statt als „Geheimnis“.
+- **`/redaktion` zeigt „Die Anmeldung hat nicht geklappt.“:** Meist passt die „Callback URL“ der App nicht (Schritt D1, genau `https://scpisteundprosecco.de/redaktion`) oder der Schlüssel bei Cloudflare ist veraltet. In der App einen neuen Schlüssel erzeugen und in Schritt D3 eintragen.
+- **Speichern im Bearbeitungsbereich meldet „Speichern hat nicht geklappt“:** Meist ist die App nicht im Repo installiert (Schritt D4) oder ihr fehlen die Rechte aus Schritt D1. Nach einer Änderung der Rechte fragt GitHub dich unter „Settings“ → „Applications“ → „Installed GitHub Apps“, ob du sie annimmst.
 - **Mail an `kontakt@` kommt nicht an:** bei Cloudflare unter „E-Mail-Routing“ nachsehen, ob die Adresse aktiv und das Ziel „Verifiziert“ ist (Schritt C4) und ob die Einträge aus Schritt C5 stehen.
 - **Die Seite zeigt nach dem Veröffentlichen noch „Hello World“ oder einen alten Stand:** einige Minuten warten, dann im Browser neu laden. Hilft das nicht, unter „Actions“ → „Veröffentlichen“ nachsehen, ob der Lauf grün ist; ein übersprungener Lauf („Übersprungen: main ist inzwischen bei …“) ist in Ordnung.

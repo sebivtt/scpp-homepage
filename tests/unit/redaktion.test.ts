@@ -24,7 +24,7 @@ const sectionsDir = join(import.meta.dirname, '..', '..', 'src', 'content', 'sec
 const realFiles = readdirSync(sectionsDir)
   .filter((name) => name.endsWith('.md'))
   .map((name) => ({ id: name.replace(/\.md$/, ''), text: readFileSync(join(sectionsDir, name), 'utf8') }));
-const repoFiles = () => ({
+const repoFiles = (): Record<string, string> => ({
   ...Object.fromEntries(realFiles.map(({ id, text }) => [`src/content/sections/${id}.md`, text])),
   'src/pages/impressum.astro': '<h1>Impressum</h1>',
 });
