@@ -20,6 +20,9 @@ export function isSafeUrl(url: string): boolean {
 /**
  * Plugin für den Markdown-Übersetzer von Astro: HTML im Text erscheint als sichtbarer Text statt als Element; Bilder
  * werden zu ihrem Beschreibungstext (Bilder erst mit #25); Links mit unsicherer Adresse bleiben nur als Text stehen.
+ * Alles andere, was Markdown kann, wird zu einfachem Text (unabhängige Prüfung zu #22, Befund 1): Zwischentitel
+ * würden die Reihenfolge der Abschnitte durcheinanderbringen, Code-Blöcke tragen ein fremdes dunkles Aussehen,
+ * Tabellen passen nicht aufs Handy. Fußnoten schaltet `astro.config.mjs` ab.
  */
 export const plainMarkdown: MdastPlugin = {
   name: 'plain-markdown',
@@ -28,6 +31,23 @@ export const plainMarkdown: MdastPlugin = {
   imageReference: (node) => ({ type: 'text', value: node.alt ?? '' }),
   link: (node, context) => {
     if (!isSafeUrl(node.url)) context.replaceNode(node, [...node.children]);
+  },
+  heading: (node) => ({ type: 'paragraph', children: [{ type: 'strong', children: [...node.children] }] }),
+  code: (node) => ({ type: 'paragraph', children: [{ type: 'text', value: node.value }] }),
+  inlineCode: (node) => ({ type: 'text', value: node.value }),
+  table: (node, context) => {
+    const rows = node.children.map((row) => row.children.map((cell) => context.textContent(cell)).join(' · '));
+    context.replaceNode(
+      node,
+      rows.map((row) => ({ type: 'paragraph', children: [{ type: 'text', value: row }] })),
+    );
+  },
+  delete: (node, context) => context.replaceNode(node, [...node.children]),
+  blockquote: (node, context) => context.replaceNode(node, [...node.children]),
+  thematicBreak: (node, context) => context.removeNode(node),
+  // Aufgabenlisten („- [x] …“) werden zu einfachen Aufzählungen, ohne Kästchen zum Ankreuzen.
+  listItem: (node, context) => {
+    if (typeof node.checked === 'boolean') context.setField(node, 'checked', null);
   },
   // Link-Verweise wie „[Text][1]“ mit „[1]: javascript:…“ bekommen eine leere Adresse statt der unsicheren.
   definition: (node, context) => {

@@ -12,6 +12,10 @@ export default defineConfig({
   markdown: {
     // Texte der Abschnitte (#22): ohne HTML und Skripte (plain-markdown.ts). Ohne „schlaue“ Satzzeichen, weil die
     // englische Anführungszeichen setzen würden; der Wortlaut bleibt so, wie er in der Datei steht.
-    processor: satteri({ mdastPlugins: [plainMarkdown], features: { smartPunctuation: false } }),
+    // Fußnoten aus: Sie brächten eine englische Überschrift „Footnotes“ unter den Abschnitt (unabhängige Prüfung, Befund 1).
+    processor: satteri({
+      mdastPlugins: [plainMarkdown],
+      features: { smartPunctuation: false, gfm: { footnotes: false } },
+    }),
   },
 });
