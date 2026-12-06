@@ -1,14 +1,17 @@
 // Kleines Programm bei Cloudflare vor den Dateien der Seite (Issue #2, NFA-01).
-// Es leitet www auf die Hauptadresse um, damit die Seite nur eine Adresse hat, und übernimmt für den
-// Bearbeitungsbereich /redaktion den Teil der Anmeldung über GitHub, der einen geheimen Schlüssel braucht (#23).
+// Es leitet www auf die Hauptadresse um, damit die Seite nur eine Adresse hat, übernimmt für den
+// Bearbeitungsbereich /redaktion den Teil der Anmeldung über GitHub, der einen geheimen Schlüssel braucht (#23), und
+// die Anmeldung zur Fahrt mit Mail-Bestätigung (#34, src/lib/registration/handler.ts).
 // Alles andere liefern die gebauten Dateien aus. So steht beides im Repo statt als Einstellung bei Cloudflare.
 
+import { createRegistration, type RegistrationEnv, type RegistrationOptions } from './lib/registration/handler.ts';
+
 /**
- * Was Cloudflare dem Programm mitgibt: die gebauten Dateien als `ASSETS` (wrangler.jsonc) und, sobald Sebastian die
- * Anmeldung eingerichtet hat, Kennung und geheimen Schlüssel der GitHub App (docs/betrieb.md, Schritt D).
+ * Was Cloudflare dem Programm mitgibt: die gebauten Dateien als `ASSETS` (wrangler.jsonc), Speicher und Schlüssel für
+ * die Anmeldung zur Fahrt (RegistrationEnv, docs/betrieb.md, Schritt F) und, sobald Sebastian die Anmeldung in
+ * /redaktion eingerichtet hat, Kennung und geheimen Schlüssel der GitHub App (docs/betrieb.md, Schritt D).
  */
-interface Env {
-  ASSETS: { fetch(request: Request): Promise<Response> };
+interface Env extends RegistrationEnv {
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
 }
@@ -54,27 +57,29 @@ async function exchangeCode(request: Request, url: URL, env: Env): Promise<Respo
 }
 
 /**
- * Gerüst für die Anmeldung zur Fahrt (#34): liefert vorerst das bisherige Programm, ohne die Einstellungen zu nutzen.
+ * Baut das Programm. Tests geben eigene Einstellungen der Anmeldung und eine feste Uhrzeit mit; im Betrieb gelten
+ * `src/content/registration.json` und die echte Uhrzeit.
  */
-export function createWorker(options: { registration?: unknown; now?: () => Date } = {}) {
-  void options;
-  return worker;
+export function createWorker(options: RegistrationOptions = {}) {
+  const handleRegistration = createRegistration(options);
+  return {
+    /**
+     * Leitet www dauerhaft auf die verschlüsselte Hauptadresse um, übernimmt die Anmeldung für /redaktion und die
+     * Anmeldung zur Fahrt (#34); sonst die Seite.
+     */
+    async fetch(request: Request, env: Env): Promise<Response> {
+      const url = new URL(request.url);
+      if (url.hostname.startsWith(WWW_PREFIX)) {
+        url.hostname = url.hostname.slice(WWW_PREFIX.length);
+        // Immer https, auch wenn jemand http://www… eintippt (NFA-01), unabhängig von Einstellungen bei Cloudflare.
+        url.protocol = 'https:';
+        return Response.redirect(url.toString(), 301);
+      }
+      if (url.pathname === '/redaktion/anmelden' && request.method === 'GET') return startLogin(url, env);
+      if (url.pathname === '/redaktion/token' && request.method === 'POST') return exchangeCode(request, url, env);
+      return (await handleRegistration(request, url, env)) ?? env.ASSETS.fetch(request);
+    },
+  };
 }
 
-const worker = {
-  /** Leitet www dauerhaft auf die verschlüsselte Hauptadresse um, übernimmt die Anmeldung für /redaktion; sonst die Seite. */
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    if (url.hostname.startsWith(WWW_PREFIX)) {
-      url.hostname = url.hostname.slice(WWW_PREFIX.length);
-      // Immer https, auch wenn jemand http://www… eintippt (NFA-01), unabhängig von Einstellungen bei Cloudflare.
-      url.protocol = 'https:';
-      return Response.redirect(url.toString(), 301);
-    }
-    if (url.pathname === '/redaktion/anmelden' && request.method === 'GET') return startLogin(url, env);
-    if (url.pathname === '/redaktion/token' && request.method === 'POST') return exchangeCode(request, url, env);
-    return env.ASSETS.fetch(request);
-  },
-};
-
-export default worker;
+export default createWorker();

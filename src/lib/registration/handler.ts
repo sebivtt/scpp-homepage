@@ -1,0 +1,151 @@
+// Was das Programm bei Cloudflare (src/worker.ts) für die Anmeldung zur Fahrt tut (SPT-01, Issue #34):
+// Formular annehmen, Bestätigungslink verschicken, nach dem Klick Sebastian benachrichtigen und nach dem
+// Anmeldeschluss Knopf und Formular ausblenden. Jede Meldung ist eine eigene gebaute Seite unter /anmeldung/…;
+// nach dem Absenden leitet das Programm dorthin weiter, sodass auch Neuladen nichts doppelt abschickt.
+import settingsFile from '../../content/registration.json' with { type: 'json' };
+import { checkRegistration, closedHtml, renderForm, replaceRegion, type RegistrationErrors, type RegistrationValues } from './form.ts';
+import { connectionId, LINK_LIFETIME_MS, linkId, openRegistration, sealRegistration } from './link.ts';
+import { confirmationMail, registrationMail, sendMail } from './mail.ts';
+import { isRegistrationOpen, readRegistrationSettings, type RegistrationSettings } from './settings.ts';
+import type { ResultPage } from './texts.ts';
+
+/** Der Speicher bei Cloudflare (KV), soweit das Programm ihn braucht. */
+export interface RegistrationStore {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+}
+
+/**
+ * Was Cloudflare dem Programm für die Anmeldung mitgibt (docs/betrieb.md, Schritt F). Fehlt etwas, zeigt die Seite
+ * beim Absenden „Das hat nicht geklappt …“ statt kaputt zu sein; der Rest der Seite läuft normal.
+ */
+export interface RegistrationEnv {
+  ASSETS: { fetch(request: Request): Promise<Response> };
+  REGISTRATION_STORE?: RegistrationStore;
+  RESEND_API_KEY?: string;
+  REGISTRATION_SECRET?: string;
+}
+
+/** Für Tests: andere Einstellungen als in der Datei und eine feste Uhrzeit. */
+export interface RegistrationOptions {
+  registration?: unknown;
+  now?: () => Date;
+}
+
+/** Höchstens so viele Anmeldungen je Verbindung und Stunde (S8). */
+const LIMIT_PER_HOUR = 5;
+const HOUR_MS = 60 * 60 * 1000;
+
+interface Ready {
+  store: RegistrationStore;
+  apiKey: string;
+  secret: string;
+}
+
+const ready = (env: RegistrationEnv): Ready | null =>
+  env.REGISTRATION_STORE && env.RESEND_API_KEY && env.REGISTRATION_SECRET
+    ? { store: env.REGISTRATION_STORE, apiKey: env.RESEND_API_KEY, secret: env.REGISTRATION_SECRET }
+    : null;
+
+const redirect = (url: URL, path: string) =>
+  new Response(null, { status: 303, headers: { location: `${url.origin}${path}`, 'cache-control': 'no-store' } });
+
+const result = (url: URL, page: ResultPage) => redirect(url, `/anmeldung/${page}`);
+
+/** Eine gebaute Seite mit ausgetauschter Stelle, sonst mit Status und Kopfzeilen der Datei. */
+async function adjustedPage(url: URL, env: RegistrationEnv, path: string, change: (html: string) => string, status?: number) {
+  const response = await env.ASSETS.fetch(new Request(`${url.origin}${path}`));
+  if (!response.ok) return response;
+  const headers = new Headers(response.headers);
+  headers.delete('content-length');
+  headers.delete('etag');
+  headers.set('cache-control', 'no-store');
+  return new Response(change(await response.text()), { status: status ?? response.status, headers });
+}
+
+/** Zählt die Anmeldung dieser Verbindung; `false`, wenn es schon 5 in der letzten Stunde waren (S8). */
+async function withinLimit(setup: Ready, request: Request, now: Date): Promise<boolean> {
+  const key = `verbindung:${await connectionId(request.headers.get('cf-connecting-ip') ?? 'unbekannt', setup.secret)}`;
+  const earlier = JSON.parse((await setup.store.get(key)) ?? '[]') as number[];
+  const recent = earlier.filter((time) => time > now.getTime() - HOUR_MS);
+  if (recent.length >= LIMIT_PER_HOUR) return false;
+  // Nur Zeitpunkte, keine Angaben; Cloudflare löscht den Eintrag eine Stunde nach der letzten Anmeldung.
+  await setup.store.put(key, JSON.stringify([...recent, now.getTime()]), { expirationTtl: HOUR_MS / 1000 });
+  return true;
+}
+
+/** Formular abgeschickt (S2, S7, S8, S12, S16, S17). */
+async function submit(request: Request, url: URL, env: RegistrationEnv, settings: RegistrationSettings, now: Date) {
+  if (!isRegistrationOpen(settings, now)) return redirect(url, '/anmeldung');
+  const { values, errors, trapped } = checkRegistration(await request.formData().catch(() => new FormData()));
+  // Programme sollen nicht merken, dass sie aufgefallen sind (S7).
+  if (trapped) return result(url, 'fast-geschafft');
+  if (Object.keys(errors).length > 0) return formWithErrors(url, env, settings, values, errors);
+  const setup = ready(env);
+  if (!setup) return result(url, 'fehler');
+  if (!(await withinLimit(setup, request, now))) return result(url, 'zu-viele');
+  const token = await sealRegistration({ ...values, trip: settings.trip, expires: now.getTime() + LINK_LIFETIME_MS }, setup.secret);
+  const link = `${url.origin}/anmeldung/bestaetigen?link=${token}`;
+  const sent = await sendMail(confirmationMail({ ...values, trip: settings.trip }, link), setup.apiKey);
+  return result(url, sent ? 'fast-geschafft' : 'fehler');
+}
+
+/** Das Formular noch einmal, mit Meldungen an den Feldern und den bisherigen Eingaben (S12). */
+function formWithErrors(
+  url: URL,
+  env: RegistrationEnv,
+  settings: Extract<RegistrationSettings, { open: true }>,
+  values: RegistrationValues,
+  errors: RegistrationErrors,
+) {
+  return adjustedPage(url, env, '/anmeldung', (html) => replaceRegion(html, 'registration-form', renderForm(settings, values, errors)), 400);
+}
+
+/** Link aus der Mail geöffnet (S3, S13, S14, S16, S17). Der Anmeldeschluss zählt hier nicht mehr, nur der Link. */
+async function confirm(url: URL, env: RegistrationEnv, now: Date) {
+  const setup = ready(env);
+  if (!setup) return result(url, 'fehler');
+  const token = url.searchParams.get('link') ?? '';
+  const registration = await openRegistration(token, setup.secret, now);
+  if (!registration) return result(url, 'abgelaufen');
+  const id = await linkId(token);
+  const key = `link:${id}`;
+  if (await setup.store.get(key)) return result(url, 'danke');
+  if (!(await sendMail(registrationMail(registration, now), setup.apiKey, id))) return result(url, 'fehler');
+  // Erst nach dem Verschicken merken: Scheitert Resend, funktioniert der Link beim nächsten Klick noch (S17).
+  const remaining = Math.ceil((registration.expires - now.getTime()) / 1000);
+  await setup.store.put(key, '1', { expirationTtl: Math.max(60, remaining) });
+  return result(url, 'danke');
+}
+
+/** Liest die Einstellungen; ungültige gelten als geschlossen, weil sie schon den Bau aufhalten (settings.ts). */
+function settingsFrom(input: unknown): RegistrationSettings {
+  try {
+    return readRegistrationSettings(input);
+  } catch {
+    return { open: false };
+  }
+}
+
+/**
+ * Antwortet auf Anfragen, die die Anmeldung betreffen, sonst `null`. Vor dem Anmeldeschluss bleiben die gebauten
+ * Seiten unverändert; danach blendet das Programm Knopf und Formular aus (S16).
+ */
+export function createRegistration(options: RegistrationOptions = {}) {
+  const settings = settingsFrom(options.registration ?? settingsFile);
+  const clock = options.now ?? (() => new Date());
+  return async (request: Request, url: URL, env: RegistrationEnv): Promise<Response | null> => {
+    const { pathname } = url;
+    try {
+      if (pathname === '/anmeldung' && request.method === 'POST') return await submit(request, url, env, settings, clock());
+      if (pathname === '/anmeldung/bestaetigen' && request.method === 'GET') return await confirm(url, env, clock());
+    } catch {
+      // Speicher bei Cloudflare nicht erreichbar o. Ä.: dieselbe Meldung wie bei Resend (S17) statt einer leeren Seite.
+      return result(url, 'fehler');
+    }
+    if (request.method !== 'GET' || !settings.open || isRegistrationOpen(settings, clock())) return null;
+    if (pathname === '/') return adjustedPage(url, env, '/', (html) => replaceRegion(html, 'registration-button', ''));
+    if (pathname === '/anmeldung') return adjustedPage(url, env, '/anmeldung', (html) => replaceRegion(html, 'registration-form', closedHtml()));
+    return null;
+  };
+}
