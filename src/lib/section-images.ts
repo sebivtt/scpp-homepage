@@ -1,7 +1,8 @@
 /**
  * Bilder in Abschnitten der Startseite (Issue #32, Teil A von #25): wo sie liegen, welche Dateien zählen und wie viele
  * ein Abschnitt haben darf. Dieselbe Regel entscheidet, welche Bilder die Startseite zeigt (`plain-markdown.ts`) und
- * welche Bilddateien die automatische Übernahme als „nur Texte“ zählt (`redaktion/auto-merge.ts`).
+ * welche Bilddateien die automatische Übernahme als „nur Texte“ zählt (`redaktion/auto-merge.ts`); der
+ * Bearbeitungsbereich zählt damit die Bilder je Abschnitt (#33).
  * Warum so: `docs/entscheidungen.md`, Eintrag zu #32.
  */
 
@@ -24,4 +25,17 @@ export function isImageFileName(name: string): boolean {
 /** Ob die Adresse eines Bildes im Text auf eine Datei im Bilder-Ordner zeigt, genau in der Form `bilder/<datei>`. */
 export function isSectionImageUrl(url: string): boolean {
   return url.startsWith(`${IMAGE_DIR}/`) && isImageFileName(url.slice(IMAGE_DIR.length + 1));
+}
+
+// Ein Bild im Markdown-Text: `![Beschreibung](adresse)` oder `![…](<adresse> "Titel")`; in der Beschreibung dürfen
+// geschützte Zeichen wie `\]` stehen. Bewusst einfacher als der Übersetzer beim Bau: Der Bearbeitungsbereich braucht
+// das nur zum Zählen (S7) und um zu erkennen, welche Bilddateien nicht mehr gebraucht werden (#33, S4, S5).
+const imageInText = /!\[(?:\\.|[^\\\]])*\]\(\s*<?([^\s<>()]+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g;
+
+/** Die Dateinamen der Bilder aus dem Bilder-Ordner, die im Text eines Abschnitts stehen, in ihrer Reihenfolge. */
+export function sectionImageNames(markdown: string): string[] {
+  return [...markdown.matchAll(imageInText)]
+    .map((match) => match[1])
+    .filter(isSectionImageUrl)
+    .map((url) => url.slice(IMAGE_DIR.length + 1));
 }

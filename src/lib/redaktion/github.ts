@@ -4,8 +4,9 @@
  * solcher Pull Request offen ist, bearbeiten alle dessen Stand weiter, damit eine zweite Änderung die erste nicht
  * verliert. Wer auf einem veralteten Stand speichert, bekommt `conflict` statt still zu überschreiben (S15). Wurde der
  * offene Pull Request inzwischen übernommen (#24) und hat sonst niemand Abschnitte geändert, kommt die Änderung in
- * einen neuen Pull Request (#29).
- * Warum so: `docs/entscheidungen.md`, Einträge zu #23 und #29.
+ * einen neuen Pull Request (#29). Bilder (#33) kommen mit den Texten in denselben Schritt (Commit), damit nie ein
+ * Bild ohne Text oder ein Text ohne Bild gespeichert ist (S15 aus #25).
+ * Warum so: `docs/entscheidungen.md`, Einträge zu #23, #29 und #33.
  */
 import { IMAGE_DIR, isImageFileName } from '../section-images.ts';
 import { SECTIONS_DIR, type ChangePlan, type SectionFileEntry } from './editor.ts';
@@ -43,10 +44,10 @@ export interface PullRequestInfo {
   url: string;
 }
 
-/** Ergebnis des Ladens: ohne Schreibrecht nur der Kontoname (S9), sonst Stand und Dateien. */
+/** Ergebnis des Ladens: ohne Schreibrecht nur der Kontoname (S9), sonst Stand, Dateien und Namen der Bilddateien (#33). */
 export type LoadedState =
   | { access: false; login: string }
-  | { access: true; login: string; base: Base; files: SectionFileEntry[]; pullRequest?: PullRequestInfo };
+  | { access: true; login: string; base: Base; files: SectionFileEntry[]; images: string[]; pullRequest?: PullRequestInfo };
 
 /** Ergebnis des Speicherns. */
 export type SaveResult = { status: 'saved'; pullRequest: PullRequestInfo } | { status: 'conflict' };
@@ -115,15 +116,25 @@ async function branchSha(api: GitHubApi, branch: string): Promise<string> {
 
 const mainSha = (api: GitHubApi) => branchSha(api, 'main');
 
-async function readSections(api: GitHubApi, treeSha: string): Promise<SectionFileEntry[]> {
-  const tree = await api<{ tree: { path: string; type: string; sha: string }[] }>('GET', `/repos/${REPO}/git/trees/${treeSha}`);
-  const files = tree.tree.filter((entry) => entry.type === 'blob' && entry.path.endsWith('.md'));
-  return Promise.all(
-    files.map(async (entry) => {
+/**
+ * Liest die Abschnitts-Dateien und die Namen der Bilddateien (#33) im Ordner der Abschnitte. `recursive` liefert
+ * auch den Inhalt des Bilder-Ordners, mit Pfaden wie `bilder/berg.jpg`; Abschnitte sind nur Dateien direkt im Ordner.
+ */
+async function readSections(api: GitHubApi, treeSha: string): Promise<{ files: SectionFileEntry[]; images: string[] }> {
+  const tree = await api<{ tree: { path: string; type: string; sha: string }[] }>('GET', `/repos/${REPO}/git/trees/${treeSha}?recursive=1`);
+  const blobs = tree.tree.filter((entry) => entry.type === 'blob');
+  const sections = blobs.filter((entry) => !entry.path.includes('/') && entry.path.endsWith('.md'));
+  const images = blobs
+    .map((entry) => entry.path)
+    .filter((path) => path.startsWith(`${IMAGE_DIR}/`) && isImageFileName(path.slice(IMAGE_DIR.length + 1)))
+    .map((path) => path.slice(IMAGE_DIR.length + 1));
+  const files = await Promise.all(
+    sections.map(async (entry) => {
       const blob = await api<{ content: string }>('GET', `/repos/${REPO}/git/blobs/${entry.sha}`);
       return { id: entry.path.replace(/\.md$/, ''), text: decodeBase64(blob.content) };
     }),
   );
+  return { files, images };
 }
 
 /**
@@ -137,10 +148,10 @@ export async function loadState(api: GitHubApi): Promise<LoadedState> {
   const pull = await openEditorPull(api);
   const commitSha = pull ? await branchSha(api, pull.head.ref) : await mainSha(api);
   const treeSha = await sectionsTreeSha(api, commitSha);
-  const files = await readSections(api, treeSha);
+  const { files, images } = await readSections(api, treeSha);
   const pullRequest = pull ? { number: pull.number, url: pull.html_url } : undefined;
   const base: Base = { commitSha, sectionsTreeSha: treeSha, pullRequest: pull && pullRequest ? { ...pullRequest, branch: pull.head.ref } : undefined };
-  return { access: true, login, base, files, pullRequest };
+  return { access: true, login, base, files, images, pullRequest };
 }
 
 /** Der aktuelle Stand von `main`, wenn dort die Abschnitte `treeSha` sind. Andere Änderungen (z. B. Code) stören nicht. */
@@ -214,19 +225,35 @@ export function isSectionImagePath(path: string): boolean {
   return path.startsWith(prefix) && isImageFileName(path.slice(prefix.length));
 }
 
-/** Lässt nur Abschnitts-Dateien zu (`isSectionPath`). */
+/**
+ * Lässt nur Abschnitts-Dateien (`isSectionPath`) und ihre Bilder (`isSectionImagePath`, #33) zu: Texte nur in
+ * Abschnitts-Dateien, Bilder nur im Bilder-Ordner. So bleibt jeder Vorschlag einer, den die automatische Übernahme
+ * als „nur Texte“ zählt (S14).
+ */
 function assertOnlySections(plan: ChangePlan) {
-  const paths = [...plan.writes.map(({ path }) => path), ...plan.deletes];
-  const outside = paths.filter((path) => !isSectionPath(path));
-  if (outside.length > 0) throw new Error(`Der Bearbeitungsbereich ändert nur Abschnitte, nicht ${outside.join(', ')}.`);
+  const outside = [
+    ...plan.writes.filter(({ path, encoding }) => !(encoding === 'base64' ? isSectionImagePath(path) : isSectionPath(path))).map(({ path }) => path),
+    ...plan.deletes.filter((path) => !isSectionPath(path) && !isSectionImagePath(path)),
+  ];
+  if (outside.length > 0) throw new Error(`Der Bearbeitungsbereich ändert nur Abschnitte und ihre Bilder, nicht ${outside.join(', ')}.`);
+}
+
+/** Eintrag für den neuen Stand: Text direkt, Bilder vorher als eigene Datei (Blob) bei GitHub hochgeladen (#33). */
+async function treeEntry(api: GitHubApi, write: ChangePlan['writes'][number]) {
+  if (write.encoding !== 'base64') return { path: write.path, mode: '100644', type: 'blob', content: write.content };
+  const blob = await api<{ sha: string }>('POST', `/repos/${REPO}/git/blobs`, { content: write.content, encoding: 'base64' });
+  return { path: write.path, mode: '100644', type: 'blob', sha: blob.sha };
 }
 
 async function createCommit(api: GitHubApi, parent: string, plan: ChangePlan, login: string): Promise<string> {
   const parentCommit = await api<{ tree: { sha: string } }>('GET', `/repos/${REPO}/git/commits/${parent}`);
+  // Nacheinander statt gleichzeitig: Mehrere Fotos auf einmal würden über eine schwache Verbindung eher scheitern.
+  const entries = [];
+  for (const write of plan.writes) entries.push(await treeEntry(api, write));
   const tree = await api<{ sha: string }>('POST', `/repos/${REPO}/git/trees`, {
     base_tree: parentCommit.tree.sha,
     tree: [
-      ...plan.writes.map(({ path, content }) => ({ path, mode: '100644', type: 'blob', content })),
+      ...entries,
       ...plan.deletes.map((path) => ({ path, mode: '100644', type: 'blob', sha: null })),
     ],
   });
@@ -247,7 +274,7 @@ async function openPull(api: GitHubApi, commitSha: string, login: string): Promi
     body: [
       `Gespeichert im Bearbeitungsbereich \`/redaktion\` von ${login}. Weitere Änderungen dort kommen in diesen Pull Request.`,
       '',
-      'Ändert nur Texte der Startseite (`src/content/sections/`). Sind alle Prüfungen grün, wird er automatisch übernommen und veröffentlicht (#24, `docs/betrieb.md`).',
+      'Ändert nur Texte und Bilder der Startseite (`src/content/sections/`). Sind alle Prüfungen grün, wird er automatisch übernommen und veröffentlicht (#24, `docs/betrieb.md`).',
     ].join('\n'),
   });
   return { number: pull.number, url: pull.html_url };
