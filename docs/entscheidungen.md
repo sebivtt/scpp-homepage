@@ -8,6 +8,7 @@ Was hier steht, ist entschieden. Neue Einträge kommen mit Datum unten dazu; bes
 - Technik und Betrieb: 04.12.2026, „Technik“.
 - Arbeitsregeln: 04.12.2026, „Arbeitsweise“.
 - Pflege der Inhalte: 05.12.2026, „Bearbeitungsbereich für die Startseite (#9)“; löst Protokoll Nr. 3 vom 04.12.2026 ab.
+- Fotogalerie: 06.12.2026, „Fotogalerie gestrichen (#10, #30)“; löst in Protokoll Nr. 8 vom 04.12.2026 den Teil „Fotogalerie vorgemerkt (SPT-03)“ ab.
 
 ## 2026-12-04 Vorklärung des Projekts
 
@@ -115,3 +116,11 @@ Geklärt mit `grill-me` am 05.12.2026; Protokoll und Szenarien S1–S6 in #29. E
 1. **Ist der Vorschlag, auf dem jemand arbeitet, inzwischen übernommen worden, wird ganz normal als neuer Vorschlag gespeichert**, ohne Hinweis, wenn danach niemand sonst Abschnitte geändert und niemand einen neuen Vorschlag gespeichert hat. Grund: Mit der automatischen Übernahme (#24) ist der Vorschlag oft schon nach ein paar Minuten online; der Hinweis „Jemand hat inzwischen gespeichert“ war dann falsch und zwang zum Herauskopieren.
 2. **Wird der Vorschlag genau während des Speicherns übernommen,** prüft der Bearbeitungsbereich nach dem Speichern, ob der Vorschlag noch offen ist. Ist er ohne die neue Änderung übernommen worden, kommt sie in einen neuen Vorschlag, statt auf einem Zweig zu bleiben, der nie mehr online geht. Das gilt auch, wenn GitHub den Zweig nach der Übernahme schon gelöscht hat.
 3. **Ein ohne Übernahme geschlossener Vorschlag zählt nie als übernommen**: Wer darauf weiterarbeitet, bekommt den Hinweis, damit abgelehnte Änderungen nicht still zurückkommen (S6).
+
+## 2026-12-06 Fotogalerie gestrichen (#10, #30)
+
+Entschieden von Sebastian am 05.12.2026 im Chat, festgehalten im Issue #10 (Kommentar beim Schließen); nachgezogen mit #30. **Löst in der Vorklärung vom 04.12.2026, Protokoll Nr. 8, den Teil „Fotogalerie vorgemerkt (SPT-03)“ ab.** Der Rest von Nr. 8 gilt weiter.
+
+1. **Es gibt keine Fotogalerie auf der Vereinsseite.** Sebastians Begründung: „Ich möchte doch keine Bildergalarie online.“ #10 ist ohne Umsetzung geschlossen.
+2. **SPT-03 steht in `docs/anforderungen.md` als gestrichen**, mit Datum und Verweis auf #10. Die ID bleibt und wird nie neu vergeben.
+3. **Bilder in Abschnitten der Startseite (#25) sind davon nicht betroffen**; für Fotos von Personen gilt dort weiter die Einwilligung (`CONTRIBUTING.md`).
