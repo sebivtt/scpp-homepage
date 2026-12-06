@@ -2,55 +2,9 @@
 // Szenarien aus #9, Kommentar „Szenarien (05.12.2026)“. GitHub ist nachgebaut (tests/support/fake-github.ts):
 // Der Browser fragt api.github.com, Playwright antwortet an dessen Stelle. Die Anmeldung selbst (Seiten von GitHub)
 // lässt sich so nicht zeigen; geprüft wird der Teil davor und danach.
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { createFakeGitHub, type FakeGitHub } from '../support/fake-github.ts';
-
-const sectionsDir = join(import.meta.dirname, '..', '..', 'src', 'content', 'sections');
-const repoFiles = () => ({
-  ...Object.fromEntries(
-    readdirSync(sectionsDir)
-      .filter((name) => name.endsWith('.md'))
-      .map((name) => [`src/content/sections/${name}`, readFileSync(join(sectionsDir, name), 'utf8')]),
-  ),
-  'src/pages/impressum.astro': '<h1>Impressum</h1>',
-});
-const startTitles = ['Über uns', 'Gründungsfahrt 2027: Zillertal', 'Pisten-Bingo'];
-
-/** Leitet die Anfragen des Browsers an GitHub zum nachgebauten GitHub um. */
-async function routeGitHub(page: Page, fake: FakeGitHub) {
-  await page.route('https://api.github.com/**', async (route) => {
-    const request = route.request();
-    const response = await fake.handle(
-      new Request(request.url(), { method: request.method(), headers: request.headers(), body: request.postData() ?? undefined }),
-    );
-    await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
-  });
-}
-
-/** Öffnet /redaktion als angemeldete Person: Der Zugang liegt schon im Browser, wie nach der Anmeldung bei GitHub. */
-async function openAs(page: Page, fake: FakeGitHub, token: string) {
-  await routeGitHub(page, fake);
-  await page.addInitScript((value) => sessionStorage.setItem('redaktion-token', value), token);
-  await page.goto('/redaktion');
-}
-
-const cards = (page: Page) => page.getByRole('list', { name: 'Abschnitte' }).getByRole('listitem');
-const card = (page: Page, index: number) => cards(page).nth(index);
-const titleField = (item: Locator) => item.getByLabel('Überschrift');
-const textField = (item: Locator) => item.getByLabel('Text', { exact: true });
-
-async function expectTitles(page: Page, titles: string[]) {
-  await expect(cards(page)).toHaveCount(titles.length);
-  for (const [index, title] of titles.entries()) await expect(titleField(card(page, index))).toHaveValue(title);
-}
-
-async function save(page: Page) {
-  await page.getByRole('button', { name: 'Speichern' }).click();
-}
-
-const savedFiles = (fake: FakeGitHub) => fake.filesOn(fake.openPulls()[0]?.head.ref ?? 'kein-pull-request');
+import { expect, test } from '@playwright/test';
+import { createFakeGitHub } from '../support/fake-github.ts';
+import { card, expectTitles, openAs, repoFiles, routeGitHub, save, savedFiles, startTitles, textField, titleField } from '../support/redaktion-page.ts';
 
 test.describe('ohne Anmeldung', () => {
   test('Ben sieht nur „Anmelden mit GitHub“ und keine Texte zum Bearbeiten (S8)', async ({ page }) => {
@@ -227,11 +181,12 @@ test.describe('angemeldet', () => {
     await expect(page.getByRole('main')).not.toContainText('Datenschutz');
   });
 
-  test('Bilder lassen sich nicht einfügen: es gibt nur Fett, Kursiv, Link und Aufzählung', async ({ page }) => {
+  // Geändert mit #33: Seitdem gibt es den Knopf „Bild“ (vorher: „Bilder lassen sich nicht einfügen“).
+  test('Die Knöpfe zur Gestaltung sind Fett, Kursiv, Link, Aufzählung und Bild (#33)', async ({ page }) => {
     const fake = createFakeGitHub(repoFiles());
     await openAs(page, fake, 'token-anna');
     const tools = card(page, 0).getByRole('toolbar');
-    await expect(tools.getByRole('button')).toHaveText(['Fett', 'Kursiv', 'Link', 'Aufzählung']);
+    await expect(tools.getByRole('button')).toHaveText(['Fett', 'Kursiv', 'Link', 'Aufzählung', 'Bild']);
   });
 
   test('Kursiv setzt Unterstriche um die Auswahl', async ({ page }) => {

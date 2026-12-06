@@ -2,6 +2,7 @@
 // Schnittstelle, die `/redaktion` braucht, und hält Dateien, Zweige und Pull Requests im Speicher. So lassen sich die
 // Szenarien ohne echtes GitHub-Konto prüfen; Unit-Tests rufen `handle` direkt auf, die Rauchtests über `page.route`.
 // Alle Personen sind erfunden (Anna, Dirk: freigeschaltet; Carla: GitHub-Konto ohne Schreibrecht).
+// Bilddateien (#33) liegen als Text `binary:<Base64>` in den Dateien; `imageOn` gibt sie als Bytes zurück.
 import { createHash } from 'node:crypto';
 
 export const REPO = 'sebivtt/scpp-homepage';
@@ -33,6 +34,7 @@ interface Pull {
 
 const sha = (text: string) => createHash('sha1').update(text).digest('hex');
 const toBase64 = (text: string) => Buffer.from(text, 'utf8').toString('base64');
+const BINARY = 'binary:';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -49,7 +51,7 @@ function json(status: number, body: unknown) {
  * Liste der Pull Requests den Stand eines Zweigs noch einen Schritt zu alt, wie das echte GitHub kurz nach einem
  * Push (unabhängige Prüfung zu #23, Befund 5).
  */
-export function createFakeGitHub(initialFiles: Record<string, string>, options: { lagPullHeads?: boolean } = {}) {
+export function createFakeGitHub(initialFiles: Record<string, string | Uint8Array>, options: { lagPullHeads?: boolean } = {}) {
   const commits = new Map<string, Commit>();
   const trees = new Map<string, Map<string, string>>();
   const blobs = new Map<string, string>();
@@ -80,7 +82,9 @@ export function createFakeGitHub(initialFiles: Record<string, string>, options: 
     return false;
   }
 
-  refs.set('main', addCommit(new Map(Object.entries(initialFiles)), 'Anfang').sha);
+  const asStored = (content: string | Uint8Array) =>
+    typeof content === 'string' ? content : `${BINARY}${Buffer.from(content).toString('base64')}`;
+  refs.set('main', addCommit(new Map(Object.entries(initialFiles).map(([path, content]) => [path, asStored(content)])), 'Anfang').sha);
 
   const routes: [string, RegExp, (match: RegExpMatchArray, body: Record<string, unknown>, user: { login: string; push: boolean }, url: URL) => Response][] = [
     ['GET', /^\/user$/, (_m, _b, user) => json(200, { login: user.login })],
@@ -120,12 +124,22 @@ export function createFakeGitHub(initialFiles: Record<string, string>, options: 
       trees.set(`root-${commit.sha}`, commit.files);
       return json(200, { sha: commit.sha, tree: { sha: `root-${commit.sha}` } });
     }],
+    ['POST', /^\/repos\/[^/]+\/[^/]+\/git\/blobs$/, (_m, body) => {
+      if (body.encoding !== 'base64') return json(422, { message: 'nur base64 nachgebaut' });
+      const stored = `${BINARY}${String(body.content)}`;
+      blobs.set(sha(stored), stored);
+      return json(201, { sha: sha(stored) });
+    }],
     ['POST', /^\/repos\/[^/]+\/[^/]+\/git\/trees$/, (_m, body) => {
       const files = new Map(trees.get(String(body.base_tree)) ?? []);
-      for (const entry of body.tree as { path: string; content?: string; sha?: null }[]) {
+      for (const entry of body.tree as { path: string; content?: string; sha?: string | null }[]) {
         if (entry.sha === null) {
           if (!files.has(entry.path)) return json(422, { message: `path ${entry.path} not in tree` });
           files.delete(entry.path);
+        } else if (entry.sha) {
+          const blob = blobs.get(entry.sha);
+          if (blob === undefined) return json(422, { message: `blob ${entry.sha} not found` });
+          files.set(entry.path, blob);
         } else files.set(entry.path, entry.content ?? '');
       }
       const id = `tree-${sha([...files].join('|'))}`;
@@ -240,9 +254,16 @@ export function createFakeGitHub(initialFiles: Record<string, string>, options: 
     refs.set('main', addCommit(files, `Änderung an ${path}`, refs.get('main')).sha);
   }
 
+  /** Eine Bilddatei auf einem Zweig als Bytes, oder `undefined`, wenn es sie dort nicht gibt. */
+  function imageOn(branch: string, path: string) {
+    const stored = filesOn(branch)[path];
+    return stored?.startsWith(BINARY) ? Buffer.from(stored.slice(BINARY.length), 'base64') : undefined;
+  }
+
   return {
     handle,
     filesOn,
+    imageOn,
     mergePull,
     closePull,
     changeMain,
