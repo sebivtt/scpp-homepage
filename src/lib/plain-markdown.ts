@@ -42,8 +42,10 @@ function createPlainMarkdown(file: string): MdastPlugin {
   return {
     name: 'plain-markdown',
     html: (node) => ({ type: 'text', value: node.value }),
-    image: (node) => {
+    image: (node, context) => {
       if (!isSectionImageUrl(node.url)) return { type: 'text', value: node.alt ?? '' };
+      // Ein Titel („![…](bilder/x.png "Titel")“) erschiene am Rechner als Hinweis; sichtbar soll nichts sein (#25, Frage 4).
+      context.setField(node, 'title', null);
       images += 1;
       if (images > MAX_IMAGES_PER_SECTION) {
         throw new Error(`Höchstens ${MAX_IMAGES_PER_SECTION} Bilder je Abschnitt: ${file} hat mehr. Bitte Bilder (${IMAGE_DIR}/…) aus dem Text nehmen.`);
