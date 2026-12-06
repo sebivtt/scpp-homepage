@@ -103,7 +103,7 @@ main img {
   border-radius: 4px;
 }
 
-/* Anmeldung zur Fahrt (#34): Knopf auf der Startseite und Formular unter /anmeldung. Hier statt in den Seiten, weil
+/* Anmeldung zur Fahrt (#34): Knopf am Abschnitt der Fahrt auf der Startseite und Formular unter /anmeldung. Hier statt in den Seiten, weil
    das Programm bei Cloudflare dasselbe HTML einsetzt (src/lib/registration/form.ts). Knopf: Seitenfarbe auf
    Linkfarbe, hell 5,0 und dunkel 7,2 (WCAG AA). */
 .button,
@@ -129,7 +129,7 @@ main img {
 }
 
 .registration-cta {
-  margin: 0 0 var(--space-l);
+  margin: var(--space-m) 0 0;
 }
 
 .registration-form .field {

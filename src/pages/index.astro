@@ -2,31 +2,35 @@
 /**
  * Startseite: fester Titel, darunter die Abschnitte aus `src/content/sections/` (SPT-02 Teil A, Issue #22).
  * Reihenfolge nach Position, „Pisten-Bingo“ immer zuletzt (Klärung von #7 und #9).
- * Unter dem Titel steht bei offener Anmeldung der Knopf „Jetzt anmelden“ (#34, S1); nach dem Anmeldeschluss nimmt
- * ihn das Programm bei Cloudflare von selbst heraus (S16, src/lib/registration/handler.ts).
+ * Bei offener Anmeldung steht der Knopf „Jetzt anmelden“ am Ende des eingestellten Abschnitts der Fahrt (#34, S1,
+ * Anmerkung aus der Vorschau); nach dem Anmeldeschluss nimmt ihn das Programm bei Cloudflare von selbst heraus (S16,
+ * src/lib/registration/handler.ts).
  */
 import { getCollection, render } from 'astro:content';
 import settingsFile from '../content/registration.json' with { type: 'json' };
 import Base from '../layouts/Base.astro';
 import { buttonHtml, region } from '../lib/registration/form.ts';
-import { readRegistrationSettings } from '../lib/registration/settings.ts';
+import { readRegistrationSettings, SECTION_MISSING } from '../lib/registration/settings.ts';
 import { orderSections } from '../lib/sections.ts';
-
-const registrationButton = readRegistrationSettings(settingsFile).open ? region('registration-button', buttonHtml()) : '';
 
 const sections = await Promise.all(
   orderSections(await getCollection('sections')).map(async (entry) => ({ entry, ...(await render(entry)) })),
 );
+
+const registration = readRegistrationSettings(settingsFile);
+const buttonSection = registration.open ? registration.section : null;
+if (buttonSection && !sections.some(({ entry }) => entry.id === buttonSection)) throw new Error(SECTION_MISSING);
+const registrationButton = region('registration-button', buttonHtml());
 ---
 
 <Base title="Ski Club Piste&Prosecco" home>
   <h1>Ski Club Piste&amp;Prosecco</h1>
-  <Fragment set:html={registrationButton} />
   {
     sections.map(({ entry, Content }) => (
       <section aria-labelledby={entry.id}>
         <h2 id={entry.id}>{entry.data.title}</h2>
         <Content />
+        {entry.id === buttonSection && <Fragment set:html={registrationButton} />}
       </section>
     ))
   }
