@@ -90,6 +90,20 @@ describe('Bilder aus dem Bilder-Ordner der Abschnitte erscheinen auf der Startse
   });
 });
 
+describe('Ein Titel am Bild bleibt unsichtbar (unabhängige Prüfung, Befund 1)', () => {
+  it('ein von Hand geschriebener Titel erscheint nicht als Hinweis am Bild', () => {
+    const build = buildWith({
+      'titel.md': sectionFile('Mit Titel', 30, '![Berg](bilder/berg.png "Sichtbarer Titel")'),
+      'bilder/berg.png': testPng(40, 30),
+    });
+    assert.equal(build.status, 0, build.output);
+    const [image] = images(sectionHtml(build.html, 'Mit Titel'));
+    assert.equal(image.alt, 'Berg');
+    assert.equal(image.title, undefined);
+    assert.doesNotMatch(build.html, /Sichtbarer Titel/);
+  });
+});
+
 describe('Bilder von anderswo erscheinen nur als Beschreibungstext (S9)', () => {
   const text = [
     'Vorher.',
