@@ -28,9 +28,10 @@ export function isSectionImageUrl(url: string): boolean {
 }
 
 // Ein Bild im Markdown-Text: `![Beschreibung](adresse)` oder `![…](<adresse> "Titel")`; in der Beschreibung dürfen
-// geschützte Zeichen wie `\]` stehen. Bewusst einfacher als der Übersetzer beim Bau: Der Bearbeitungsbereich braucht
-// das nur zum Zählen (S7) und um zu erkennen, welche Bilddateien nicht mehr gebraucht werden (#33, S4, S5).
-const imageInText = /!\[(?:\\.|[^\\\]])*\]\(\s*<?([^\s<>()]+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g;
+// geschützte Zeichen wie `\]` und Klammerpaare wie `[2027]` stehen (unabhängige Prüfung zu #33, Befund 2).
+// Bewusst einfacher als der Übersetzer beim Bau: Der Bearbeitungsbereich braucht das nur zum Zählen (S7) und um zu
+// erkennen, welche Bilddateien nicht mehr gebraucht werden (#33, S4, S5).
+const imageInText = /!\[(?:\\.|\[(?:\\.|[^\\\]])*\]|[^\\\]])*\]\(\s*<?([^\s<>()]+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g;
 
 /** Die Dateinamen der Bilder aus dem Bilder-Ordner, die im Text eines Abschnitts stehen, in ihrer Reihenfolge. */
 export function sectionImageNames(markdown: string): string[] {
