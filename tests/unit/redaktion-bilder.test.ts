@@ -108,6 +108,10 @@ describe('Bilder im Text finden und zählen (S7)', () => {
     assert.deepEqual(sectionImageNames(text), ['a.jpg', 'c.png', 'd.webp']);
   });
 
+  it('eckige Klammern in der Beschreibung stören nicht (Prüfung, Befund 2)', () => {
+    assert.deepEqual(sectionImageNames('![Gipfel [2027]](bilder/berg.jpg)'), ['berg.jpg']);
+  });
+
   it('ein Abschnitt mit vier Bildern ist zu viel, mit drei nicht (S7)', () => {
     const list = sectionsFromFiles(files);
     assert.deepEqual(sectionsOverImageLimit(list), []);
