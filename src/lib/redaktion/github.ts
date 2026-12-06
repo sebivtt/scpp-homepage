@@ -7,6 +7,7 @@
  * einen neuen Pull Request (#29).
  * Warum so: `docs/entscheidungen.md`, Einträge zu #23 und #29.
  */
+import { IMAGE_DIR, isImageFileName } from '../section-images.ts';
 import { SECTIONS_DIR, type ChangePlan, type SectionFileEntry } from './editor.ts';
 
 /** Das Repo der Vereinsseite. */
@@ -201,6 +202,16 @@ async function currentTarget(api: GitHubApi, base: Base): Promise<Target | undef
 export function isSectionPath(path: string): boolean {
   const name = path.startsWith(`${SECTIONS_DIR}/`) ? path.slice(SECTIONS_DIR.length + 1) : '';
   return /^[^/\\]+\.md$/.test(name) && !name.startsWith('.');
+}
+
+/**
+ * Ob ein Pfad eine Bilddatei der Abschnitte ist: JPEG, PNG oder WebP direkt im Bilder-Ordner (#32,
+ * `src/lib/section-images.ts`). Zusammen mit `isSectionPath` entscheidet das, welche Pull Requests als „nur Texte“
+ * automatisch übernommen werden (#24, S14 aus #25).
+ */
+export function isSectionImagePath(path: string): boolean {
+  const prefix = `${SECTIONS_DIR}/${IMAGE_DIR}/`;
+  return path.startsWith(prefix) && isImageFileName(path.slice(prefix.length));
 }
 
 /** Lässt nur Abschnitts-Dateien zu (`isSectionPath`). */

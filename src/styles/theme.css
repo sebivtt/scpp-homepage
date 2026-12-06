@@ -93,3 +93,12 @@ a:focus-visible {
 code {
   font-size: 0.9em;
 }
+
+/* Bilder in Abschnitten (#32): volle Breite der Textspalte, Proportionen aus der Datei; Breite und Höhe im HTML
+   halten den Platz schon vor dem Laden frei, damit der Text nicht springt. */
+main img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}

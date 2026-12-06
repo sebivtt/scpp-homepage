@@ -1,6 +1,6 @@
 /**
  * Knöpfe für die Gestaltung im Text des Bearbeitungsbereichs (SPT-02 Teil B, Issue #23): fett, kursiv, Link und
- * Aufzählung, so wie sie die Startseite darstellt (`src/lib/plain-markdown.ts`). Bilder gibt es bewusst nicht (#25).
+ * Aufzählung, so wie sie die Startseite darstellt (`src/lib/plain-markdown.ts`). Einen Knopf für Bilder gibt es noch nicht; er kommt mit #33.
  * Jede Funktion bekommt den Text und die Auswahl und gibt den neuen Text mit der neuen Auswahl zurück.
  */
 
