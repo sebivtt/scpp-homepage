@@ -54,7 +54,7 @@ Gestrichene Anforderungen bleiben mit ihrer ID stehen; die ID wird nie neu verge
 
 | ID | Anforderung | Gestrichen |
 |---|---|---|
-| SPT-03 | Fotogalerie vergangener Fahrten, nur mit Einwilligung der abgebildeten Personen. | gestrichen am 05.12.2026, #10 (Sebastian: „Ich möchte doch keine Bildergalarie online.“; `docs/entscheidungen.md`, 06.12.2026) |
+| SPT-03 | Fotogalerie vergangener Fahrten, nur mit Einwilligung der abgebildeten Personen. | gestrichen am 05.12.2026, #10; Begründung: `docs/entscheidungen.md`, 06.12.2026, „Fotogalerie gestrichen“ |
 
 ## Glossar
 
