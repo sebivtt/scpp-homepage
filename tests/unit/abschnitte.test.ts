@@ -2,39 +2,16 @@
 // Akzeptanzkriterien). Jeder Test baut eine Kopie der Seite mit einer veränderten Abschnitts-Datei, weil genau der
 // Bau entscheidet, was online geht. Die echten Inhalte bleiben dabei unberührt.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { buildCopy } from '../support/site-copy.ts';
 
-const root = join(import.meta.dirname, '..', '..');
-const sectionsDir = join('src', 'content', 'sections');
-const copies: string[] = [];
+const copies: (() => void)[] = [];
 
-/** Kopiert die Seite in einen leeren Ordner, legt dort die angegebenen Abschnitts-Dateien ab und baut sie. */
+/** Baut eine Kopie der Seite mit den angegebenen Abschnitts-Dateien (`tests/support/site-copy.ts`). */
 function buildWith(files: Record<string, string>) {
-  const dir = mkdtempSync(join(tmpdir(), 'scpp-abschnitte-'));
-  copies.push(dir);
-  for (const entry of ['src', 'public', 'astro.config.mjs', 'tsconfig.json', 'package.json']) {
-    if (existsSync(join(root, entry))) cpSync(join(root, entry), join(dir, entry), { recursive: true });
-  }
-  // Pakete einzeln verlinken statt des ganzen Ordners: So legt Astro seinen Zwischenspeicher (node_modules/.astro)
-  // in der Kopie an und nicht im echten Checkout (unabhängige Prüfung zu #22).
-  mkdirSync(join(dir, 'node_modules'));
-  for (const name of readdirSync(join(root, 'node_modules'))) {
-    if (name !== '.astro') symlinkSync(join(root, 'node_modules', name), join(dir, 'node_modules', name));
-  }
-  mkdirSync(join(dir, sectionsDir), { recursive: true });
-  for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, sectionsDir, name), content);
-  const result = spawnSync(process.execPath, [join(root, 'node_modules', 'astro', 'bin', 'astro.mjs'), 'build'], {
-    cwd: dir,
-    encoding: 'utf8',
-    env: { ...process.env, IMPRINT_REQUIRED: '' },
-  });
-  const output = `${result.stdout}\n${result.stderr}`;
-  const html = result.status === 0 ? readFileSync(join(dir, 'dist', 'index.html'), 'utf8') : '';
-  return { status: result.status, output, html };
+  const build = buildCopy(files);
+  copies.push(build.remove);
+  return build;
 }
 
 /** Überschriften der zweiten Ebene in der Reihenfolge, in der sie im fertigen HTML stehen. */
@@ -43,7 +20,7 @@ function headings(html: string) {
 }
 
 after(() => {
-  for (const dir of copies) rmSync(dir, { recursive: true, force: true });
+  for (const remove of copies) remove();
 });
 
 describe('Abschnitte der Startseite aus Textdateien', () => {

@@ -167,6 +167,58 @@ describe('Code, Abläufe und Einstellungen gehen nie automatisch online (S12)', 
   });
 });
 
+// Issue #32 (Teil A von #25), Szenario S14 aus #25, Kommentar „Szenarien (05.12.2026)“: Bilder im Bilder-Ordner der
+// Abschnitte zählen als Texte, andere Dateiarten und andere Ordner nicht.
+describe('Vorschläge mit Bildern gehen ebenso ohne Zutun online (S14 aus #25)', () => {
+  it('S14: Texte und Bilder (JPEG, PNG, WebP) im Bilder-Ordner werden übernommen', async () => {
+    const github = fakeGitHub({
+      files: [
+        sectionFile('gruendungsfahrt.md'),
+        sectionFile('bilder/panorama.jpg', 'added'),
+        sectionFile('bilder/huette.jpeg', 'added'),
+        sectionFile('bilder/skizze.png', 'added'),
+        sectionFile('bilder/abfahrt.webp', 'added'),
+        sectionFile('bilder/IMG_0001.JPG', 'added'),
+        sectionFile('bilder/alt.jpg', 'removed'),
+        { filename: 'src/content/sections/bilder/neu.png', status: 'renamed', previous_filename: 'src/content/sections/bilder/alt.png' },
+      ],
+    });
+    assert.deepEqual(await autoMerge(github.api, checksRun()), { status: 'merged', number: 31 });
+  });
+
+  it('S14: auch ein Vorschlag, der nur ein Bild ändert, wird übernommen', async () => {
+    const github = fakeGitHub({ files: [sectionFile('bilder/panorama.jpg')] });
+    assert.equal((await autoMerge(github.api, checksRun())).status, 'merged');
+  });
+});
+
+describe('Andere Dateiarten und andere Ordner warten weiter auf Sebastian (S14 aus #25)', () => {
+  const notMerged = async (files: PullFile[]) => {
+    const github = fakeGitHub({ files: [sectionFile('ueber-uns.md'), ...files] });
+    const result = await autoMerge(github.api, checksRun());
+    assert.equal(result.status, 'skipped', JSON.stringify(files));
+    assert.deepEqual(github.writes(), [], 'weder übernommen noch veröffentlicht');
+  };
+
+  it('S14: andere Dateiarten im Bilder-Ordner', async () => {
+    for (const name of ['bilder/film.mp4', 'bilder/logo.svg', 'bilder/animation.gif', 'bilder/foto.heic', 'bilder/seite.html', 'bilder/panorama.jpg.js', 'bilder/.png']) {
+      await notMerged([sectionFile(name, 'added')]);
+    }
+  });
+
+  it('S14: Bilder in anderen Ordnern', async () => {
+    await notMerged([{ filename: 'public/panorama.jpg', status: 'added' }]);
+    await notMerged([sectionFile('panorama.jpg', 'added')]);
+    await notMerged([sectionFile('bilder/unter/panorama.jpg', 'added')]);
+    await notMerged([sectionFile('andere/panorama.jpg', 'added')]);
+    await notMerged([{ filename: 'src/content/bilder/panorama.jpg', status: 'added' }]);
+  });
+
+  it('S14: eine Datei, die von außerhalb in den Bilder-Ordner verschoben wird', async () => {
+    await notMerged([{ filename: 'src/content/sections/bilder/x.png', status: 'renamed', previous_filename: 'public/x.png' }]);
+  });
+});
+
 describe('Nur fertige, grüne Pull Requests aus dem Bearbeitungsbereich', () => {
   it('S14: fällt eine Prüfung durch, geht nichts online und der Pull Request bleibt offen', async () => {
     const github = fakeGitHub();

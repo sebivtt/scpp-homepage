@@ -2,10 +2,10 @@
  * Automatische Übernahme von Textänderungen aus dem Bearbeitungsbereich (SPT-02 Teil C, Issue #24).
  * Läuft auf GitHub im Ablauf „Automatisch übernehmen“, sobald die Prüfungen eines Pull Requests fertig sind
  * (`.github/workflows/automatisch-uebernehmen.yml`, `scripts/auto-merge.ts`). Übernommen wird nur ein Pull Request
- * aus `/redaktion`, der ausschließlich Abschnitte ändert und für genau diesen Stand grüne Prüfungen hat; alles andere
- * wartet auf Sebastian (S12, S14). Warum so: `docs/entscheidungen.md`, Eintrag zu #24.
+ * aus `/redaktion`, der ausschließlich Abschnitte und ihre Bilder ändert und für genau diesen Stand grüne Prüfungen hat;
+ * alles andere wartet auf Sebastian (S12, S14). Warum so: `docs/entscheidungen.md`, Einträge zu #24 und #32.
  */
-import { BRANCH_PREFIX, GitHubError, isSectionPath, REPO, type GitHubApi } from './github.ts';
+import { BRANCH_PREFIX, GitHubError, isSectionImagePath, isSectionPath, REPO, type GitHubApi } from './github.ts';
 
 /** Ein fertiger Lauf der Prüfungen, wie GitHub ihn dem Ablauf „Automatisch übernehmen“ meldet. */
 export interface ChecksRun {
@@ -84,14 +84,15 @@ async function pullProblem(api: GitHubApi, pull: PullJson | undefined, run: Chec
   if (pull.head.sha !== run.headSha) return `Pull Request Nr. ${pull.number} hat inzwischen einen neueren Stand`;
   const paths = await changedPaths(api, pull.number);
   if (!paths) return `Pull Request Nr. ${pull.number} ändert zu viele Dateien`;
-  const outside = paths.filter((path) => !isSectionPath(path));
+  // Bilder im Bilder-Ordner zählen wie Texte (#32, S14 aus #25).
+  const outside = paths.filter((path) => !isSectionPath(path) && !isSectionImagePath(path));
   if (outside.length > 0) return `Pull Request Nr. ${pull.number} ändert nicht nur Texte: ${outside.join(', ')}`;
   return undefined;
 }
 
 /**
- * Übernimmt den Pull Request eines grünen Prüflaufs, wenn er aus `/redaktion` kommt und nur Abschnitte ändert, und
- * startet danach die Prüfungen auf `main`; nach denen veröffentlicht der Ablauf „Veröffentlichen“. Das Starten ist
+ * Übernimmt den Pull Request eines grünen Prüflaufs, wenn er aus `/redaktion` kommt und nur Abschnitte und ihre Bilder
+ * ändert, und startet danach die Prüfungen auf `main`; nach denen veröffentlicht der Ablauf „Veröffentlichen“. Das Starten ist
  * nötig, weil GitHub nach einer Übernahme durch einen Ablauf von selbst keine weiteren Abläufe startet.
  * Übernommen wird genau der geprüfte Stand; ist der Zweig inzwischen weiter, lehnt GitHub ab, und der Lauf für den
  * neuen Stand entscheidet. Andere Ablehnungen (z. B. durch den Zweigschutz) werfen, damit der Lauf rot endet.
