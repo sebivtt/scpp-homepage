@@ -213,6 +213,18 @@ test.describe('Bilder einfügen', () => {
     expect(fake.openPulls()).toEqual([]);
   });
 
+  test('ein kopiertes Bild ohne Datei hält das Speichern mit einem Hinweis auf (Prüfung, Befund 1)', async ({ page }) => {
+    const fake = createFakeGitHub(repoFiles());
+    await openAs(page, fake, 'token-anna');
+    const first = card(page, 0);
+    await textField(first).fill(`${await textField(first).inputValue()}\n\n![Berg](bilder/bild-20261206-102030-k3x9.jpg)`);
+    await save(page);
+    const hint = 'Ein Bild in diesem Text fehlt. Bitte die Zeile mit dem Bild löschen und das Foto mit „Bild“ neu einfügen.';
+    await expect(textField(first)).toHaveAccessibleDescription(hint);
+    await expect(page.getByRole('status')).toHaveText(hint);
+    expect(fake.openPulls()).toEqual([]);
+  });
+
   test('Anna nimmt ein Bild aus dem Text und speichert: die Datei ist gelöscht (S4)', async ({ page }) => {
     const fake = createFakeGitHub(withTour());
     await openAs(page, fake, 'token-anna');

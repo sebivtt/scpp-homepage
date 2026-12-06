@@ -4,7 +4,14 @@
 // Rauchtests in tests/e2e/redaktion-bilder.spec.ts. Alle Bilder sind selbst erzeugte Farbflächen, keine Fotos.
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
-import { planChanges, sectionsFromFiles, sectionsOverImageLimit, removeSection, type SectionFileEntry } from '../../src/lib/redaktion/editor.ts';
+import {
+  planChanges,
+  removeSection,
+  sectionsFromFiles,
+  sectionsOverImageLimit,
+  sectionsWithMissingImages,
+  type SectionFileEntry,
+} from '../../src/lib/redaktion/editor.ts';
 import { createApi, isSectionImagePath, isSectionPath, loadState, saveChanges } from '../../src/lib/redaktion/github.ts';
 import { insertImage, newImageName, scaledSize, uploadKind } from '../../src/lib/redaktion/images.ts';
 import { sectionImageNames } from '../../src/lib/section-images.ts';
@@ -119,6 +126,17 @@ describe('Bilder im Text finden und zählen (S7)', () => {
     assert.deepEqual(sectionsOverImageLimit(list), []);
     list[0].body += '\n\n![](bilder/vier.jpg)';
     assert.deepEqual(sectionsOverImageLimit(list), [list[0].key]);
+  });
+});
+
+describe('Bilder ohne Datei halten das Speichern auf (Prüfung, Befund 1)', () => {
+  it('ein Bild, dessen Datei weder vorhanden noch eingefügt ist, zählt als fehlend', () => {
+    const list = sectionsFromFiles(files);
+    assert.deepEqual(sectionsWithMissingImages(list, { existing, pending: new Map() }), []);
+    list[1].body += '\n\n![](bilder/bild-20261206-102030-k3x9.jpg)';
+    assert.deepEqual(sectionsWithMissingImages(list, { existing, pending: new Map() }), [list[1].key]);
+    const pending = new Map([['bild-20261206-102030-k3x9.jpg', 'QUJD']]);
+    assert.deepEqual(sectionsWithMissingImages(list, { existing, pending }), []);
   });
 });
 
