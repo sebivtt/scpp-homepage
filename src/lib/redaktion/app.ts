@@ -1,6 +1,7 @@
 /**
  * Oberfläche des Bearbeitungsbereichs /redaktion im Browser (SPT-02 Teil B, Issue #23): Anmeldung über GitHub,
- * Abschnitte bearbeiten und speichern. Die Regeln stehen in `editor.ts`, das Speichern in `github.ts`.
+ * Abschnitte bearbeiten und speichern, Bilder einfügen (#33). Die Regeln stehen in `editor.ts` und `images.ts`, das
+ * Verkleinern der Bilder in `image-file.ts`, das Speichern in `github.ts`.
  * Texte aus den Dateien kommen nur über `textContent` und `value` auf die Seite, nie als HTML (S18).
  * Die Anmeldung liegt nur im `sessionStorage` dieses Tabs; Cookies setzt die Seite nicht (NFA-03, Ausnahme für
  * /redaktion).
@@ -13,11 +14,17 @@ import {
   planChanges,
   removeSection,
   sectionsFromFiles,
+  sectionsOverImageLimit,
+  sectionsWithMissingImages,
   type EditorSection,
+  type ImageFiles,
   type MissingField,
 } from './editor.ts';
 import { bulletLines, insertLink, wrapSelection, type Edit } from './formatting.ts';
 import { createApi, GitHubError, loadState, saveChanges, type LoadedState } from './github.ts';
+import { prepareImage, type PreparedImage } from './image-file.ts';
+import { insertImage, newImageName } from './images.ts';
+import { MAX_IMAGES_PER_SECTION, sectionImageNames } from '../section-images.ts';
 
 const TOKEN_KEY = 'redaktion-token';
 const STATE_KEY = 'redaktion-state';
@@ -29,6 +36,19 @@ let root: HTMLElement;
 let loaded: Loaded | undefined;
 let sections: EditorSection[] = [];
 let missing: MissingField[] = [];
+/** Eingefügte, noch nicht gespeicherte Bilder: Dateiname → Inhalt in Base64 (#33). */
+let pendingImages = new Map<string, string>();
+/** Abschnitte mit mehr als 3 Bildern nach dem letzten Versuch zu speichern (S7). */
+let tooManyImages: string[] = [];
+/** Abschnitte mit einem Bild ohne Datei nach dem letzten Versuch zu speichern (Prüfung zu #33, Befund 1). */
+let imagesWithoutFile: string[] = [];
+
+// Wortlaut aus der Klärung von #25 (Protokoll, Frage 6 und Ergänzungen der KI).
+const TOO_MANY_IMAGES = `Höchstens ${MAX_IMAGES_PER_SECTION} Bilder je Abschnitt.`;
+const UNUSABLE_IMAGE = 'Dieses Bild lässt sich nicht verwenden. Erlaubt sind Fotos im Format JPEG, PNG oder HEIC bis 20 MB.';
+const NO_PERSON = 'Auf diesem Bild ist keine Person zu erkennen.';
+// Wortlaut von Sebastian, Issue #33, Kommentar „Frage beim Umsetzen (06.12.2026)“.
+const IMAGE_WITHOUT_FILE = 'Ein Bild in diesem Text fehlt. Bitte die Zeile mit dem Bild löschen und das Foto mit „Bild“ neu einfügen.';
 
 /** Baut ein Element; Texte immer als Text, nie als HTML. */
 function h(tag: string, props: Props = {}, ...children: (Node | string | false | undefined)[]): HTMLElement {
@@ -59,9 +79,11 @@ function showLogin(message?: string) {
   );
 }
 
+const imageFiles = (): ImageFiles => ({ existing: loaded?.images ?? [], pending: pendingImages });
+
 const hasUnsavedChanges = () => {
   if (!loaded) return false;
-  const plan = planChanges(sections, loaded.files);
+  const plan = planChanges(sections, loaded.files, imageFiles());
   return plan.writes.length > 0 || plan.deletes.length > 0;
 };
 
@@ -101,6 +123,9 @@ async function openEditor(message?: string) {
     loaded = state;
     sections = sectionsFromFiles(state.files);
     missing = [];
+    tooManyImages = [];
+    imagesWithoutFile = [];
+    pendingImages = new Map();
     renderEditor(message);
   } catch (error) {
     if (error instanceof GitHubError && error.status === 401) {
@@ -124,26 +149,46 @@ function showNoAccess(login: string) {
 const fieldId = (key: string, field: string) => `${key}-${field}`;
 const isMissing = (key: string, field: MissingField['field']) => missing.some((entry) => entry.key === key && entry.field === field);
 
-/** Markiert ein Feld als leer oder nicht, mit dem Hinweis „Bitte ausfüllen“ darunter (S13). */
-function markField(input: HTMLElement, key: string, field: MissingField['field'], empty: boolean) {
-  const hintId = `${fieldId(key, field)}-hinweis`;
-  if (empty) input.setAttribute('aria-invalid', 'true');
+/**
+ * Markiert ein Feld mit einem Hinweis darunter, z. B. „Bitte ausfüllen“ (S13), „Höchstens 3 Bilder je Abschnitt.“
+ * (#33, S7) oder „Bitte bestätigen“ (#33, S6); ohne `hint` ist das Feld wieder in Ordnung.
+ */
+function markField(input: HTMLElement, hintId: string, hint?: string) {
+  if (hint) input.setAttribute('aria-invalid', 'true');
   else input.removeAttribute('aria-invalid');
-  input.parentElement?.querySelector(`#${CSS.escape(hintId)}`)?.remove();
-  if (empty) {
+  // Nur im eigenen Abschnitt oder Bereich „Bild einfügen“ suchen: Beim Neuzeichnen hängt das Feld noch nicht im Dokument.
+  (input.closest('fieldset, li') ?? input.parentElement)?.querySelector(`#${CSS.escape(hintId)}`)?.remove();
+  if (hint) {
     input.setAttribute('aria-describedby', hintId);
-    input.after(h('p', { id: hintId, class: 'field-hint' }, 'Bitte ausfüllen'));
+    (input.closest('label') ?? input).after(h('p', { id: hintId, class: 'field-hint' }, hint));
   } else input.removeAttribute('aria-describedby');
+}
+
+/** Der Hinweis zu einem Feld eines Abschnitts nach dem letzten Versuch zu speichern, oder keiner. */
+function fieldHint(section: EditorSection, field: MissingField['field']) {
+  if (isMissing(section.key, field)) return 'Bitte ausfüllen';
+  if (field !== 'body') return undefined;
+  if (tooManyImages.includes(section.key)) return TOO_MANY_IMAGES;
+  return imagesWithoutFile.includes(section.key) ? IMAGE_WITHOUT_FILE : undefined;
+}
+
+const markSectionField = (input: HTMLElement, section: EditorSection, field: MissingField['field']) =>
+  markField(input, `${fieldId(section.key, field)}-hinweis`, fieldHint(section, field));
+
+/** Nimmt die Hinweise zu Bildern eines Abschnitts weg, sobald sein Text wieder passt (S7, Prüfung zu #33, Befund 1). */
+function refreshImageHints(section: EditorSection) {
+  if (sectionImageNames(section.body).length <= MAX_IMAGES_PER_SECTION) tooManyImages = tooManyImages.filter((key) => key !== section.key);
+  if (!sectionsWithMissingImages([section], imageFiles()).length) imagesWithoutFile = imagesWithoutFile.filter((key) => key !== section.key);
 }
 
 function onFieldInput(section: EditorSection, field: MissingField['field']) {
   return (event: Event) => {
     const input = event.target as HTMLInputElement | HTMLTextAreaElement;
     section[field] = input.value;
-    if (input.value.trim() && isMissing(section.key, field)) {
-      missing = missing.filter((entry) => !(entry.key === section.key && entry.field === field));
-      markField(input, section.key, field, false);
-    }
+    const hadHint = fieldHint(section, field);
+    if (input.value.trim()) missing = missing.filter((entry) => !(entry.key === section.key && entry.field === field));
+    if (field === 'body') refreshImageHints(section);
+    if (hadHint !== fieldHint(section, field)) markSectionField(input, section, field);
   };
 }
 
@@ -172,7 +217,81 @@ function toolbar(section: EditorSection) {
     formatButton('Kursiv', textarea, section, (edit) => wrapSelection(edit, '_', 'kursiv')),
     formatButton('Link', textarea, section, insertLink),
     formatButton('Aufzählung', textarea, section, bulletLines),
+    h('button', { type: 'button', class: 'secondary small', click: () => openImagePanel(section) }, 'Bild'),
   );
+}
+
+/** Setzt das Bild an die Schreibmarke im Text (S1) und merkt es sich bis zum Speichern. */
+function placeImage(section: EditorSection, image: PreparedImage, description: string) {
+  if (!loaded) return;
+  const field = document.getElementById(fieldId(section.key, 'body')) as HTMLTextAreaElement;
+  const name = newImageName(image.extension, [...loaded.images, ...pendingImages.keys()]);
+  pendingImages.set(name, image.base64);
+  const result = insertImage({ text: field.value, start: field.selectionStart, end: field.selectionEnd }, name, description);
+  field.value = result.text;
+  field.focus();
+  field.setSelectionRange(result.start, result.end);
+  field.dispatchEvent(new Event('input'));
+}
+
+/**
+ * Öffnet unter den Knöpfen „Bild einfügen“: Foto, freiwillige Beschreibung (S2) und das Häkchen, ohne das nichts
+ * eingefügt wird (S6). Das Foto wird schon beim Wählen verkleinert, damit der Hinweis zu unbrauchbaren Dateien (S8)
+ * sofort erscheint. Hat der Abschnitt schon 3 Bilder, kommt stattdessen der Hinweis (S7).
+ */
+function openImagePanel(section: EditorSection) {
+  const slot = document.getElementById(fieldId(section.key, 'bild'));
+  if (!slot) return;
+  if (sectionImageNames(section.body).length >= MAX_IMAGES_PER_SECTION) {
+    slot.replaceChildren(h('p', { role: 'alert', class: 'hint' }, TOO_MANY_IMAGES));
+    return;
+  }
+  const id = (part: string) => fieldId(section.key, `bild-${part}`);
+  let prepared: Promise<PreparedImage | undefined> | undefined;
+  const file = h('input', { id: id('datei'), type: 'file', accept: 'image/jpeg,image/png,image/heic,image/heif,.jpg,.jpeg,.png,.heic,.heif' }) as HTMLInputElement;
+  const description = h('input', { id: id('beschreibung'), type: 'text' }) as HTMLInputElement;
+  const confirmed = h('input', { id: id('ohne-personen'), type: 'checkbox', change: () => confirmed.checked && markField(confirmed, id('bestaetigen')) }) as HTMLInputElement;
+  const showFileProblem = (problem?: string) => {
+    document.getElementById(id('problem'))?.remove();
+    if (problem) file.after(h('p', { id: id('problem'), role: 'alert', class: 'hint' }, problem));
+  };
+  file.addEventListener('change', () => {
+    showFileProblem();
+    const chosen = file.files?.[0];
+    const current = chosen ? prepareImage(chosen) : undefined;
+    prepared = current;
+    void current?.then((image) => {
+      if (!image && prepared === current) showFileProblem(UNUSABLE_IMAGE);
+    });
+  });
+  const insert = async () => {
+    markField(confirmed, id('bestaetigen'), confirmed.checked ? undefined : 'Bitte bestätigen');
+    if (!confirmed.checked) return;
+    if (!prepared) return showFileProblem('Bitte ein Foto wählen.');
+    const image = await prepared;
+    if (!image) return showFileProblem(UNUSABLE_IMAGE);
+    slot.replaceChildren();
+    placeImage(section, image, description.value);
+  };
+  slot.replaceChildren(
+    h(
+      'fieldset',
+      { class: 'image-panel' },
+      h('legend', {}, 'Bild einfügen'),
+      h('label', { for: file.id }, 'Foto'),
+      file,
+      h('label', { for: description.id }, 'Beschreibung (freiwillig)'),
+      description,
+      h('label', { class: 'check' }, confirmed, NO_PERSON),
+      h(
+        'p',
+        { class: 'actions' },
+        h('button', { type: 'button', class: 'small', click: () => void insert() }, 'Einfügen'),
+        h('button', { type: 'button', class: 'secondary small', click: () => slot.replaceChildren() }, 'Abbrechen'),
+      ),
+    ),
+  );
+  file.focus();
 }
 
 function update(next: EditorSection[]) {
@@ -203,11 +322,12 @@ function card(section: EditorSection) {
     titleInput,
     h('label', { for: textArea.id }, 'Text'),
     toolbar(section),
+    h('div', { id: fieldId(section.key, 'bild') }),
     textArea,
     cardActions(section),
   );
-  markField(titleInput, section.key, 'title', isMissing(section.key, 'title'));
-  markField(textArea, section.key, 'body', isMissing(section.key, 'body'));
+  markSectionField(titleInput, section, 'title');
+  markSectionField(textArea, section, 'body');
   return item;
 }
 
@@ -227,7 +347,7 @@ function renderEditor(message?: string) {
   show(
     h('p', { class: 'account' }, `Angemeldet als ${loaded.login} `, logoutButton()),
     pendingNote(),
-    h('p', { class: 'note' }, 'Gestaltung im Text: **fett**, _kursiv_, [Linktext](https://…). Zeilen mit „- “ am Anfang werden zur Aufzählung, eine leere Zeile beginnt einen neuen Absatz.'),
+    h('p', { class: 'note' }, `Gestaltung im Text: **fett**, _kursiv_, [Linktext](https://…). Zeilen mit „- “ am Anfang werden zur Aufzählung, eine leere Zeile beginnt einen neuen Absatz. „Bild“ fügt ein Foto ohne erkennbare Personen ein, höchstens ${MAX_IMAGES_PER_SECTION} je Abschnitt; nimmst du es aus dem Text, wird es beim Speichern gelöscht.`),
     h('ol', { 'aria-label': 'Abschnitte', class: 'cards' }, ...sections.map(card)),
     h('p', { class: 'actions' }, h('button', { type: 'button', class: 'secondary', click: () => update(addSection(sections)) }, 'Neuer Abschnitt')),
     h('p', { class: 'actions' }, h('button', { type: 'button', id: 'speichern', click: save }, 'Speichern')),
@@ -256,16 +376,30 @@ function saveFailedMessage(error: unknown) {
   return 'Speichern hat nicht geklappt. Deine Eingaben sind noch da; bitte gleich noch einmal versuchen.';
 }
 
-/** Prüft die Pflichtfelder (S13) und speichert über einen Pull Request; bei veraltetem Stand ein Hinweis (S15). */
-async function save() {
-  if (!loaded) return;
+/**
+ * Ob alle Pflichtfelder gefüllt (S13), nirgends mehr als 3 Bilder (#33, S7) und zu jedem Bild eine Datei da ist
+ * (Prüfung zu #33, Befund 1); sonst markiert es die Felder und nennt den ersten Grund.
+ */
+function readyToSave(): boolean {
   missing = findMissing(sections);
-  if (missing.length > 0) {
-    renderEditor('Bitte die markierten Felder ausfüllen.');
-    document.getElementById(fieldId(missing[0].key, missing[0].field))?.focus();
-    return;
-  }
-  const plan = planChanges(sections, loaded.files);
+  tooManyImages = sectionsOverImageLimit(sections);
+  imagesWithoutFile = sectionsWithMissingImages(sections, imageFiles());
+  const imageProblem = tooManyImages[0] ?? imagesWithoutFile[0];
+  const first = missing[0] ?? (imageProblem ? { key: imageProblem, field: 'body' } : undefined);
+  if (!first) return true;
+  const reason = missing.length > 0 ? 'Bitte die markierten Felder ausfüllen.' : tooManyImages.length > 0 ? TOO_MANY_IMAGES : IMAGE_WITHOUT_FILE;
+  renderEditor(reason);
+  document.getElementById(fieldId(first.key, first.field))?.focus();
+  return false;
+}
+
+/**
+ * Prüft die Pflichtfelder (S13) und die Zahl der Bilder (#33, S7) und speichert Texte und Bilder zusammen über einen
+ * Pull Request; bei veraltetem Stand ein Hinweis (S15).
+ */
+async function save() {
+  if (!loaded || !readyToSave()) return;
+  const plan = planChanges(sections, loaded.files, imageFiles());
   if (plan.writes.length === 0 && plan.deletes.length === 0) return setMessage('Es gibt nichts zu speichern.');
   const button = document.getElementById('speichern') as HTMLButtonElement | null;
   if (button) button.disabled = true;

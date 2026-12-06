@@ -1,9 +1,11 @@
 /**
  * Regeln hinter den Knöpfen des Bearbeitungsbereichs (SPT-02 Teil B, Issue #23, Szenarien S4–S7, S10, S13, S16 aus
  * #9): Abschnitte anlegen, löschen, verschieben, Pflichtangaben prüfen und daraus die zu schreibenden Dateien
- * ableiten. Ohne Browser und ohne GitHub, damit es sich einzeln testen lässt. „Pisten-Bingo“ bleibt immer zuletzt
+ * ableiten, mit den Bilddateien, die neu dazukommen oder nicht mehr gebraucht werden (#33). Ohne Browser und ohne
+ * GitHub, damit es sich einzeln testen lässt. „Pisten-Bingo“ bleibt immer zuletzt
  * und lässt sich weder löschen noch verschieben (Klärung von #7 und #9).
  */
+import { IMAGE_DIR, MAX_IMAGES_PER_SECTION, sectionImageNames } from '../section-images.ts';
 import { lastSectionId, orderSections } from '../sections.ts';
 import { parseSectionFile, writeSectionFile } from './section-file.ts';
 
@@ -31,16 +33,27 @@ export interface MissingField {
   field: 'title' | 'body';
 }
 
-/** Dateien, die beim Speichern geschrieben oder gelöscht werden (Pfade im Repo). */
+/**
+ * Dateien, die beim Speichern geschrieben oder gelöscht werden (Pfade im Repo). Bilddateien (#33) stehen mit
+ * `encoding: 'base64'` dabei; ihr Inhalt ist dann Base64, wie GitHub ihn annimmt.
+ */
 export interface ChangePlan {
-  writes: { path: string; content: string }[];
+  writes: { path: string; content: string; encoding?: 'base64' }[];
   deletes: string[];
+}
+
+/** Bilder beim Speichern (#33): Namen der Dateien im Bilder-Ordner und eingefügte, noch nicht gespeicherte Bilder. */
+export interface ImageFiles {
+  existing: string[];
+  /** Dateiname → Inhalt in Base64. */
+  pending: Map<string, string>;
 }
 
 let newKeys = 0;
 
 const isLast = (section: EditorSection) => section.id === lastSectionId;
 const pathOf = (id: string) => `${SECTIONS_DIR}/${id}.md`;
+const imagePathOf = (name: string) => `${SECTIONS_DIR}/${IMAGE_DIR}/${name}`;
 
 /** Macht aus den Dateien die Liste in der Reihenfolge der Startseite (S2), mit denselben Regeln wie dort. */
 export function sectionsFromFiles(files: SectionFileEntry[]): EditorSection[] {
@@ -89,6 +102,37 @@ export function findMissing(list: EditorSection[]): MissingField[] {
   );
 }
 
+/** Abschnitte mit mehr als 3 Bildern; solange es welche gibt, lässt sich nicht speichern (#33, S7). */
+export function sectionsOverImageLimit(list: EditorSection[]): string[] {
+  return list.filter((section) => sectionImageNames(section.body).length > MAX_IMAGES_PER_SECTION).map((section) => section.key);
+}
+
+/**
+ * Abschnitte mit einem Bild, zu dem es weder eine Datei noch ein eingefügtes Foto gibt, z. B. nach dem Neuladen
+ * wieder eingefügter Text (unabhängige Prüfung zu #33, Befund 1). Gespeichert würde der Bau daran scheitern.
+ */
+export function sectionsWithMissingImages(list: EditorSection[], images: ImageFiles): string[] {
+  const available = new Set([...images.existing, ...images.pending.keys()]);
+  return list.filter((section) => sectionImageNames(section.body).some((name) => !available.has(name))).map((section) => section.key);
+}
+
+/**
+ * Bilddateien, die sich beim Speichern ändern (#33): Neu eingefügte Bilder, die noch im Text stehen, kommen dazu
+ * (S1); vor dem Speichern wieder entfernte nicht. Eine vorhandene Datei wird gelöscht, wenn ihr Bild vorher in einem
+ * Abschnitt stand und jetzt in keinem mehr, auch weil der Abschnitt gelöscht ist (S4, S5). Dateien, die nie im Text
+ * standen, bleiben unberührt.
+ */
+function planImages(list: EditorSection[], files: SectionFileEntry[], images: ImageFiles): ChangePlan {
+  const used = new Set(list.flatMap((section) => sectionImageNames(section.body)));
+  const usedBefore = new Set(files.flatMap(({ text }) => sectionImageNames(text)));
+  const existing = new Set(images.existing);
+  const writes = [...images.pending]
+    .filter(([name]) => used.has(name) && !existing.has(name))
+    .map(([name, content]) => ({ path: imagePathOf(name), content, encoding: 'base64' as const }));
+  const deletes = [...existing].filter((name) => usedBefore.has(name) && !used.has(name)).map(imagePathOf);
+  return { writes, deletes };
+}
+
 /** Dateiname für einen neuen Abschnitt aus seiner Überschrift: klein, ohne Umlaute, eindeutig, nie `bingo`. */
 export function newSectionId(title: string, taken: string[]): string {
   const base =
@@ -113,9 +157,9 @@ export function newSectionId(title: string, taken: string[]): string {
 /**
  * Leitet aus der Liste ab, welche Dateien sich ändern. Die Position folgt der Reihenfolge in Zehnerschritten
  * (10, 20, …), wie in den bestehenden Dateien; Pisten-Bingo behält seine. Nur Dateien, deren Inhalt sich wirklich
- * ändert, werden geschrieben.
+ * ändert, werden geschrieben. Mit `images` kommen neue und nicht mehr gebrauchte Bilddateien dazu (`planImages`).
  */
-export function planChanges(list: EditorSection[], files: SectionFileEntry[]): ChangePlan {
+export function planChanges(list: EditorSection[], files: SectionFileEntry[], images?: ImageFiles): ChangePlan {
   const originals = new Map(files.map(({ id, text }) => [id, text]));
   const taken = [...originals.keys()];
   const writes: ChangePlan['writes'] = [];
@@ -129,5 +173,7 @@ export function planChanges(list: EditorSection[], files: SectionFileEntry[]): C
   });
   const kept = new Set(list.map((section) => section.id));
   const deletes = [...originals.keys()].filter((id) => !kept.has(id) && id !== lastSectionId).map(pathOf);
-  return { writes, deletes };
+  if (!images) return { writes, deletes };
+  const imagePlan = planImages(list, files, images);
+  return { writes: [...writes, ...imagePlan.writes], deletes: [...deletes, ...imagePlan.deletes] };
 }
