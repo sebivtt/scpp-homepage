@@ -3,16 +3,17 @@
 // tests/unit/anmeldung.test.ts ohne Browser).
 // In den echten Einstellungen ist die Anmeldung geschlossen. Für die offene Anmeldung baut dieser Test eine Kopie der
 // Seite mit erfundener Fahrt und schickt jede Anfrage des Browsers durch das Programm von Cloudflare (src/worker.ts),
-// das hier im Test läuft. Mails gehen an einen Ersatz für Resend; nichts verlässt den Rechner.
+// das hier im Test hinter einem kleinen Server auf dem Rechner läuft. Mails gehen an einen Ersatz für Resend; nichts verlässt den Rechner.
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { extname, join, normalize } from 'node:path';
 import { createWorker } from '../../src/worker.ts';
 import { contrastProblems } from '../support/contrast.ts';
 import { anna, confirmationLink, fakeResend, fakeStore } from '../support/registration-fakes.ts';
 import { buildCopy, type CopyBuild } from '../support/site-copy.ts';
 
-const ORIGIN = 'http://anmeldung.test';
 const OPEN = { open: true, trip: 'Testfahrt 2099', deadline: '2099-12-31' };
 const CONTACT = 'kontakt@scpisteundprosecco.de';
 const PRIVACY_NOTE = 'Deine Angaben nutzen wir nur, um die Fahrt zu organisieren. Mehr dazu im Datenschutz.';
@@ -54,13 +55,22 @@ function assets(dist: string) {
   };
 }
 
+const servers: Server[] = [];
+const originalFetch = globalThis.fetch;
+
+test.afterEach(async () => {
+  globalThis.fetch = originalFetch;
+  await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
+});
+
 /**
- * Schickt jede Anfrage des Browsers an die Test-Adresse durch das Programm von Cloudflare mit der gebauten Kopie.
- * Anfragen an jede andere Adresse werden gesammelt und abgebrochen.
+ * Startet auf dem Rechner einen kleinen Server, der jede Anfrage durch das Programm von Cloudflare mit der gebauten
+ * Kopie schickt, so wie Cloudflare es täte. Ein echter Server statt abgefangener Anfragen, weil der Browser sonst
+ * Weiterleitungen nach dem Öffnen einer Adresse nicht folgt. Anfragen an fremde Adressen werden gesammelt.
  */
 async function serveOpenRegistration(page: Page, now = () => new Date()) {
-  const foreign: string[] = [];
   const resend = fakeResend();
+  globalThis.fetch = resend.fetch as typeof fetch;
   const worker = createWorker({ registration: OPEN, now });
   const env = {
     ASSETS: assets(build.dist),
@@ -68,31 +78,25 @@ async function serveOpenRegistration(page: Page, now = () => new Date()) {
     RESEND_API_KEY: 're_beispielschluessel',
     REGISTRATION_SECRET: 'geheimnis-nur-fuer-tests-0123456789',
   };
-  await page.route('**/*', async (route) => {
-    const request = route.request();
-    const url = new URL(request.url());
-    if (url.origin !== ORIGIN) {
-      if (url.protocol !== 'data:') foreign.push(url.href);
-      return route.abort();
-    }
-    const original = globalThis.fetch;
-    globalThis.fetch = resend.fetch as typeof fetch;
-    try {
-      const body = request.postDataBuffer();
-      const response = await worker.fetch(
-        new Request(url, { method: request.method(), headers: await request.allHeaders(), body: body ?? undefined }),
-        env as Parameters<typeof worker.fetch>[1],
-      );
-      return route.fulfill({
-        status: response.status,
-        headers: Object.fromEntries(response.headers),
-        body: Buffer.from(await response.arrayBuffer()),
-      });
-    } finally {
-      globalThis.fetch = original;
-    }
+  const server = createServer(async (incoming, outgoing) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of incoming) chunks.push(chunk as Buffer);
+    const body = chunks.length > 0 ? new Uint8Array(Buffer.concat(chunks)) : undefined;
+    const headers = Object.entries(incoming.headers).map(([name, value]) => [name, String(value)] as [string, string]);
+    const request = new Request(`http://${incoming.headers.host}${incoming.url}`, { method: incoming.method, headers, body });
+    const response = await worker.fetch(request, env as Parameters<typeof worker.fetch>[1]);
+    outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+    outgoing.end(Buffer.from(await response.arrayBuffer()));
   });
-  return { foreign, resend };
+  servers.push(server);
+  await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const foreign: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.origin !== origin && url.protocol !== 'data:') foreign.push(url.href);
+  });
+  return { origin, foreign, resend };
 }
 
 const form = (page: Page) => page.getByRole('main').locator('form');
@@ -108,10 +112,10 @@ async function fillAnna(page: Page, fields: Partial<typeof anna> = {}) {
 
 test.describe('offene Anmeldung', () => {
   test('Startseite zeigt „Jetzt anmelden“, der Knopf führt zur Anmeldung mit Fahrt und Anmeldeschluss (S1)', async ({ page }) => {
-    await serveOpenRegistration(page);
-    await page.goto(`${ORIGIN}/`);
+    const site = await serveOpenRegistration(page);
+    await page.goto(`${site.origin}/`);
     await page.getByRole('main').getByRole('link', { name: 'Jetzt anmelden' }).click();
-    await expect(page).toHaveURL(`${ORIGIN}/anmeldung`);
+    await expect(page).toHaveURL(`${site.origin}/anmeldung`);
     await expect(page).toHaveTitle('Anmeldung – Ski Club Piste&Prosecco');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anmeldung');
     const main = page.getByRole('main');
@@ -120,8 +124,8 @@ test.describe('offene Anmeldung', () => {
   });
 
   test('Formular mit Pflicht- und freiwilligen Feldern, darunter der Hinweis zum Datenschutz (S1)', async ({ page }) => {
-    await serveOpenRegistration(page);
-    await page.goto(`${ORIGIN}/anmeldung`);
+    const site = await serveOpenRegistration(page);
+    await page.goto(`${site.origin}/anmeldung`);
     for (const label of ['Vorname', 'Nachname', 'Mail-Adresse']) await expect(page.getByLabel(label, { exact: true })).toBeVisible();
     for (const label of ['Handynummer (freiwillig)', 'Nachricht (freiwillig)']) await expect(page.getByLabel(label)).toBeVisible();
     await expect(page.getByLabel('Mail-Adresse')).toHaveAttribute('type', 'email');
@@ -134,18 +138,19 @@ test.describe('offene Anmeldung', () => {
   });
 
   test('Startseite und Anmeldung laden nichts von fremden Servern und setzen keine Cookies (S11)', async ({ page, context }) => {
-    const { foreign } = await serveOpenRegistration(page);
-    for (const path of ['/', '/anmeldung']) await page.goto(`${ORIGIN}${path}`, { waitUntil: 'networkidle' });
-    expect(foreign).toEqual([]);
+    const site = await serveOpenRegistration(page);
+    for (const path of ['/', '/anmeldung']) await page.goto(`${site.origin}${path}`, { waitUntil: 'networkidle' });
+    await expect(form(page)).toBeVisible();
+    expect(site.foreign).toEqual([]);
     expect(await context.cookies()).toEqual([]);
   });
 
   test('nach dem Anmeldeschluss sind Knopf und Formular von selbst weg (S16)', async ({ page }) => {
-    await serveOpenRegistration(page, () => new Date('2100-01-01T00:00:30+01:00'));
-    await page.goto(`${ORIGIN}/`);
+    const site = await serveOpenRegistration(page, () => new Date('2100-01-01T00:00:30+01:00'));
+    await page.goto(`${site.origin}/`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ski Club Piste&Prosecco');
     await expect(page.getByRole('link', { name: 'Jetzt anmelden' })).toHaveCount(0);
-    await page.goto(`${ORIGIN}/anmeldung`);
+    await page.goto(`${site.origin}/anmeldung`);
     await expect(page.getByRole('main')).toContainText('Die Anmeldung ist geschlossen.');
     await expect(form(page)).toHaveCount(0);
     await expect(page.getByRole('main')).not.toContainText('Testfahrt 2099');
@@ -156,8 +161,8 @@ test.describe('offene Anmeldung', () => {
       test.use({ colorScheme: scheme });
 
       test('Formular, auch mit Meldungen, erfüllt Kontrast nach WCAG AA und passt in iPhone-Breite', async ({ page }) => {
-        await serveOpenRegistration(page);
-        await page.goto(`${ORIGIN}/anmeldung`);
+        const site = await serveOpenRegistration(page);
+        await page.goto(`${site.origin}/anmeldung`);
         expect(await contrastProblems(page)).toEqual([]);
         await form(page).getByRole('button', { name: 'Anmelden' }).click();
         await expect(page.getByText('Bitte ausfüllen').first()).toBeVisible();
@@ -172,16 +177,17 @@ test.describe('offene Anmeldung', () => {
     test.use({ javaScriptEnabled: false });
 
     test('anmelden, Mail bekommen, Link klicken: Sebastian bekommt die Anmeldung (S2, S3, S18)', async ({ page }) => {
-      const { resend } = await serveOpenRegistration(page);
-      await page.goto(`${ORIGIN}/anmeldung`);
+      const site = await serveOpenRegistration(page);
+      const { resend } = site;
+      await page.goto(`${site.origin}/anmeldung`);
       await fillAnna(page);
       await form(page).getByRole('button', { name: 'Anmelden' }).click();
-      await expect(page).toHaveURL(`${ORIGIN}/anmeldung/fast-geschafft`);
+      await expect(page).toHaveURL(`${site.origin}/anmeldung/fast-geschafft`);
       await expect(page.getByRole('main')).toContainText(ALMOST_DONE);
       expect(resend.mails.map((mail) => mail.to)).toEqual([[anna.email]]);
 
       await page.goto(confirmationLink(resend.mails[0]));
-      await expect(page).toHaveURL(`${ORIGIN}/anmeldung/danke`);
+      await expect(page).toHaveURL(`${site.origin}/anmeldung/danke`);
       await expect(page.getByRole('main')).toContainText(
         'Danke, deine Anmeldung ist angekommen. Abmelden oder etwas ändern: schreib an kontakt@example.org.',
       );
@@ -191,8 +197,9 @@ test.describe('offene Anmeldung', () => {
     });
 
     test('fehlende oder ungültige Angaben: Meldung am Feld, Eingaben bleiben, nichts wird verschickt (S12)', async ({ page }) => {
-      const { resend } = await serveOpenRegistration(page);
-      await page.goto(`${ORIGIN}/anmeldung`);
+      const site = await serveOpenRegistration(page);
+      const { resend } = site;
+      await page.goto(`${site.origin}/anmeldung`);
       await form(page).getByRole('button', { name: 'Anmelden' }).click();
       await expect(page.getByText('Bitte ausfüllen')).toHaveCount(3);
       await expect(page.getByLabel('Vorname')).toHaveAttribute('aria-invalid', 'true');
@@ -229,7 +236,7 @@ test.describe('geschlossene Anmeldung (wie in den echten Einstellungen)', () => 
       const url = new URL(request.url());
       if (url.origin !== new URL(baseURL ?? '').origin && url.protocol !== 'data:') foreign.push(request.url());
     });
-    await page.goto('/anmeldung', { waitUntil: 'networkidle' });
+    expect((await page.goto('/anmeldung', { waitUntil: 'networkidle' }))?.status()).toBe(200);
     expect(foreign).toEqual([]);
     expect(await context.cookies()).toEqual([]);
   });
