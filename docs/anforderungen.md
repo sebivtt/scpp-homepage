@@ -47,7 +47,14 @@ SPT-02 war vorgemerkt und ist seit der Klärung von #9 am 05.12.2026 eine Muss-A
 | ID | Anforderung |
 |---|---|
 | SPT-01 | Anmeldung zur Fahrt über ein eigenes Formular auf der Seite. |
-| SPT-03 | Fotogalerie vergangener Fahrten, nur mit Einwilligung der abgebildeten Personen. |
+
+## Gestrichen
+
+Gestrichene Anforderungen bleiben mit ihrer ID stehen; die ID wird nie neu vergeben.
+
+| ID | Anforderung | Gestrichen |
+|---|---|---|
+| SPT-03 | Fotogalerie vergangener Fahrten, nur mit Einwilligung der abgebildeten Personen. | gestrichen am 05.12.2026, #10; Begründung: `docs/entscheidungen.md`, 06.12.2026, „Fotogalerie gestrichen“ |
 
 ## Glossar
 
