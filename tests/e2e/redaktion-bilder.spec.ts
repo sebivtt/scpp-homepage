@@ -77,12 +77,12 @@ function savedImage(fake: FakeGitHub, name: string) {
   return bytes;
 }
 
-/** Abschnitt „Bergtour“ mit drei Bildern, dazu die echten Abschnitte. */
+/** Abschnitt „Bergtour“ mit drei Bildern an zweiter Stelle (Position 15), dazu die echten Abschnitte. */
 const withTour = () => ({
   ...repoFiles(),
   [`${dir}/bergtour.md`]: sectionFile(
     'Bergtour',
-    25,
+    15,
     'Los geht es.\n\n![Gipfel](bilder/gipfel.png)\n\nOben.\n\n![](bilder/huette.png)\n\n![Tal](bilder/tal.png)',
   ),
   [`${dir}/bilder/gipfel.png`]: testPng(40, 30),
