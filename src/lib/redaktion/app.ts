@@ -15,6 +15,7 @@ import {
   removeSection,
   sectionsFromFiles,
   sectionsOverImageLimit,
+  sectionsWithMissingImages,
   type EditorSection,
   type ImageFiles,
   type MissingField,
@@ -39,11 +40,15 @@ let missing: MissingField[] = [];
 let pendingImages = new Map<string, string>();
 /** Abschnitte mit mehr als 3 Bildern nach dem letzten Versuch zu speichern (S7). */
 let tooManyImages: string[] = [];
+/** Abschnitte mit einem Bild ohne Datei nach dem letzten Versuch zu speichern (Prüfung zu #33, Befund 1). */
+let imagesWithoutFile: string[] = [];
 
 // Wortlaut aus der Klärung von #25 (Protokoll, Frage 6 und Ergänzungen der KI).
 const TOO_MANY_IMAGES = `Höchstens ${MAX_IMAGES_PER_SECTION} Bilder je Abschnitt.`;
 const UNUSABLE_IMAGE = 'Dieses Bild lässt sich nicht verwenden. Erlaubt sind Fotos im Format JPEG, PNG oder HEIC bis 20 MB.';
 const NO_PERSON = 'Auf diesem Bild ist keine Person zu erkennen.';
+// Wortlaut von Sebastian, Issue #33, Kommentar „Frage beim Umsetzen (06.12.2026)“.
+const IMAGE_WITHOUT_FILE = 'Ein Bild in diesem Text fehlt. Bitte die Zeile mit dem Bild löschen und das Foto mit „Bild“ neu einfügen.';
 
 /** Baut ein Element; Texte immer als Text, nie als HTML. */
 function h(tag: string, props: Props = {}, ...children: (Node | string | false | undefined)[]): HTMLElement {
@@ -119,6 +124,7 @@ async function openEditor(message?: string) {
     sections = sectionsFromFiles(state.files);
     missing = [];
     tooManyImages = [];
+    imagesWithoutFile = [];
     pendingImages = new Map();
     renderEditor(message);
   } catch (error) {
@@ -161,11 +167,19 @@ function markField(input: HTMLElement, hintId: string, hint?: string) {
 /** Der Hinweis zu einem Feld eines Abschnitts nach dem letzten Versuch zu speichern, oder keiner. */
 function fieldHint(section: EditorSection, field: MissingField['field']) {
   if (isMissing(section.key, field)) return 'Bitte ausfüllen';
-  return field === 'body' && tooManyImages.includes(section.key) ? TOO_MANY_IMAGES : undefined;
+  if (field !== 'body') return undefined;
+  if (tooManyImages.includes(section.key)) return TOO_MANY_IMAGES;
+  return imagesWithoutFile.includes(section.key) ? IMAGE_WITHOUT_FILE : undefined;
 }
 
 const markSectionField = (input: HTMLElement, section: EditorSection, field: MissingField['field']) =>
   markField(input, `${fieldId(section.key, field)}-hinweis`, fieldHint(section, field));
+
+/** Nimmt die Hinweise zu Bildern eines Abschnitts weg, sobald sein Text wieder passt (S7, Prüfung zu #33, Befund 1). */
+function refreshImageHints(section: EditorSection) {
+  if (sectionImageNames(section.body).length <= MAX_IMAGES_PER_SECTION) tooManyImages = tooManyImages.filter((key) => key !== section.key);
+  if (!sectionsWithMissingImages([section], imageFiles()).length) imagesWithoutFile = imagesWithoutFile.filter((key) => key !== section.key);
+}
 
 function onFieldInput(section: EditorSection, field: MissingField['field']) {
   return (event: Event) => {
@@ -173,9 +187,7 @@ function onFieldInput(section: EditorSection, field: MissingField['field']) {
     section[field] = input.value;
     const hadHint = fieldHint(section, field);
     if (input.value.trim()) missing = missing.filter((entry) => !(entry.key === section.key && entry.field === field));
-    if (field === 'body' && sectionImageNames(input.value).length <= MAX_IMAGES_PER_SECTION) {
-      tooManyImages = tooManyImages.filter((key) => key !== section.key);
-    }
+    if (field === 'body') refreshImageHints(section);
     if (hadHint !== fieldHint(section, field)) markSectionField(input, section, field);
   };
 }
@@ -364,13 +376,19 @@ function saveFailedMessage(error: unknown) {
   return 'Speichern hat nicht geklappt. Deine Eingaben sind noch da; bitte gleich noch einmal versuchen.';
 }
 
-/** Ob alle Pflichtfelder gefüllt (S13) und nirgends mehr als 3 Bilder sind (#33, S7); sonst markiert es die Felder. */
+/**
+ * Ob alle Pflichtfelder gefüllt (S13), nirgends mehr als 3 Bilder (#33, S7) und zu jedem Bild eine Datei da ist
+ * (Prüfung zu #33, Befund 1); sonst markiert es die Felder und nennt den ersten Grund.
+ */
 function readyToSave(): boolean {
   missing = findMissing(sections);
   tooManyImages = sectionsOverImageLimit(sections);
-  const first = missing[0] ?? (tooManyImages[0] ? { key: tooManyImages[0], field: 'body' } : undefined);
+  imagesWithoutFile = sectionsWithMissingImages(sections, imageFiles());
+  const imageProblem = tooManyImages[0] ?? imagesWithoutFile[0];
+  const first = missing[0] ?? (imageProblem ? { key: imageProblem, field: 'body' } : undefined);
   if (!first) return true;
-  renderEditor(missing.length > 0 ? 'Bitte die markierten Felder ausfüllen.' : TOO_MANY_IMAGES);
+  const reason = missing.length > 0 ? 'Bitte die markierten Felder ausfüllen.' : tooManyImages.length > 0 ? TOO_MANY_IMAGES : IMAGE_WITHOUT_FILE;
+  renderEditor(reason);
   document.getElementById(fieldId(first.key, first.field))?.focus();
   return false;
 }

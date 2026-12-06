@@ -108,6 +108,15 @@ export function sectionsOverImageLimit(list: EditorSection[]): string[] {
 }
 
 /**
+ * Abschnitte mit einem Bild, zu dem es weder eine Datei noch ein eingefügtes Foto gibt, z. B. nach dem Neuladen
+ * wieder eingefügter Text (unabhängige Prüfung zu #33, Befund 1). Gespeichert würde der Bau daran scheitern.
+ */
+export function sectionsWithMissingImages(list: EditorSection[], images: ImageFiles): string[] {
+  const available = new Set([...images.existing, ...images.pending.keys()]);
+  return list.filter((section) => sectionImageNames(section.body).some((name) => !available.has(name))).map((section) => section.key);
+}
+
+/**
  * Bilddateien, die sich beim Speichern ändern (#33): Neu eingefügte Bilder, die noch im Text stehen, kommen dazu
  * (S1); vor dem Speichern wieder entfernte nicht. Eine vorhandene Datei wird gelöscht, wenn ihr Bild vorher in einem
  * Abschnitt stand und jetzt in keinem mehr, auch weil der Abschnitt gelöscht ist (S4, S5). Dateien, die nie im Text
