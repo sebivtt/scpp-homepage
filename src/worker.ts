@@ -53,7 +53,15 @@ async function exchangeCode(request: Request, url: URL, env: Env): Promise<Respo
   return json(200, { token: answer.access_token });
 }
 
-export default {
+/**
+ * Gerüst für die Anmeldung zur Fahrt (#34): liefert vorerst das bisherige Programm, ohne die Einstellungen zu nutzen.
+ */
+export function createWorker(options: { registration?: unknown; now?: () => Date } = {}) {
+  void options;
+  return worker;
+}
+
+const worker = {
   /** Leitet www dauerhaft auf die verschlüsselte Hauptadresse um, übernimmt die Anmeldung für /redaktion; sonst die Seite. */
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -68,3 +76,5 @@ export default {
     return env.ASSETS.fetch(request);
   },
 };
+
+export default worker;
