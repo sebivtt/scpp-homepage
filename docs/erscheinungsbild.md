@@ -40,6 +40,14 @@ Jede Seite nutzt `src/layouts/Base.astro`; das bringt Kopf, Fußzeile und Stil m
 - **Alle anderen Seiten:** schmaler Sand-Kopf mit kleinem Logo, das zur Startseite führt.
 - Darunter der Inhalt auf Creme, unten die Fußzeile mit einer dünnen Karamell-Linie darüber: links „© 2026 Ski Club Piste&Prosecco“, rechts „Impressum · Datenschutz“; reicht der Platz nicht (iPhone), untereinander und linksbündig. Sie steht immer ganz unten, auch wenn die Seite kürzer als der Bildschirm ist.
 
+## Knöpfe und Formulare
+
+Seit der Anmeldung zur Fahrt (#34); die Werte stehen in `src/styles/theme.css` unter „Anmeldung zur Fahrt“.
+
+- **Knopf** (z. B. „Jetzt anmelden“, „Anmelden“): Fläche in der Linkfarbe, Schrift in der Farbe der Seite, leicht abgerundet. Hell wie dunkel mindestens Kontrast 4,5.
+- **Eingabefelder:** volle Breite der Textspalte, dünner Rand in der Schriftfarbe, Schrift mindestens 16 Pixel (sonst zoomt das iPhone beim Antippen heran). Die Beschriftung steht fett darüber.
+- **Meldungen am Feld** (z. B. „Bitte ausfüllen“) stehen fett direkt unter dem Feld, das Feld bekommt einen dickeren Rand. Keine eigene Warnfarbe, damit der Kontrast hell wie dunkel stimmt.
+
 ## Logo und Symbol im Tab
 
 Vorläufige Nachzeichnung (`src/components/Logo.astro`): Berg, „SKI CLUB“, „Piste & Prosecco“. Der Berg allein ist das Symbol im Browser-Tab (`/favicon.svg`). Das echte Logo ersetzt beides (#17).

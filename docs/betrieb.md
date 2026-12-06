@@ -16,8 +16,9 @@ Wo die Vereinsseite im Internet läuft, wie Änderungen dorthin kommen und was S
 | Veröffentlichen | GitHub, `.github/workflows/veroeffentlichen.yml` | nach grünen Prüfungen auf `main` |
 | Automatisch übernehmen (#24) | GitHub, `.github/workflows/automatisch-uebernehmen.yml` | nach grünen Prüfungen eines Pull Requests aus `/redaktion` |
 | Bearbeitungsbereich (#23) | Seite `/redaktion`, Anmeldung über die GitHub App `scpp-redaktion` (Schritt D) | https://scpisteundprosecco.de/redaktion |
+| Anmeldung zur Fahrt (#34) | Seite `/anmeldung`; Mails über Resend (eigener Schlüssel), Zähler im Speicher „KV“ bei Cloudflare (Schritt F) | https://scpisteundprosecco.de/anmeldung |
 
-Die Seite besteht aus fertigen Dateien (Ordner `dist` nach `npm run build`). Davor sitzt bei Cloudflare nur ein kleines Programm (`src/worker.ts`), das `www.scpisteundprosecco.de` auf die Hauptadresse umleitet und bei der Anmeldung im Bearbeitungsbereich den Code von GitHub gegen einen Zugang tauscht. Es gibt keine Datenbank. Das kostenlose Kontingent von Cloudflare (100.000 Aufrufe am Tag) reicht weit.
+Die Seite besteht aus fertigen Dateien (Ordner `dist` nach `npm run build`). Davor sitzt bei Cloudflare nur ein kleines Programm (`src/worker.ts`), das `www.scpisteundprosecco.de` auf die Hauptadresse umleitet, bei der Anmeldung im Bearbeitungsbereich den Code von GitHub gegen einen Zugang tauscht und die Anmeldung zur Fahrt annimmt (#34). Es gibt keine Datenbank. Für die Anmeldung zur Fahrt merkt sich das Programm in einem kleinen Speicher bei Cloudflare („KV“) nur, wie oft von einer Verbindung aus angemeldet wurde (eine Stunde lang) und welche Bestätigungslinks schon geklickt sind (bis zu 24 Stunden), beides ohne Namen oder Mail-Adressen; Cloudflare löscht die Einträge danach von selbst. Ob die Anmeldung offen ist, steht in `src/content/registration.json` (Name der Fahrt, offen ja/nein, Anmeldeschluss; in `/redaktion` mit #35). Das kostenlose Kontingent von Cloudflare (100.000 Aufrufe am Tag, im Speicher 1.000 Einträge am Tag) reicht weit.
 
 ## Wie Änderungen ins Internet kommen
 
@@ -57,6 +58,15 @@ Für die Anmeldung im Bearbeitungsbereich (#23) braucht das Programm bei Cloudfl
 | `GITHUB_CLIENT_SECRET` | GitHub App, Schritt D2 | Code von GitHub gegen einen Zugang tauschen |
 
 Fehlt beim Veröffentlichen eine davon oder ist sie leer, bricht der Lauf „Veröffentlichen“ beim Bauen ab und nennt sie; die bisherige Seite bleibt online.
+
+Für die Anmeldung zur Fahrt (#34) braucht das Programm zwei weitere Geheimnisse, ebenfalls **nur bei Cloudflare** (Schritt F). Fehlt eines, zeigt `/anmeldung` nach dem Absenden „Das hat nicht geklappt …“; der Rest der Seite läuft normal. Vorschauen nutzen dieselben Geheimnisse wie die echte Seite, verschicken also echte Mails.
+
+| Geheimnis (Cloudflare, Worker `scpp-homepage`) | Woher | Wofür |
+|---|---|---|
+| `RESEND_API_KEY` | Resend, Schritt F2 | Mails der Anmeldung verschicken (eigener Schlüssel, nicht der von Bingo) |
+| `REGISTRATION_SECRET` | selbst erzeugt, Schritt F3 | Angaben im Bestätigungslink verschlüsseln; Verbindungen ohne IP-Adresse zählen |
+
+Der Speicher `scpp-homepage-anmeldung` (KV, Schritt F1) ist kein Geheimnis: Seine Kennung steht in `wrangler.jsonc`.
 
 ## Einrichten (einmalig)
 
@@ -115,6 +125,19 @@ Eine **GitHub App** ist ein Zugang, den GitHub für eine bestimmte Seite ausstel
 3. Jede Person, die unter `/redaktion` speichert, stellt einmal ein, dass GitHub ihr bei einer fehlgeschlagenen Prüfung eine Mail schickt: auf https://github.com/settings/notifications unter „System“ → „Actions“ den Haken bei „Email“ setzen und „Only notify for failed workflows“ anhaken. (Das ist bei GitHub meist schon voreingestellt.)
 4. Probe: unter https://scpisteundprosecco.de/redaktion einen Text leicht ändern und speichern. Nach etwa 3–5 Minuten steht er auf der Startseite. Unter „Actions“ steht dann ein grüner Lauf „Automatisch übernehmen“ mit dem Hinweis „Pull Request Nr. … übernommen“, danach je ein grüner Lauf „Prüfungen“ und „Veröffentlichen“ für `main`.
 
+**F. Anmeldung zur Fahrt** (einmalig für #34, **bevor** die erste Anmeldung geöffnet wird; F1 schon vor dem Übernehmen des Pull Requests)
+
+1. **Speicher anlegen:** Bei Cloudflare (https://dash.cloudflare.com) links „Speicher und Datenbanken“ → „Workers KV“ → „Instanz erstellen“ bzw. „Namespace erstellen“. Name `scpp-homepage-anmeldung` → „Erstellen“. In der Liste steht danach eine lange **ID** aus Ziffern und Buchstaben: kopieren und der KI geben (sie ist kein Geheimnis; sie kommt in `wrangler.jsonc`).
+2. **Resend-Schlüssel:** https://resend.com öffnen und mit dem Konto anmelden, das auch Bingo nutzt (die Adresse `scpisteundprosecco.de` ist dort schon eingerichtet). Links „API Keys“ → „Create API Key“. Name `scpp-homepage`, „Permission“: „Sending access“, „Domain“: `scpisteundprosecco.de` → „Add“. Den Schlüssel (beginnt mit `re_`) kopieren; er wird nur einmal angezeigt.
+3. **Eigenes Geheimnis erzeugen:** Im Programm „Terminal“ auf dem Mac diesen Befehl eingeben. Danach steht dort eine Zeile aus etwa 44 zufälligen Zeichen; die ganze Zeile kopieren:
+   ```bash
+   openssl rand -base64 32
+   ```
+4. Bei Cloudflare → „Workers & Pages“ → `scpp-homepage` → „Einstellungen“ → „Variablen und Geheimnisse“ → „Hinzufügen“: Typ „Geheimnis“, Name `RESEND_API_KEY`, Wert aus Schritt F2 → „Bereitstellen“. Genauso `REGISTRATION_SECRET` mit der Zeile aus Schritt F3. Danach stehen dort `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `RESEND_API_KEY` und `REGISTRATION_SECRET` als „Geheimnis“.
+5. Probe, sobald die erste Anmeldung offen ist: unter https://scpisteundprosecco.de/anmeldung mit der eigenen Mail-Adresse anmelden. Nach spätestens wenigen Minuten kommt eine Mail von „Ski Club Piste&Prosecco“ mit dem Betreff „Bitte bestätige deine Anmeldung: …“ (eventuell im Spam-Ordner). Den Link darin öffnen: Die Seite sagt „Danke, deine Anmeldung ist angekommen.“, und über `kontakt@` kommt die Mail „Anmeldung: …“ mit deinen Angaben. Abmelden ist nicht nötig; die Mail einfach löschen.
+
+Wird `REGISTRATION_SECRET` später geändert, gelten Bestätigungslinks der letzten 24 Stunden nicht mehr; die Betroffenen sehen „Dieser Link ist abgelaufen …“ und melden sich neu an.
+
 **Eine Person freischalten**
 
 1. Die Person legt sich selbst ein GitHub-Konto an (https://github.com/signup) und schickt dir ihren GitHub-Namen.
@@ -141,5 +164,9 @@ Eine **GitHub App** ist ein Zugang, den GitHub für eine bestimmte Seite ausstel
 - **Eine Prüfung fällt wegen eines Bildes durch** (#32): „Höchstens 3 Bilder je Abschnitt: <datei> hat mehr“ heißt, im genannten Abschnitt stehen mehr als drei Bilder; eines aus dem Text nehmen. „Could not find requested image `bilder/…`“ heißt, die Bilddatei fehlt in `src/content/sections/bilder/` oder ist anders geschrieben. Bis das behoben ist, bleibt die bisherige Seite online.
 - **Ein Pull Request aus `/redaktion` ist grün, wird aber nicht übernommen:** Unter „Actions“ → „Automatisch übernehmen“ den letzten Lauf öffnen; oben steht der Grund („Nicht automatisch übernommen: …“). „ändert nicht nur Texte“ heißt: Er wartet absichtlich auf dich; dahinter stehen die Dateien, die nicht passen (z. B. ein Bild in einer anderen Dateiart oder in einem anderen Ordner als `src/content/sections/bilder/`). Ist der Lauf rot mit „405“ oder „Required status check“, passt der Zweigschutz nicht (Schritt E1). Ist er aus einem anderen Grund rot, oder steht dort „Prüfungen liefen nicht eindeutig …“ (dann gibt es zum selben Zweig noch einen Pull Request auf einen anderen Zweig als `main`), den Link zum Lauf einer neuen Session der KI geben. Ist der Lauf „abgebrochen“ (graues Zeichen), „Re-run all jobs“ wählen.
 - **Übernommen, aber die Seite zeigt nach 10 Minuten noch den alten Text:** Unter „Actions“ nachsehen, ob nach „Automatisch übernehmen“ ein Lauf „Prüfungen“ für `main` gestartet ist und nach dessen grünem Ende ein Lauf „Veröffentlichen“. Fehlt einer der beiden, „Actions“ → links „Prüfungen“ → rechts „Run workflow“ → Branch `main` → „Run workflow“. Nach dessen grünem Ende veröffentlicht „Veröffentlichen“ von selbst.
+- **`/anmeldung` meldet nach dem Absenden „Das hat nicht geklappt …“** (#34): Bei Cloudflare fehlt `RESEND_API_KEY` oder `REGISTRATION_SECRET` (Schritt F4), oder sie stehen als „Text“ statt als „Geheimnis“, oder Resend hat die Mail abgelehnt. Bei Resend unter „Emails“ bzw. „Logs“ nachsehen, ob dort eine Anfrage mit Fehler steht; „API key is invalid“ heißt, den Schlüssel neu anlegen (Schritt F2) und eintragen. Steht dort nichts, ist Resend nicht erreichbar oder der Speicher fehlt (Schritt F1); später noch einmal probieren, sonst einer neuen Session der KI Bescheid geben.
+- **Die Mail mit dem Bestätigungslink kommt nicht an:** im Spam-Ordner nachsehen. Bei Resend unter „Emails“ steht jede verschickte Mail mit ihrem Stand („Delivered“, „Bounced“ …); „Bounced“ heißt meist, die Mail-Adresse war falsch eingetippt.
+- **Eine Anmeldung kommt bei Sebastian nicht an:** Erst der Klick auf den Link schickt sie (S3). Hat die Person geklickt und „Danke …“ gesehen, bei Resend unter „Emails“ nach der Mail an `kontakt@` sehen und, wie unten, ob `kontakt@` weiterleitet.
+- **Vorschau oder Veröffentlichen scheitert beim Hochladen mit einem Fehler zu „KV“ oder „namespace“:** Die Kennung des Speichers in `wrangler.jsonc` passt nicht zum Speicher aus Schritt F1, oder der Token darf ihn nicht nutzen. Für den Token der Vorschau (Schritt A3) bei Cloudflare eine Zeile „Konto“ → „Workers KV-Speicher“ → „Lesen“ ergänzen, dann den Lauf neu starten.
 - **Mail an `kontakt@` kommt nicht an:** bei Cloudflare unter „E-Mail-Routing“ nachsehen, ob die Adresse aktiv und das Ziel „Verifiziert“ ist (Schritt C4) und ob die Einträge aus Schritt C5 stehen.
 - **Die Seite zeigt nach dem Veröffentlichen noch „Hello World“ oder einen alten Stand:** einige Minuten warten, dann im Browser neu laden. Hilft das nicht, unter „Actions“ → „Veröffentlichen“ nachsehen, ob der Lauf grün ist; ein übersprungener Lauf („Übersprungen: main ist inzwischen bei …“) ist in Ordnung.
