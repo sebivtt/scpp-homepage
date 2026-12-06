@@ -14,7 +14,7 @@ import { contrastProblems } from '../support/contrast.ts';
 import { anna, confirmationLink, fakeResend, fakeStore } from '../support/registration-fakes.ts';
 import { buildCopy, type CopyBuild } from '../support/site-copy.ts';
 
-const OPEN = { open: true, trip: 'Testfahrt 2099', deadline: '2099-12-31' };
+const OPEN = { open: true, trip: 'Testfahrt 2099', deadline: '2099-12-31', section: 'gruendungsfahrt' };
 const CONTACT = 'kontakt@scpisteundprosecco.de';
 const PRIVACY_NOTE = 'Deine Angaben nutzen wir nur, um die Fahrt zu organisieren. Mehr dazu im Datenschutz.';
 const ALMOST_DONE = 'Fast geschafft: Bitte bestätige deine Anmeldung über den Link in der Mail, die wir dir geschickt haben.';
@@ -111,10 +111,17 @@ async function fillAnna(page: Page, fields: Partial<typeof anna> = {}) {
 }
 
 test.describe('offene Anmeldung', () => {
-  test('Startseite zeigt „Jetzt anmelden“, der Knopf führt zur Anmeldung mit Fahrt und Anmeldeschluss (S1)', async ({ page }) => {
+  // Vorschau (06.12.2026): Der Knopf steht am Ende des eingestellten Abschnitts der Fahrt, nicht oben auf der Seite.
+  test('Startseite zeigt „Jetzt anmelden“ am Ende des Abschnitts der Fahrt, der Knopf führt zur Anmeldung (S1)', async ({ page }) => {
     const site = await serveOpenRegistration(page);
     await page.goto(`${site.origin}/`);
-    await page.getByRole('main').getByRole('link', { name: 'Jetzt anmelden' }).click();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Jetzt anmelden' })).toHaveCount(1);
+    const trip = page.getByRole('region', { name: 'Gründungsfahrt 2027: Zillertal' });
+    const button = trip.getByRole('link', { name: 'Jetzt anmelden' });
+    await expect(button).toBeVisible();
+    const lastParagraph = trip.locator('p').filter({ hasNotText: 'Jetzt anmelden' }).last();
+    expect((await button.boundingBox())!.y).toBeGreaterThan((await lastParagraph.boundingBox())!.y);
+    await button.click();
     await expect(page).toHaveURL(`${site.origin}/anmeldung`);
     await expect(page).toHaveTitle('Anmeldung – Ski Club Piste&Prosecco');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anmeldung');

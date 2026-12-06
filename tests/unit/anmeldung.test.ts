@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createWorker } from '../../src/worker.ts';
 import { anna, confirmationLink, fakeResend, fakeStore } from '../support/registration-fakes.ts';
+import { buildCopy } from '../support/site-copy.ts';
 
 const ORIGIN = 'https://scpisteundprosecco.de';
 const SENDER = 'Ski Club Piste&Prosecco <anmeldung@scpisteundprosecco.de>';
 const CONTACT = 'kontakt@scpisteundprosecco.de';
-const OPEN = { open: true, trip: 'Fahrt 2028', deadline: '2027-09-30' };
+const OPEN = { open: true, trip: 'Fahrt 2028', deadline: '2027-09-30', section: 'gruendungsfahrt' };
 const HOUR = 60 * 60 * 1000;
 
 // Stark vereinfachte gebaute Seiten: nur die Stellen, die das Programm je nach Anmeldeschluss austauscht.
@@ -338,4 +339,47 @@ describe('Wenn Resend nicht erreichbar ist (S17)', () => {
       assert.equal(resend.requests.length, 0);
     });
   }
+});
+
+// Vorschau (06.12.2026), Sebastian: „Den Anmeldebutton würde ich immer direkt zur nächsten Aktion stellen.“ Gewählt:
+// Die Einstellungen nennen den Abschnitt der Fahrt; dort steht der Knopf am Ende (Kommentar „Vorschau“ in #34).
+describe('Knopf am Abschnitt der Fahrt (Bau der Startseite)', () => {
+  const settings = (value: object) => ({ 'src/content/registration.json': JSON.stringify(value) });
+
+  it('steht am Ende des eingestellten Abschnitts, nach dessen Text, und nur dort', () => {
+    const build = buildCopy({}, settings(OPEN));
+    try {
+      assert.equal(build.status, 0, build.output);
+      const section = build.html.slice(build.html.indexOf('id="gruendungsfahrt"'));
+      const end = section.indexOf('</section>');
+      const button = section.indexOf('Jetzt anmelden');
+      assert.ok(button > section.indexOf('Die Anmeldung für 2027 ist geschlossen'), 'nach dem Text des Abschnitts');
+      assert.ok(button < end, 'im Abschnitt');
+      assert.equal(build.html.split('Jetzt anmelden').length - 1, 1);
+    } finally {
+      build.remove();
+    }
+  });
+
+  it('ohne Abschnitt der Fahrt oder mit unbekanntem Abschnitt bricht der Bau mit Hinweis ab', () => {
+    for (const value of [{ ...OPEN, section: undefined }, { ...OPEN, section: 'gibt-es-nicht' }]) {
+      const build = buildCopy({}, settings(value));
+      try {
+        assert.notEqual(build.status, 0);
+        assert.match(build.output, /Abschnitt der Fahrt \("section"\)/);
+      } finally {
+        build.remove();
+      }
+    }
+  });
+
+  it('bei geschlossener Anmeldung steht kein Knopf auf der Startseite (S10)', () => {
+    const build = buildCopy({}, settings({ open: false }));
+    try {
+      assert.equal(build.status, 0, build.output);
+      assert.ok(!build.html.includes('Jetzt anmelden'));
+    } finally {
+      build.remove();
+    }
+  });
 });
