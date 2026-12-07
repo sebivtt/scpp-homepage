@@ -187,6 +187,36 @@ describe('Grenzfälle beim Bestätigen', () => {
     assert.ok(lifetimes.some((ttl) => ttl > 23 * 60 * 60 && ttl <= 24 * 60 * 60), `Lebensdauer: ${lifetimes.join(', ')}`);
   });
 
+  it('ein am Ende unmerklich veränderter Link ist derselbe Link: Sebastian bekommt nur eine Mail (S14, unabhängige Prüfung, Befund 2)', async () => {
+    // Im letzten Zeichen des Links zählen nicht alle Bits; ändert man nur die überzähligen, ergibt er dieselben Angaben.
+    // Das geht nur, wenn die Länge kein Vielfaches von 4 ist; die Nachricht wird verlängert, bis das zutrifft.
+    const site = setup();
+    let link = '';
+    for (let extra = 0; extra < 4 && (link === '' || link.split('link=')[1].length % 4 === 0); extra += 1) {
+      link = await registerAnna(site, { ...anna, message: `${anna.message}${'!'.repeat(extra)}` });
+    }
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    const changed = link.slice(0, -1) + alphabet[alphabet.indexOf(link.slice(-1)) ^ 1];
+    assert.notEqual(changed, link);
+    assert.equal(location(await site.open(changed)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(mailsTo(CONTACT).length, 1);
+  });
+
+  it('zwei Klicks im selben Moment: der Speicher nimmt den zweiten Eintrag nicht an, trotzdem „Danke“ (S14, unabhängige Prüfung, Befund 3)', async () => {
+    // Cloudflare KV nimmt höchstens einen Schreibvorgang je Sekunde auf denselben Eintrag an und meldet sonst einen Fehler.
+    // Die Mail ist dann schon verschickt; Resend verschickt sie wegen desselben Kennzeichens kein zweites Mal.
+    const site = setup();
+    const link = await registerAnna(site);
+    const put = store.put;
+    store.put = async (key, value, options) => {
+      if (key.startsWith('link:')) throw new Error('429 Too Many Requests');
+      return put(key, value, options);
+    };
+    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(mailsTo(CONTACT).length, 1);
+  });
+
   it('zweimal angemeldet und beide Male bestätigt: Sebastian bekommt zwei Mails (S15)', async () => {
     const site = setup();
     const first = await registerAnna(site);
