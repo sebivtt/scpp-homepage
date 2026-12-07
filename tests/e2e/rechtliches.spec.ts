@@ -53,6 +53,25 @@ test('Datenschutz erklärt Bingo: was, wo, wie lange, mit Stand-Datum (S3)', asy
   }
 });
 
+// Issue #34 (Teil A von #8): neuer Abschnitt „Anmeldung zur Fahrt“, Akzeptanzkriterium „Datenschutzerklärung“.
+test('Datenschutz erklärt die Anmeldung zur Fahrt: welche Angaben, Resend und Cloudflare, nur Sebastian, Löschung', async ({ page }) => {
+  await page.goto('/datenschutz');
+  const registration = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Anmeldung zur Fahrt' }) });
+  await expect(registration.getByRole('link', { name: '/anmeldung' })).toHaveAttribute('href', '/anmeldung');
+  for (const text of [
+    'Vorname, Nachname und Mail-Adresse',
+    'Handynummer und Nachricht',
+    'Resend',
+    'Cloudflare',
+    'nur ich',
+    'spätestens 3 Monate nach der Fahrt',
+    '24 Stunden',
+  ]) {
+    await expect(registration).toContainText(text);
+  }
+  await expect(registration.getByRole('link', { name: 'kontakt@example.org' })).toHaveAttribute('href', 'mailto:kontakt@example.org');
+});
+
 test('Datenschutz nennt die Kontaktadresse für eine Löschung (S4)', async ({ page }) => {
   await page.goto('/datenschutz');
   const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });

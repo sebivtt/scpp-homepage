@@ -1,0 +1,415 @@
+// Anmeldung zur Fahrt (SPT-01, Issue #34, Teil A von #8): was das Programm bei Cloudflare mit Formular und
+// Bestätigungslink macht. Szenarien aus #8, Kommentar „Szenarien (06.12.2026)“; die Darstellung im Browser prüft
+// tests/e2e/anmeldung.spec.ts. Mails gehen an einen Ersatz für Resend, der Speicher ist ein Ersatz für Cloudflare.
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { createWorker } from '../../src/worker.ts';
+import { anna, confirmationLink, fakeResend, fakeStore } from '../support/registration-fakes.ts';
+import { buildCopy } from '../support/site-copy.ts';
+
+const ORIGIN = 'https://scpisteundprosecco.de';
+const SENDER = 'Ski Club Piste&Prosecco <anmeldung@scpisteundprosecco.de>';
+const CONTACT = 'kontakt@scpisteundprosecco.de';
+const OPEN = { open: true, trip: 'Fahrt 2028', deadline: '2027-09-30', section: 'gruendungsfahrt' };
+const HOUR = 60 * 60 * 1000;
+
+// Stark vereinfachte gebaute Seiten: nur die Stellen, die das Programm je nach Anmeldeschluss austauscht.
+const builtPages: Record<string, string> = {
+  '/': '<h1>Ski Club</h1><!--registration-button--><a href="/anmeldung">Jetzt anmelden</a><!--/registration-button--><h2>Über uns</h2>',
+  '/anmeldung':
+    '<h1>Anmeldung</h1><!--registration-form--><p>Fahrt 2028</p><form method="post"></form><!--/registration-form--><footer>Datenschutz</footer>',
+};
+
+let clock: Date;
+let resend: ReturnType<typeof fakeResend>;
+let store: ReturnType<typeof fakeStore>;
+const originalFetch = globalThis.fetch;
+
+beforeEach(() => {
+  clock = new Date('2027-03-01T10:00:00+01:00');
+  resend = fakeResend();
+  store = fakeStore();
+  globalThis.fetch = resend.fetch as typeof fetch;
+});
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+function setup(registration: object = OPEN, overrides: Record<string, unknown> = {}) {
+  const worker = createWorker({ registration, now: () => clock });
+  const env = {
+    ASSETS: {
+      fetch: async (request: Request) => {
+        const page = builtPages[new URL(request.url).pathname] ?? 'Datei';
+        return new Response(page, { status: 200, headers: { 'content-type': 'text/html', etag: '"gebaut"' } });
+      },
+    },
+    REGISTRATION_STORE: store,
+    RESEND_API_KEY: 're_beispielschluessel',
+    REGISTRATION_SECRET: 'geheimnis-nur-fuer-tests-0123456789',
+    ...overrides,
+  };
+  const call = (request: Request) => worker.fetch(request, env as Parameters<typeof worker.fetch>[1]);
+  return {
+    submit: (fields: Record<string, string> = anna, ip = '203.0.113.5') =>
+      call(
+        new Request(`${ORIGIN}/anmeldung`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded', 'cf-connecting-ip': ip },
+          body: new URLSearchParams({ website: '', ...fields }).toString(),
+        }),
+      ),
+    open: (link: string) => call(new Request(link)),
+    get: (path: string) => call(new Request(`${ORIGIN}${path}`)),
+  };
+}
+
+const mailsTo = (address: string) => resend.mails.filter((mail) => mail.to.includes(address));
+const location = (response: Response) => response.headers.get('location');
+
+/** Meldet Anna an und liefert den Link aus der Mail an sie. */
+async function registerAnna(site: ReturnType<typeof setup>, fields: Record<string, string> = anna) {
+  const response = await site.submit(fields);
+  assert.equal(location(response), `${ORIGIN}/anmeldung/fast-geschafft`);
+  const mails = mailsTo(fields.email);
+  return confirmationLink(mails[mails.length - 1]);
+}
+
+describe('Anmelden und Bestätigen', () => {
+  it('nach dem Absenden bekommt die Person eine Mail mit einem Link; Sebastian noch nichts (S2, S9)', async () => {
+    const site = setup();
+    const response = await site.submit();
+    assert.equal(response.status, 303);
+    assert.equal(location(response), `${ORIGIN}/anmeldung/fast-geschafft`);
+    assert.equal(resend.mails.length, 1);
+    const [mail] = resend.mails;
+    assert.deepEqual(mail.to, [anna.email]);
+    assert.equal(mail.from, SENDER);
+    assert.equal(mail.reply_to, CONTACT);
+    assert.equal(mail.authorization, 'Bearer re_beispielschluessel');
+    assert.match(mail.text, /Hallo Anna/);
+    assert.match(mail.text, /Fahrt 2028/);
+    assert.match(mail.text, /24 Stunden/);
+    assert.ok(confirmationLink(mail).startsWith(`${ORIGIN}/anmeldung/bestaetigen?`));
+    assert.equal(mailsTo(CONTACT).length, 0);
+  });
+
+  it('nach dem Klick auf den Link bekommt Sebastian die Anmeldung, „Antworten“ geht an die Person (S3)', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    const response = await site.open(link);
+    assert.equal(response.status, 303);
+    assert.equal(location(response), `${ORIGIN}/anmeldung/danke`);
+    const [mail] = mailsTo(CONTACT);
+    assert.equal(mail.from, SENDER);
+    assert.equal(mail.reply_to, anna.email);
+    assert.match(mail.subject, /Fahrt 2028/);
+    assert.match(mail.subject, /Anna Beispiel/);
+    for (const text of ['Vorname: Anna', 'Nachname: Beispiel', `Mail-Adresse: ${anna.email}`]) assert.ok(mail.text.includes(text), text);
+  });
+
+  it('Handynummer und Nachricht stehen in Sebastians Mail (S4)', async () => {
+    const site = setup();
+    await site.open(await registerAnna(site));
+    const [mail] = mailsTo(CONTACT);
+    assert.ok(mail.text.includes(`Handynummer: ${anna.phone}`));
+    assert.ok(mail.text.includes(anna.message));
+  });
+
+  it('ohne Handynummer und Nachricht kommt die Anmeldung trotzdem an', async () => {
+    const site = setup();
+    await site.open(await registerAnna(site, { ...anna, phone: '', message: '' }));
+    const [mail] = mailsTo(CONTACT);
+    assert.ok(mail.text.includes('Vorname: Anna'));
+    assert.ok(!mail.text.includes(anna.message));
+  });
+
+  it('der Link verrät keine Angaben; gespeichert wird nur ein Kennzeichen ohne Personendaten (S14)', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    for (const value of [anna.firstName, anna.lastName, anna.email, encodeURIComponent(anna.email), anna.phone]) {
+      assert.ok(!link.includes(value), `Link enthält ${value}`);
+    }
+    await site.open(link);
+    const stored = JSON.stringify([...store.entries]);
+    for (const value of [anna.firstName, anna.lastName, anna.email, anna.phone, '203.0.113.5', link.split('?')[1]]) {
+      assert.ok(!stored.includes(value), `Speicher enthält ${value}`);
+    }
+  });
+
+  it('wer den Link nicht klickt, schickt Sebastian nichts, auch nicht mit fremder Mail-Adresse (S9)', async () => {
+    const site = setup();
+    await site.submit({ ...anna, email: 'carla@example.org' });
+    assert.equal(mailsTo('carla@example.org').length, 1);
+    assert.equal(mailsTo(CONTACT).length, 0);
+  });
+});
+
+describe('Grenzfälle beim Bestätigen', () => {
+  it('der Link gilt 24 Stunden (S3)', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    clock = new Date(clock.getTime() + 24 * HOUR - 60_000);
+    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(mailsTo(CONTACT).length, 1);
+  });
+
+  it('nach mehr als 24 Stunden ist der Link abgelaufen, Sebastian bekommt nichts (S13)', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    clock = new Date(clock.getTime() + 24 * HOUR + 60_000);
+    const response = await site.open(link);
+    assert.equal(response.status, 303);
+    assert.equal(location(response), `${ORIGIN}/anmeldung/abgelaufen`);
+    assert.equal(mailsTo(CONTACT).length, 0);
+  });
+
+  it('ein veränderter oder fehlender Link gilt als abgelaufen', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    const changed = link.slice(0, -4) + (link.endsWith('AAAA') ? 'BBBB' : 'AAAA');
+    assert.equal(location(await site.open(changed)), `${ORIGIN}/anmeldung/abgelaufen`);
+    assert.equal(location(await site.get('/anmeldung/bestaetigen')), `${ORIGIN}/anmeldung/abgelaufen`);
+    assert.equal(mailsTo(CONTACT).length, 0);
+  });
+
+  it('zweimal geklickt: zweimal „Danke“, Sebastian bekommt nur eine Mail (S14)', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(mailsTo(CONTACT).length, 1);
+    // Auch wenn zwei Klicks so schnell kommen, dass der Speicher noch nichts weiß: Resend verschickt dieselbe Mail
+    // nur einmal, wenn das Kennzeichen gleich ist.
+    assert.ok(mailsTo(CONTACT)[0].idempotencyKey);
+    const lifetimes = [...store.entries.values()].map((entry) => entry.expirationTtl ?? Infinity);
+    assert.ok(lifetimes.some((ttl) => ttl > 23 * 60 * 60 && ttl <= 24 * 60 * 60), `Lebensdauer: ${lifetimes.join(', ')}`);
+  });
+
+  it('ein am Ende unmerklich veränderter Link ist derselbe Link: Sebastian bekommt nur eine Mail (S14, unabhängige Prüfung, Befund 2)', async () => {
+    // Im letzten Zeichen des Links zählen nicht alle Bits; ändert man nur die überzähligen, ergibt er dieselben Angaben.
+    // Das geht nur, wenn die Länge kein Vielfaches von 4 ist; die Nachricht wird verlängert, bis das zutrifft.
+    const site = setup();
+    let link = '';
+    for (let extra = 0; extra < 4 && (link === '' || link.split('link=')[1].length % 4 === 0); extra += 1) {
+      link = await registerAnna(site, { ...anna, message: `${anna.message}${'!'.repeat(extra)}` });
+    }
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    const changed = link.slice(0, -1) + alphabet[alphabet.indexOf(link.slice(-1)) ^ 1];
+    assert.notEqual(changed, link);
+    assert.equal(location(await site.open(changed)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(mailsTo(CONTACT).length, 1);
+  });
+
+  it('zwei Klicks im selben Moment: der Speicher nimmt den zweiten Eintrag nicht an, trotzdem „Danke“ (S14, unabhängige Prüfung, Befund 3)', async () => {
+    // Cloudflare KV nimmt höchstens einen Schreibvorgang je Sekunde auf denselben Eintrag an und meldet sonst einen Fehler.
+    // Die Mail ist dann schon verschickt; Resend verschickt sie wegen desselben Kennzeichens kein zweites Mal.
+    const site = setup();
+    const link = await registerAnna(site);
+    const put = store.put;
+    store.put = async (key, value, options) => {
+      if (key.startsWith('link:')) throw new Error('429 Too Many Requests');
+      return put(key, value, options);
+    };
+    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(mailsTo(CONTACT).length, 1);
+  });
+
+  it('zweimal angemeldet und beide Male bestätigt: Sebastian bekommt zwei Mails (S15)', async () => {
+    const site = setup();
+    const first = await registerAnna(site);
+    const second = await registerAnna(site);
+    await site.open(first);
+    await site.open(second);
+    assert.equal(mailsTo(CONTACT).length, 2);
+    assert.notEqual(mailsTo(CONTACT)[0].idempotencyKey, mailsTo(CONTACT)[1].idempotencyKey);
+  });
+});
+
+describe('Schutz vor Programmen', () => {
+  it('ist das unsichtbare Feld ausgefüllt, geht keine Mail raus, die Seite sagt trotzdem „Fast geschafft“ (S7)', async () => {
+    const response = await setup().submit({ ...anna, website: 'https://spam.example.org' });
+    assert.equal(location(response), `${ORIGIN}/anmeldung/fast-geschafft`);
+    assert.equal(resend.mails.length, 0);
+  });
+
+  it('die sechste Anmeldung innerhalb einer Stunde von derselben Verbindung wird abgelehnt (S8)', async () => {
+    const site = setup();
+    for (let i = 0; i < 5; i += 1) {
+      assert.equal(location(await site.submit()), `${ORIGIN}/anmeldung/fast-geschafft`);
+      clock = new Date(clock.getTime() + 60_000);
+    }
+    const response = await site.submit();
+    assert.equal(response.status, 303);
+    assert.equal(location(response), `${ORIGIN}/anmeldung/zu-viele`);
+    assert.equal(resend.mails.length, 5);
+    assert.equal(location(await site.submit(anna, '198.51.100.7')), `${ORIGIN}/anmeldung/fast-geschafft`);
+  });
+
+  it('nach einer Stunde geht es von derselben Verbindung wieder (S8)', async () => {
+    const site = setup();
+    for (let i = 0; i < 5; i += 1) await site.submit();
+    clock = new Date(clock.getTime() + HOUR + 60_000);
+    assert.equal(location(await site.submit()), `${ORIGIN}/anmeldung/fast-geschafft`);
+    const lifetimes = [...store.entries.values()].map((entry) => entry.expirationTtl ?? Infinity);
+    assert.ok(lifetimes.every((ttl) => ttl <= 24 * 60 * 60), `Lebensdauer: ${lifetimes.join(', ')}`);
+  });
+});
+
+describe('Eingaben prüfen', () => {
+  it('ein leeres Pflichtfeld zeigt „Bitte ausfüllen“, die Eingaben bleiben stehen, nichts wird verschickt (S12)', async () => {
+    const response = await setup().submit({ ...anna, firstName: '', lastName: '  ' });
+    assert.equal(response.status, 400);
+    const html = await response.text();
+    assert.equal(html.split('Bitte ausfüllen').length - 1, 2);
+    assert.ok(html.includes(`value="${anna.email}"`));
+    assert.ok(html.includes(anna.message));
+    assert.ok(html.includes('<footer>Datenschutz</footer>'), 'der Rest der Seite bleibt');
+    assert.equal(resend.mails.length, 0);
+  });
+
+  it('eine ungültige Mail-Adresse zeigt „Bitte gib eine gültige Mail-Adresse ein.“ (S12)', async () => {
+    for (const email of ['anna', 'anna@', 'anna@example', 'anna @example.org', '']) {
+      const response = await setup().submit({ ...anna, email });
+      assert.equal(response.status, 400, email);
+      const html = await response.text();
+      assert.ok(html.includes(email ? 'Bitte gib eine gültige Mail-Adresse ein.' : 'Bitte ausfüllen'), email);
+    }
+    assert.equal(resend.mails.length, 0);
+  });
+
+  it('Eingaben mit spitzen Klammern erscheinen als Text, nicht als Teil der Seite', async () => {
+    const response = await setup().submit({ ...anna, email: '', firstName: '<script>alert(1)</script>"' });
+    const html = await response.text();
+    assert.ok(!html.includes('<script>alert(1)'));
+    assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;&quot;'));
+  });
+});
+
+describe('Anmeldeschluss und geschlossene Anmeldung', () => {
+  it('am Tag des Anmeldeschlusses ist die Anmeldung noch offen', async () => {
+    clock = new Date('2027-09-30T23:30:00+02:00');
+    const site = setup();
+    assert.equal(location(await site.submit()), `${ORIGIN}/anmeldung/fast-geschafft`);
+    assert.ok((await (await site.get('/')).text()).includes('Jetzt anmelden'));
+  });
+
+  it('nach dem Anmeldeschluss schließt das Formular von selbst, auch der Knopf ist weg (S16)', async () => {
+    clock = new Date('2027-10-01T00:00:30+02:00');
+    const site = setup();
+    const form = await (await site.get('/anmeldung')).text();
+    assert.ok(form.includes('Die Anmeldung ist geschlossen.'));
+    assert.ok(!form.includes('<form'));
+    assert.ok(!form.includes('Fahrt 2028'));
+    assert.ok(form.includes('<footer>Datenschutz</footer>'));
+    const home = await (await site.get('/')).text();
+    assert.ok(!home.includes('Jetzt anmelden'));
+    assert.ok(home.includes('Über uns'));
+    const response = await site.submit();
+    assert.equal(location(response), `${ORIGIN}/anmeldung`);
+    assert.equal(resend.mails.length, 0);
+  });
+
+  it('ein vor dem Anmeldeschluss abgeschickter Link gilt danach noch bis zu 24 Stunden (S16)', async () => {
+    clock = new Date('2027-09-30T22:00:00+02:00');
+    const site = setup();
+    const link = await registerAnna(site);
+    clock = new Date('2027-10-01T09:00:00+02:00');
+    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/danke`);
+    assert.match(mailsTo(CONTACT)[0].subject, /Fahrt 2028/);
+  });
+
+  it('ist die Anmeldung geschlossen, wird nichts verschickt und die Seite bleibt, wie sie gebaut ist (S10)', async () => {
+    const site = setup({ open: false });
+    assert.equal(location(await site.submit()), `${ORIGIN}/anmeldung`);
+    assert.equal(resend.mails.length, 0);
+    assert.equal(await (await site.get('/anmeldung')).text(), builtPages['/anmeldung']);
+  });
+
+  it('vor dem Anmeldeschluss liefert das Programm die gebauten Seiten unverändert aus', async () => {
+    const site = setup();
+    assert.equal(await (await site.get('/')).text(), builtPages['/']);
+    assert.equal(await (await site.get('/anmeldung')).text(), builtPages['/anmeldung']);
+  });
+});
+
+describe('Wenn Resend nicht erreichbar ist (S17)', () => {
+  it('beim Absenden: Fehlermeldung, keine Mail', async () => {
+    const site = setup();
+    resend.state.fail = true;
+    const response = await site.submit();
+    assert.equal(location(response), `${ORIGIN}/anmeldung/fehler`);
+    assert.equal(resend.mails.length, 0);
+  });
+
+  it('beim Bestätigen: Fehlermeldung, und der Link funktioniert später noch', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    resend.state.fail = true;
+    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/fehler`);
+    resend.state.fail = false;
+    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(mailsTo(CONTACT).length, 1);
+  });
+
+  it('bricht die Verbindung zu Resend ab, kommt dieselbe Fehlermeldung', async () => {
+    const site = setup();
+    globalThis.fetch = (async () => {
+      throw new TypeError('Netzwerk weg');
+    }) as typeof fetch;
+    assert.equal(location(await site.submit()), `${ORIGIN}/anmeldung/fehler`);
+  });
+
+  for (const missing of ['RESEND_API_KEY', 'REGISTRATION_SECRET', 'REGISTRATION_STORE']) {
+    it(`fehlt ${missing} bei Cloudflare, kommt die Fehlermeldung statt einer kaputten Seite`, async () => {
+      const site = setup(OPEN, { [missing]: undefined });
+      assert.equal(location(await site.submit()), `${ORIGIN}/anmeldung/fehler`);
+      assert.equal(resend.requests.length, 0);
+    });
+  }
+});
+
+// Vorschau (06.12.2026), Sebastian: „Den Anmeldebutton würde ich immer direkt zur nächsten Aktion stellen.“ Gewählt:
+// Die Einstellungen nennen den Abschnitt der Fahrt; dort steht der Knopf am Ende (Kommentar „Vorschau“ in #34).
+describe('Knopf am Abschnitt der Fahrt (Bau der Startseite)', () => {
+  const settings = (value: object) => ({ 'src/content/registration.json': JSON.stringify(value) });
+
+  it('steht am Ende des eingestellten Abschnitts, nach dessen Text, und nur dort', () => {
+    const build = buildCopy({}, settings(OPEN));
+    try {
+      assert.equal(build.status, 0, build.output);
+      const section = build.html.slice(build.html.indexOf('id="gruendungsfahrt"'));
+      const end = section.indexOf('</section>');
+      const button = section.indexOf('Jetzt anmelden');
+      assert.ok(button > section.indexOf('Die Anmeldung für 2027 ist geschlossen'), 'nach dem Text des Abschnitts');
+      assert.ok(button < end, 'im Abschnitt');
+      assert.equal(build.html.split('Jetzt anmelden').length - 1, 1);
+    } finally {
+      build.remove();
+    }
+  });
+
+  it('ohne Abschnitt der Fahrt oder mit unbekanntem Abschnitt bricht der Bau mit Hinweis ab', () => {
+    for (const value of [{ ...OPEN, section: undefined }, { ...OPEN, section: 'gibt-es-nicht' }]) {
+      const build = buildCopy({}, settings(value));
+      try {
+        assert.notEqual(build.status, 0);
+        assert.match(build.output, /Abschnitt der Fahrt \("section"\)/);
+      } finally {
+        build.remove();
+      }
+    }
+  });
+
+  it('bei geschlossener Anmeldung steht kein Knopf auf der Startseite (S10)', () => {
+    const build = buildCopy({}, settings({ open: false }));
+    try {
+      assert.equal(build.status, 0, build.output);
+      assert.ok(!build.html.includes('Jetzt anmelden'));
+    } finally {
+      build.remove();
+    }
+  });
+});

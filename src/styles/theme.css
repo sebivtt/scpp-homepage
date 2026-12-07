@@ -102,3 +102,78 @@ main img {
   height: auto;
   border-radius: 4px;
 }
+
+/* Anmeldung zur Fahrt (#34): Knopf am Abschnitt der Fahrt auf der Startseite und Formular unter /anmeldung. Hier statt in den Seiten, weil
+   das Programm bei Cloudflare dasselbe HTML einsetzt (src/lib/registration/form.ts). Knopf: Seitenfarbe auf
+   Linkfarbe, hell 5,0 und dunkel 7,2 (WCAG AA). */
+.button,
+.registration-form button {
+  display: inline-block;
+  padding: 0.75rem var(--space-m);
+  border: 0;
+  border-radius: 4px;
+  background: var(--color-link);
+  color: var(--color-page);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:focus-visible,
+.registration-form button:focus-visible,
+.registration-form input:focus-visible,
+.registration-form textarea:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
+}
+
+.registration-cta {
+  margin: var(--space-m) 0 0;
+}
+
+.registration-form .field {
+  margin-bottom: var(--space-s);
+}
+
+.registration-form label {
+  display: block;
+  font-weight: 600;
+}
+
+/* Mindestens 16 Pixel Schrift, damit das iPhone beim Antippen nicht heranzoomt. */
+.registration-form input,
+.registration-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.6rem;
+  border: 1px solid var(--color-text);
+  border-radius: 4px;
+  background: var(--color-page);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.registration-form [aria-invalid='true'] {
+  border-width: 2px;
+}
+
+.registration-form .field-error {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+}
+
+.registration-note {
+  font-size: 0.9rem;
+}
+
+/* Die Falle für Programme (S7): außerhalb des Bildschirms statt ausgeblendet, weil manche Programme ausgeblendete
+   Felder überspringen. */
+.registration-trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}

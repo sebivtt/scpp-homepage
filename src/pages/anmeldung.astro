@@ -1,0 +1,20 @@
+---
+/**
+ * Anmeldung zur Fahrt (SPT-01, Issue #34): bei offener Anmeldung Name der Fahrt, Anmeldeschluss und Formular, sonst
+ * „Die Anmeldung ist geschlossen.“ (S1, S10). Das Formular schickt an das Programm bei Cloudflare
+ * (src/lib/registration/handler.ts) und funktioniert ohne JavaScript (S18). Die markierte Stelle tauscht das Programm
+ * aus: nach dem Anmeldeschluss gegen „geschlossen“ (S16), bei fehlenden Angaben gegen das Formular mit Meldungen (S12).
+ */
+import settingsFile from '../content/registration.json' with { type: 'json' };
+import Base from '../layouts/Base.astro';
+import { closedHtml, region, renderForm } from '../lib/registration/form.ts';
+import { readRegistrationSettings } from '../lib/registration/settings.ts';
+
+const settings = readRegistrationSettings(settingsFile);
+const content = region('registration-form', settings.open ? renderForm(settings) : closedHtml());
+---
+
+<Base title="Anmeldung – Ski Club Piste&Prosecco">
+  <h1>Anmeldung</h1>
+  <Fragment set:html={content} />
+</Base>

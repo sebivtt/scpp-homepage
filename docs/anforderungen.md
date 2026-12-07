@@ -42,11 +42,17 @@ SPT-02 war vorgemerkt und ist seit der Klärung von #9 am 05.12.2026 eine Muss-A
 |---|---|---|
 | SPT-02 | Sebastian und 1–3 weitere Personen aus dem Club können nach einer Anmeldung Texte und Abschnitte der Startseite selbst ändern, anlegen, löschen und umsortieren, ohne GitHub zu bedienen und ohne KI. Umgesetzt in drei Teilen: #22, #23, #24. | Muss |
 
+## Anmeldung (SPT-01)
+
+SPT-01 war vorgemerkt und ist seit der Klärung von #8 am 06.12.2026 eine Soll-Anforderung (Sebastians Zustimmung: Kommentar in #8 vom 06.12.2026, `docs/entscheidungen.md`, 06.12.2026). Die ID bleibt.
+
+| ID | Anforderung | Priorität |
+|---|---|---|
+| SPT-01 | Anmeldung zur Fahrt über ein eigenes Formular auf der Seite. Umgesetzt in zwei Teilen: #34, #35. | Soll |
+
 ## Später (vorgemerkt)
 
-| ID | Anforderung |
-|---|---|
-| SPT-01 | Anmeldung zur Fahrt über ein eigenes Formular auf der Seite. |
+Derzeit keine.
 
 ## Gestrichen
 

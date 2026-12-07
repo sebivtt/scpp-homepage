@@ -23,9 +23,10 @@ export interface CopyBuild {
 
 /**
  * Kopiert die Seite in einen leeren Ordner, legt dort die angegebenen Dateien im Ordner der Abschnitte ab (Namen
- * relativ dazu, z. B. `bilder/berg.png`) und baut sie.
+ * relativ dazu, z. B. `bilder/berg.png`) und baut sie. `rootFiles` sind weitere Dateien relativ zum Repo, z. B. die
+ * Einstellungen der Anmeldung `src/content/registration.json` (#34).
  */
-export function buildCopy(files: Record<string, string | Uint8Array>): CopyBuild {
+export function buildCopy(files: Record<string, string | Uint8Array>, rootFiles: Record<string, string> = {}): CopyBuild {
   const dir = mkdtempSync(join(tmpdir(), 'scpp-abschnitte-'));
   for (const entry of ['src', 'public', 'astro.config.mjs', 'tsconfig.json', 'package.json']) {
     if (existsSync(join(root, entry))) cpSync(join(root, entry), join(dir, entry), { recursive: true });
@@ -41,6 +42,7 @@ export function buildCopy(files: Record<string, string | Uint8Array>): CopyBuild
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, content);
   }
+  for (const [name, content] of Object.entries(rootFiles)) writeFileSync(join(dir, name), content);
   const result = spawnSync(process.execPath, [join(root, 'node_modules', 'astro', 'bin', 'astro.mjs'), 'build'], {
     cwd: dir,
     encoding: 'utf8',
