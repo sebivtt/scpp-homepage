@@ -32,6 +32,7 @@ type WranglerConfig = {
   preview_urls: boolean;
   routes: { pattern: string; custom_domain?: boolean }[];
   assets: { directory: string; binding: string; not_found_handling: string; run_worker_first: boolean };
+  kv_namespaces?: { binding: string; id: string; preview_id?: string }[];
 };
 const wrangler = () => JSON.parse(withoutComments(read('wrangler.jsonc'))) as WranglerConfig;
 
@@ -127,5 +128,11 @@ describe('Hosting bei Cloudflare', () => {
       not_found_handling: '404-page',
       run_worker_first: true,
     });
+  });
+
+  it('gibt dem Programm den Speicher der Anmeldung zur Fahrt, Vorschauen denselben (#34, Schritt F1)', () => {
+    // Kennung aus Sebastians Kommentar am Pull Request #40 (07.12.2026); preview_id gilt nur für `wrangler dev`,
+    // Vorschauen unter workers.dev sind Fassungen desselben Workers und nutzen denselben Speicher.
+    assert.deepEqual(wrangler().kv_namespaces, [{ binding: 'REGISTRATION_STORE', id: '1adbf790fa974310b1c70df0f304b1a7' }]);
   });
 });
