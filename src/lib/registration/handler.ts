@@ -113,8 +113,10 @@ async function confirm(url: URL, env: RegistrationEnv, now: Date) {
   if (await setup.store.get(key)) return result(url, 'danke');
   if (!(await sendMail(registrationMail(registration, now), setup.apiKey, id))) return result(url, 'fehler');
   // Erst nach dem Verschicken merken: Scheitert Resend, funktioniert der Link beim nächsten Klick noch (S17).
+  // Klappt das Merken nicht (Cloudflare nimmt je Eintrag nur einen Schreibvorgang pro Sekunde an, etwa bei zwei
+  // gleichzeitigen Klicks), ist die Mail trotzdem verschickt; Resend verschickt sie mit demselben Kennzeichen nicht noch einmal.
   const remaining = Math.ceil((registration.expires - now.getTime()) / 1000);
-  await setup.store.put(key, '1', { expirationTtl: Math.max(60, remaining) });
+  await setup.store.put(key, '1', { expirationTtl: Math.max(60, remaining) }).catch(() => undefined);
   return result(url, 'danke');
 }
 

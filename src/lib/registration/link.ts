@@ -21,7 +21,7 @@ function toBase64Url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function fromBase64Url(text: string): Uint8Array {
+function fromBase64Url(text: string): Uint8Array<ArrayBuffer> {
   const binary = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
@@ -61,9 +61,12 @@ export async function openRegistration(token: string, secret: string, now: Date)
   return typeof registration.expires === 'number' && registration.expires > now.getTime() ? registration : null;
 }
 
-/** Kennzeichen eines Links ohne Personendaten, um doppelte Klicks zu erkennen (S14). */
+/**
+ * Kennzeichen eines Links ohne Personendaten, um doppelte Klicks zu erkennen (S14). Gerechnet über den Inhalt, nicht
+ * über den Text: Im letzten Zeichen zählen nicht alle Bits, ein dort veränderter Link ist sonst ein „anderer“.
+ */
 export async function linkId(token: string): Promise<string> {
-  return toHex(await crypto.subtle.digest('SHA-256', encoder.encode(token)));
+  return toHex(await crypto.subtle.digest('SHA-256', fromBase64Url(token)));
 }
 
 /**
