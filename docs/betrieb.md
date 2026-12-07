@@ -59,7 +59,7 @@ Für die Anmeldung im Bearbeitungsbereich (#23) braucht das Programm bei Cloudfl
 
 Fehlt beim Veröffentlichen eine davon oder ist sie leer, bricht der Lauf „Veröffentlichen“ beim Bauen ab und nennt sie; die bisherige Seite bleibt online.
 
-Für die Anmeldung zur Fahrt (#34) braucht das Programm zwei weitere Geheimnisse, ebenfalls **nur bei Cloudflare** (Schritt F). Fehlt eines, zeigt `/anmeldung` nach dem Absenden „Das hat nicht geklappt …“; der Rest der Seite läuft normal. Vorschauen nutzen dieselben Geheimnisse wie die echte Seite, verschicken also echte Mails.
+Für die Anmeldung zur Fahrt (#34) braucht das Programm zwei weitere Geheimnisse, ebenfalls **nur bei Cloudflare** (Schritt F). Fehlt eines, zeigt `/anmeldung` nach dem Absenden „Das hat nicht geklappt …“; der Rest der Seite läuft normal. Vorschauen nutzen dieselben Geheimnisse und denselben Speicher wie die echte Seite, verschicken also echte Mails und zählen Anmeldungen mit der echten Seite zusammen (höchstens 5 pro Stunde je Verbindung).
 
 | Geheimnis (Cloudflare, Worker `scpp-homepage`) | Woher | Wofür |
 |---|---|---|

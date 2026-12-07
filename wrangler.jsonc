@@ -17,6 +17,9 @@
   "workers_dev": false,
   // Vorschauen je Pull Request bekommen eigene Adressen unter workers.dev (pr-<nummer>-scpp-homepage.scpisteundprosecco.workers.dev).
   "preview_urls": true,
+  // Speicher der Anmeldung zur Fahrt (#34, docs/betrieb.md Schritt F1): Zähler je Verbindung und geklickte Links, keine Personendaten.
+  // Vorschauen sind Fassungen desselben Workers und nutzen denselben Speicher, wie dieselben Geheimnisse.
+  "kv_namespaces": [{ "binding": "REGISTRATION_STORE", "id": "1adbf790fa974310b1c70df0f304b1a7" }],
   "routes": [
     { "pattern": "scpisteundprosecco.de", "custom_domain": true },
     { "pattern": "www.scpisteundprosecco.de", "custom_domain": true }
