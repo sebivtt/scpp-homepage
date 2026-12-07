@@ -14,7 +14,7 @@ test.describe('ohne Anmeldung', () => {
     await expect(login).toBeVisible();
     await expect(login).toHaveAttribute('href', /^\/redaktion\/anmelden\?state=[\w-]{20,}$/);
     await expect(page.getByRole('textbox')).toHaveCount(0);
-    await expect(page.getByRole('main')).not.toContainText('Über uns');
+    await expect(page.getByRole('main')).not.toContainText('Willkommen');
     // Ohne Anmeldung merkt sich der Browser nichts, auch keinen Zufallswert (NFA-03; Prüfung, Befund 1).
     expect(await page.evaluate(() => sessionStorage.length + localStorage.length)).toBe(0);
   });
@@ -84,8 +84,8 @@ test.describe('angemeldet', () => {
     const fake = createFakeGitHub(repoFiles());
     await openAs(page, fake, 'token-anna');
     await expectTitles(page, startTitles);
-    await expect(textField(card(page, 0))).toHaveValue(/^Wir sind eine Freundesgruppe/);
-    await expect(textField(card(page, 2))).toHaveValue(/\[Zum Pisten-Bingo\]\(https:\/\/bingo\.scpisteundprosecco\.de\)/);
+    await expect(textField(card(page, 0))).toHaveValue(/^Wir sind ein erfundener Club/);
+    await expect(textField(card(page, 2))).toHaveValue(/\[Zum Testspiel\]\(https:\/\/example\.org\/testspiel\)/);
   });
 
   test('Carla ohne Freischaltung sieht eine Meldung und keine Texte (S9)', async ({ page }) => {
@@ -117,34 +117,34 @@ test.describe('angemeldet', () => {
     await expect(text).toHaveValue('**14.02.2028**\n- Bus ab Köln\n\n[Linktext](https://)');
     await text.fill('**14.02.2028**\n\n- Bus ab Köln\n\n[Infos](https://example.org/fahrt)');
     await added.getByRole('button', { name: 'Nach oben' }).click();
-    await expectTitles(page, ['Über uns', 'Nächste Fahrt 2028', 'Gründungsfahrt 2027: Zillertal', 'Pisten-Bingo']);
+    await expectTitles(page, ['Willkommen', 'Nächste Fahrt 2028', 'Testfahrt 2099', 'Testspiel']);
     await save(page);
     await expect(page.getByRole('status')).toContainText('Gespeichert');
     const file = savedFiles(fake)['src/content/sections/naechste-fahrt-2028.md'];
     expect(file).toContain('title: Nächste Fahrt 2028');
     expect(file).toContain('position: 20');
     expect(file).toContain('**14.02.2028**\n\n- Bus ab Köln\n\n[Infos](https://example.org/fahrt)');
-    expect(savedFiles(fake)['src/content/sections/gruendungsfahrt.md']).toContain('position: 30');
+    expect(savedFiles(fake)['src/content/sections/testfahrt.md']).toContain('position: 30');
   });
 
-  test('Anna verschiebt „Gründungsfahrt“ vor „Über uns“ (S5)', async ({ page }) => {
+  test('Anna verschiebt „Testfahrt“ vor „Willkommen“ (S5)', async ({ page }) => {
     const fake = createFakeGitHub(repoFiles());
     await openAs(page, fake, 'token-anna');
     await card(page, 1).getByRole('button', { name: 'Nach oben' }).click();
-    await expectTitles(page, ['Gründungsfahrt 2027: Zillertal', 'Über uns', 'Pisten-Bingo']);
+    await expectTitles(page, ['Testfahrt 2099', 'Willkommen', 'Testspiel']);
     await save(page);
     await expect(page.getByRole('status')).toContainText('Gespeichert');
-    expect(savedFiles(fake)['src/content/sections/gruendungsfahrt.md']).toContain('position: 10');
-    expect(savedFiles(fake)['src/content/sections/ueber-uns.md']).toContain('position: 20');
+    expect(savedFiles(fake)['src/content/sections/testfahrt.md']).toContain('position: 10');
+    expect(savedFiles(fake)['src/content/sections/willkommen.md']).toContain('position: 20');
   });
 
-  test('Anna löscht „Gründungsfahrt“ (S6) und auch alle anderen bis auf Pisten-Bingo (S16)', async ({ page }) => {
+  test('Anna löscht „Testfahrt“ (S6) und auch alle anderen bis auf Pisten-Bingo (S16)', async ({ page }) => {
     const fake = createFakeGitHub(repoFiles());
     await openAs(page, fake, 'token-anna');
     await card(page, 1).getByRole('button', { name: 'Löschen' }).click();
-    await expectTitles(page, ['Über uns', 'Pisten-Bingo']);
+    await expectTitles(page, ['Willkommen', 'Testspiel']);
     await card(page, 0).getByRole('button', { name: 'Löschen' }).click();
-    await expectTitles(page, ['Pisten-Bingo']);
+    await expectTitles(page, ['Testspiel']);
     await save(page);
     await expect(page.getByRole('status')).toContainText('Gespeichert');
     expect(Object.keys(savedFiles(fake)).filter((path) => path.startsWith('src/content/sections/'))).toEqual([
@@ -155,7 +155,7 @@ test.describe('angemeldet', () => {
   test('Anna ändert den Text von „Pisten-Bingo“; er bleibt der letzte Abschnitt (S7)', async ({ page }) => {
     const fake = createFakeGitHub(repoFiles());
     await openAs(page, fake, 'token-anna');
-    await textField(card(page, 2)).fill('Neuer Bingo-Text.\n\n[Zum Pisten-Bingo](https://bingo.scpisteundprosecco.de)');
+    await textField(card(page, 2)).fill('Neuer Bingo-Text.\n\n[Zum Testspiel](https://example.org/testspiel)');
     await save(page);
     await expect(page.getByRole('status')).toContainText('Gespeichert');
     expect(savedFiles(fake)['src/content/sections/bingo.md']).toContain('Neuer Bingo-Text.');
@@ -166,7 +166,7 @@ test.describe('angemeldet', () => {
     const fake = createFakeGitHub(repoFiles());
     await openAs(page, fake, 'token-anna');
     const bingo = card(page, 2);
-    await expect(titleField(bingo)).toHaveValue('Pisten-Bingo');
+    await expect(titleField(bingo)).toHaveValue('Testspiel');
     for (const name of ['Löschen', 'Nach oben', 'Nach unten']) await expect(bingo.getByRole('button', { name })).toHaveCount(0);
     await expect(bingo).toContainText('Steht immer als letzter Abschnitt.');
     // Der Abschnitt davor kann nicht hinter Pisten-Bingo rutschen.
@@ -229,7 +229,7 @@ test.describe('angemeldet', () => {
     await textField(card(dirk, 0)).fill('Dirks Text.');
     await save(dirk);
     await expect(dirk.getByRole('alert')).toContainText('Jemand hat inzwischen gespeichert.');
-    expect(savedFiles(fake)['src/content/sections/ueber-uns.md']).toContain('Annas Text.');
+    expect(savedFiles(fake)['src/content/sections/willkommen.md']).toContain('Annas Text.');
     await dirk.getByRole('button', { name: 'Neu laden' }).click();
     await expect(textField(card(dirk, 0))).toHaveValue('Annas Text.');
     await expect(dirk.getByRole('main')).toContainText('noch nicht online');
