@@ -50,7 +50,7 @@ Name, Anschrift und Kontakt für Impressum und Datenschutz (#3) sind keine Gehei
 
 Der Ablauf „Automatisch übernehmen“ (#24) bekommt keine dieser Umgebungen, also weder Cloudflare-Schlüssel noch Angaben fürs Impressum; er darf nur Pull Requests übernehmen und Prüfungen starten.
 
-Für die Anmeldung im Bearbeitungsbereich (#23) braucht das Programm bei Cloudflare zwei Angaben der GitHub App. Sie stehen **nur bei Cloudflare** als Geheimnisse des Workers `scpp-homepage` (Schritt D), nicht bei GitHub und nicht im Repo. Fehlen sie, zeigt `/redaktion` „Die Anmeldung ist noch nicht eingerichtet.“; der Rest der Seite läuft normal.
+Für die Anmeldung im Bearbeitungsbereich (#23) braucht das Programm bei Cloudflare zwei Angaben der GitHub App. Sie stehen **nur bei Cloudflare** als Geheimnisse des Workers `scpp-homepage` (Schritt D), nicht bei GitHub und nicht im Repo. Fehlen sie, zeigt `/redaktion` „Die Anmeldung ist noch nicht eingerichtet.“; der Rest der Seite läuft normal. Vorschauen bekommen beide genauso wie die echte Seite (am 07.12.2026 von außen geprüft, #44). Anmelden lässt sich in einer Vorschau trotzdem nicht, weil GitHub nach der Anmeldung nur zur „Callback URL“ der echten Seite zurückleitet (Schritt D1). Grenze: Der Code eines Pull Requests könnte in seiner Vorschau den Schlüssel der App lesen; davor schützt, wie oben beim Token der Vorschau, nur, dass allein Sebastian und freigeschaltete Mitpflegende Zweige anlegen dürfen.
 
 | Geheimnis (Cloudflare, Worker `scpp-homepage`) | Woher | Wofür |
 |---|---|---|
