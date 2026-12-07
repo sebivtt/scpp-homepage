@@ -5,7 +5,7 @@
  * aus `/redaktion`, der ausschließlich Abschnitte und ihre Bilder ändert und für genau diesen Stand grüne Prüfungen hat;
  * alles andere wartet auf Sebastian (S12, S14). Warum so: `docs/entscheidungen.md`, Einträge zu #24 und #32.
  */
-import { BRANCH_PREFIX, GitHubError, isSectionImagePath, isSectionPath, REPO, type GitHubApi } from './github.ts';
+import { BRANCH_PREFIX, GitHubError, pathsOutsideSections, REPO, type GitHubApi } from './github.ts';
 
 /** Ein fertiger Lauf der Prüfungen, wie GitHub ihn dem Ablauf „Automatisch übernehmen“ meldet. */
 export interface ChecksRun {
@@ -85,7 +85,7 @@ async function pullProblem(api: GitHubApi, pull: PullJson | undefined, run: Chec
   const paths = await changedPaths(api, pull.number);
   if (!paths) return `Pull Request Nr. ${pull.number} ändert zu viele Dateien`;
   // Bilder im Bilder-Ordner zählen wie Texte (#32, S14 aus #25).
-  const outside = paths.filter((path) => !isSectionPath(path) && !isSectionImagePath(path));
+  const outside = pathsOutsideSections(paths);
   if (outside.length > 0) return `Pull Request Nr. ${pull.number} ändert nicht nur Texte: ${outside.join(', ')}`;
   return undefined;
 }

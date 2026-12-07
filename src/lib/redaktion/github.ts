@@ -226,6 +226,14 @@ export function isSectionImagePath(path: string): boolean {
 }
 
 /**
+ * Die Pfade, die weder Abschnitts-Datei noch Bild der Abschnitte sind. Ist die Liste leer, ändert ein Stand „nur
+ * Texte“: Dann übernimmt GitHub ihn automatisch (#24) und lässt die Paketprüfung aus (#41, S6; `scripts/only-sections.ts`).
+ */
+export function pathsOutsideSections(paths: string[]): string[] {
+  return paths.filter((path) => !isSectionPath(path) && !isSectionImagePath(path));
+}
+
+/**
  * Lässt nur Abschnitts-Dateien (`isSectionPath`) und ihre Bilder (`isSectionImagePath`, #33) zu: Texte nur in
  * Abschnitts-Dateien, Bilder nur im Bilder-Ordner. So bleibt jeder Vorschlag einer, den die automatische Übernahme
  * als „nur Texte“ zählt (S14).
