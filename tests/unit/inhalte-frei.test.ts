@@ -90,10 +90,11 @@ describe('S1–S5: die Änderungen aus /redaktion, wie der Job „inhalte-frei�
     assert.match(added, /mailto:anna@example\.org/);
   });
 
-  it('S3: benennt den ersten Abschnitt in „Wer wir sind“ um', () => {
+  // Auch Pisten-Bingo, damit kein Test dessen Überschrift festschreiben kann (Befund 1 der unabhängigen Prüfung).
+  it('S3: benennt den ersten Abschnitt in „Wer wir sind“ um und Pisten-Bingo ebenfalls', () => {
     const dir = sectionsFolder();
     applyContentScenario('S3', dir);
-    assert.deepEqual(titlesIn(dir), ['Wer wir sind', testTitles[1], testTitles[2]]);
+    assert.deepEqual(titlesIn(dir), ['Wer wir sind', testTitles[1], 'Bingo auf der Piste']);
   });
 
   it('S4: schiebt einen Abschnitt nach oben und löscht einen anderen samt seinen Bildern', () => {
