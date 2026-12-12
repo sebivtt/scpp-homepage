@@ -45,9 +45,10 @@ import Base from '../layouts/Base.astro';
   .redaktion textarea {
     resize: vertical;
   }
-  /* Ein leeres Datumsfeld fällt in Safari sonst auf die Höhe einer halben Zeile zusammen (#35). */
-  .redaktion input[type='date'] {
-    min-height: 2.75rem;
+  /* Datumsfeld und Auswahl so hoch wie ein Textfeld; ein leeres Datumsfeld fiele in Safari sonst zusammen (#35). */
+  .redaktion input[type='date'],
+  .redaktion select {
+    min-height: calc(1.5em + 2 * var(--space-xs) + 2px);
   }
   /* Bereich „Anmeldung“ (#35): ein Kasten wie ein Abschnitt, zwischen den Abschnitten und „Speichern“. */
   .redaktion .registration-panel {
