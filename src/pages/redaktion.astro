@@ -126,6 +126,10 @@ import Base from '../layouts/Base.astro';
   .redaktion .note {
     font-size: 0.9rem;
   }
+  /* Leere Anzeige „Foto wird vorbereitet …“ ohne Abstand, solange nichts vorbereitet wird (#46). */
+  .redaktion .note:empty {
+    margin: 0;
+  }
   .redaktion button,
   .redaktion .button {
     display: inline-flex;

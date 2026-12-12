@@ -259,12 +259,16 @@ function forgetPreparation(preparation?: Promise<PreparedImage | undefined>) {
 function photoField(id: (part: string) => string) {
   let prepared: Promise<PreparedImage | undefined> | undefined;
   const file = h('input', { id: id('datei'), type: 'file', accept: 'image/jpeg,image/png,image/heic,image/heif,.jpg,.jpeg,.png,.heic,.heif' }) as HTMLInputElement;
-  const showLine = (part: string, attributes: Record<string, string>, text?: string) => {
-    document.getElementById(id(part))?.remove();
-    if (text) file.after(h('p', { id: id(part), ...attributes }, text));
+  // Der Bereich für die Anzeige steht von Anfang an da und bekommt nur Text: So lesen Bildschirmleser die Änderung
+  // sicherer vor als bei einem neu eingesetzten Absatz (unabhängige Prüfung, Befund 3).
+  const status = h('p', { id: id('vorbereitung'), role: 'status', class: 'note' });
+  const showProblem = (problem?: string) => {
+    document.getElementById(id('problem'))?.remove();
+    if (problem) file.after(h('p', { id: id('problem'), role: 'alert', class: 'hint' }, problem));
   };
-  const showProblem = (problem?: string) => showLine('problem', { role: 'alert', class: 'hint' }, problem);
-  const showPreparing = (preparing: boolean) => showLine('vorbereitung', { role: 'status', class: 'note' }, preparing ? PREPARING_IMAGE : undefined);
+  const showPreparing = (preparing: boolean) => {
+    status.textContent = preparing ? PREPARING_IMAGE : '';
+  };
   file.addEventListener('change', () => {
     showProblem();
     forgetPreparation(prepared);
@@ -281,7 +285,7 @@ function photoField(id: (part: string) => string) {
       if (!image) showProblem(UNUSABLE_IMAGE);
     });
   });
-  return { file, prepared: () => prepared, showProblem, forget: () => forgetPreparation(prepared) };
+  return { file, status, prepared: () => prepared, showProblem, forget: () => forgetPreparation(prepared) };
 }
 
 /**
@@ -305,6 +309,8 @@ function openImagePanel(section: EditorSection) {
     const prepared = photo.prepared();
     if (!prepared) return photo.showProblem('Bitte ein Foto wählen.');
     const image = await prepared;
+    // Inzwischen abgebrochen oder schon eingefügt (zweimal getippt): dann nichts mehr tun (unabhängige Prüfung, Befund 1).
+    if (!photo.file.isConnected) return;
     if (!image) return photo.showProblem(UNUSABLE_IMAGE);
     slot.replaceChildren();
     placeImage(section, image, description.value);
@@ -320,6 +326,7 @@ function openImagePanel(section: EditorSection) {
       h('legend', {}, 'Bild einfügen'),
       h('label', { for: photo.file.id }, 'Foto'),
       photo.file,
+      photo.status,
       h('label', { for: description.id }, 'Beschreibung (freiwillig)'),
       description,
       h('label', { class: 'check' }, confirmed, NO_PERSON),
