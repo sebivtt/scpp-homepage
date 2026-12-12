@@ -186,7 +186,10 @@ test.describe('angemeldet', () => {
     const fake = createFakeGitHub(repoFiles());
     await openAs(page, fake, 'token-anna');
     const tools = card(page, 0).getByRole('toolbar');
-    await expect(tools.getByRole('button')).toHaveText(['Fett', 'Kursiv', 'Link', 'Aufzählung', 'Bild']);
+    // Geändert mit #46 (Vorschau): Auf dem Handy zeigen die Knöpfe Symbole; geprüft wird darum das vorgelesene Wort.
+    const names = ['Fett', 'Kursiv', 'Link', 'Aufzählung', 'Bild'];
+    await expect(tools.getByRole('button')).toHaveCount(names.length);
+    for (const [index, name] of names.entries()) await expect(tools.getByRole('button').nth(index)).toHaveAccessibleName(name);
   });
 
   test('Kursiv setzt Unterstriche um die Auswahl', async ({ page }) => {
