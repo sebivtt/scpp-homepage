@@ -2,8 +2,9 @@
  * Automatische Übernahme von Textänderungen aus dem Bearbeitungsbereich (SPT-02 Teil C, Issue #24).
  * Läuft auf GitHub im Ablauf „Automatisch übernehmen“, sobald die Prüfungen eines Pull Requests fertig sind
  * (`.github/workflows/automatisch-uebernehmen.yml`, `scripts/auto-merge.ts`). Übernommen wird nur ein Pull Request
- * aus `/redaktion`, der ausschließlich Abschnitte und ihre Bilder ändert und für genau diesen Stand grüne Prüfungen hat;
- * alles andere wartet auf Sebastian (S12, S14). Warum so: `docs/entscheidungen.md`, Einträge zu #24 und #32.
+ * aus `/redaktion`, der ausschließlich Abschnitte, ihre Bilder und die Anmeldung zur Fahrt (#35) ändert und für genau
+ * diesen Stand grüne Prüfungen hat; alles andere wartet auf Sebastian (S12, S14). Warum so: `docs/entscheidungen.md`,
+ * Einträge zu #24, #32 und #35.
  */
 import { BRANCH_PREFIX, GitHubError, pathsOutsideSections, REPO, type GitHubApi } from './github.ts';
 

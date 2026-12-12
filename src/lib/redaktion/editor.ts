@@ -155,17 +155,32 @@ export function newSectionId(title: string, taken: string[]): string {
 }
 
 /**
+ * Der Dateiname (ohne `.md`) jedes Abschnitts der Liste, nach seinem `key`: bei bestehenden der bisherige, bei neuen
+ * einer aus der Überschrift, der noch frei ist. Dieselbe Zuordnung nutzen `planChanges` und der Bereich „Anmeldung“
+ * (#35), damit der Knopf „Jetzt anmelden“ auch an einem gerade angelegten Abschnitt hängen kann.
+ */
+export function sectionIds(list: EditorSection[], files: SectionFileEntry[]): Map<string, string> {
+  const taken = files.map(({ id }) => id);
+  const ids = new Map<string, string>();
+  for (const section of list) {
+    const id = section.id ?? newSectionId(section.title, taken);
+    taken.push(id);
+    ids.set(section.key, id);
+  }
+  return ids;
+}
+
+/**
  * Leitet aus der Liste ab, welche Dateien sich ändern. Die Position folgt der Reihenfolge in Zehnerschritten
  * (10, 20, …), wie in den bestehenden Dateien; Pisten-Bingo behält seine. Nur Dateien, deren Inhalt sich wirklich
  * ändert, werden geschrieben. Mit `images` kommen neue und nicht mehr gebrauchte Bilddateien dazu (`planImages`).
  */
 export function planChanges(list: EditorSection[], files: SectionFileEntry[], images?: ImageFiles): ChangePlan {
   const originals = new Map(files.map(({ id, text }) => [id, text]));
-  const taken = [...originals.keys()];
+  const ids = sectionIds(list, files);
   const writes: ChangePlan['writes'] = [];
   list.forEach((section, index) => {
-    const id = section.id ?? newSectionId(section.title, taken);
-    taken.push(id);
+    const id = ids.get(section.key) ?? '';
     const original = originals.get(id);
     const position = isLast(section) && original ? parseSectionFile(original).position : (index + 1) * 10;
     const content = writeSectionFile({ title: section.title, position, body: section.body }, original);

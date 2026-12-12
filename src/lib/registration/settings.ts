@@ -1,5 +1,5 @@
 // Ob die Anmeldung zur Fahrt offen ist (SPT-01, Issue #34). Die Einstellungen stehen in
-// src/content/registration.json; mit Teil B (#35) pflegt man sie in /redaktion. Beim Bau entscheiden sie, was die
+// src/content/registration.json; gepflegt werden sie in /redaktion (Teil B, #35). Beim Bau entscheiden sie, was die
 // Seiten zeigen; das Programm bei Cloudflare (src/worker.ts) prüft zusätzlich bei jedem Aufruf den Anmeldeschluss,
 // damit das Formular danach von selbst schließt, ohne dass jemand neu veröffentlicht (S16).
 
