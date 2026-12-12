@@ -93,7 +93,7 @@ test.describe('Knöpfe und Häkchen', () => {
     expect(height).toBeGreaterThanOrEqual(MIN);
   });
 
-  test('auf dem schmalsten iPhone (320 Pixel) bricht die Leiste um, nichts ragt über den Rand (S1)', async ({ page }) => {
+  test('auf dem schmalsten iPhone (320 Pixel) ragt nichts über den Rand (S1)', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     const fake = createFakeGitHub(repoFiles());
     await openAs(page, fake, 'token-erika');
@@ -222,6 +222,46 @@ test.describe('Foto wird vorbereitet', () => {
     await expect(imagePanel(first).getByRole('alert')).toHaveText(UNUSABLE);
     await expect(imagePanel(first).getByText(PREPARING)).toHaveCount(0);
     await expect(saveButton(page)).toBeEnabled();
+  });
+
+  // Unabhängige Prüfung, Befund 1: Während das Foto vorbereitet wird, passiert beim Tippen auf „Einfügen“ sichtbar nichts.
+  test('zweimal „Einfügen“ während der Vorbereitung: das Foto steht nur einmal im Text (Prüfung, Befund 1)', async ({ page }) => {
+    const fake = createFakeGitHub(repoFiles());
+    await openAs(page, fake, 'token-ben');
+    const release = await holdPhotos(page);
+    const first = card(page, 0);
+    await choosePhoto(first, { name: 'gross.png', mimeType: 'image/png', buffer: testPng(2400, 1600) });
+    const insert = imagePanel(first).getByRole('button', { name: 'Einfügen' });
+    await insert.click();
+    await insert.click();
+    await release();
+    await expect(textField(first)).toHaveValue(/!\[\]\(bilder\//);
+    await expect(saveButton(page)).toBeEnabled();
+    expect((await textField(first).inputValue()).match(/!\[\]\(bilder\//g)).toHaveLength(1);
+  });
+
+  test('„Einfügen“, dann „Abbrechen“ während der Vorbereitung: kein Foto im Text (Prüfung, Befund 1)', async ({ page }) => {
+    const fake = createFakeGitHub(repoFiles());
+    await openAs(page, fake, 'token-ben');
+    const release = await holdPhotos(page);
+    const first = card(page, 0);
+    const before = await textField(first).inputValue();
+    await choosePhoto(first, { name: 'gross.png', mimeType: 'image/png', buffer: testPng(2400, 1600) });
+    await imagePanel(first).getByRole('button', { name: 'Einfügen' }).click();
+    await imagePanel(first).getByRole('button', { name: 'Abbrechen' }).click();
+    await release();
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 500)));
+    await expect(textField(first)).toHaveValue(before);
+  });
+
+  // Unabhängige Prüfung, Befund 3: Bildschirmleser lesen eine Meldung sicherer vor, wenn ihr Bereich schon vorher da ist.
+  test('der Bereich für „Foto wird vorbereitet …“ steht schon vor dem Wählen des Fotos bereit (Prüfung, Befund 3)', async ({ page }) => {
+    const fake = createFakeGitHub(repoFiles());
+    await openAs(page, fake, 'token-ben');
+    const first = card(page, 0);
+    await first.getByRole('button', { name: 'Bild', exact: true }).click();
+    await expect(imagePanel(first).getByRole('status')).toHaveCount(1);
+    await expect(imagePanel(first).getByRole('status')).toHaveText('');
   });
 
   test('„Abbrechen“ während der Vorbereitung gibt „Speichern“ wieder frei', async ({ page }) => {
