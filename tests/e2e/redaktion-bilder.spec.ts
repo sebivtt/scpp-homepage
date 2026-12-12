@@ -4,7 +4,7 @@
 // erzeugte Farbflächen mit erfundenen Kameradaten (tests/support/test-images.ts), keine Fotos.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createFakeGitHub, type FakeGitHub } from '../support/fake-github.ts';
-import { card, openAs, repoFiles, save, textField } from '../support/redaktion-page.ts';
+import { card, deleteSection, openAs, repoFiles, save, textField } from '../support/redaktion-page.ts';
 import { sectionFile, testPng } from '../support/site-copy.ts';
 import { hasCameraData, imageSize, jpegWithExif, pngWithExif } from '../support/test-images.ts';
 
@@ -252,7 +252,7 @@ test.describe('Bilder einfügen', () => {
   test('Anna löscht einen Abschnitt mit Bildern: alle seine Bilddateien sind mit gelöscht (S5)', async ({ page }) => {
     const fake = createFakeGitHub(withTour());
     await openAs(page, fake, 'token-anna');
-    await card(page, 1).getByRole('button', { name: 'Löschen' }).click();
+    await deleteSection(card(page, 1));
     await save(page);
     await expect(page.getByRole('status')).toContainText('Gespeichert');
     const files = Object.keys(fake.filesOn(pullBranch(fake)));

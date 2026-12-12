@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { contrastProblems } from '../support/contrast.ts';
 import { createFakeGitHub } from '../support/fake-github.ts';
-import { card, expectTitles, openAs, repoFiles, save, savedFiles, startTitles, titleField } from '../support/redaktion-page.ts';
+import { card, deleteSection, expectTitles, openAs, repoFiles, save, savedFiles, startTitles, titleField } from '../support/redaktion-page.ts';
 
 const REGISTRATION = 'src/content/registration.json';
 const OPEN_2099 = { open: true, trip: 'Testfahrt 2099', deadline: '2099-09-30', section: 'testfahrt' };
@@ -94,7 +94,7 @@ test('Ist „offen“ an, sind Name, Anmeldeschluss und Abschnitt Pflicht: „Bi
 test('Löscht Dirk den Abschnitt mit dem Knopf bei offener Anmeldung, fehlt der Abschnitt und nichts wird gespeichert', async ({ page }) => {
   const fake = createFakeGitHub(withRegistration(OPEN_2099));
   await openAs(page, fake, 'token-dirk');
-  await card(page, 1).getByRole('button', { name: 'Löschen' }).click();
+  await deleteSection(card(page, 1));
   await expect(sectionField(page).getByRole('option')).toHaveText(['Bitte wählen', startTitles[0], startTitles[2]]);
   await save(page);
   await expect(sectionField(page)).toHaveAccessibleDescription('Bitte ausfüllen');
