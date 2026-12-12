@@ -3,6 +3,8 @@
 // Szenarien ohne echtes GitHub-Konto prüfen; Unit-Tests rufen `handle` direkt auf, die Rauchtests über `page.route`.
 // Alle Personen sind erfunden (Anna, Dirk, Erika: freigeschaltet; Carla: GitHub-Konto ohne Schreibrecht).
 // Bilddateien (#33) liegen als Text `binary:<Base64>` in den Dateien; `imageOn` gibt sie als Bytes zurück.
+// Commits können wie bei Git zwei Vorgänger haben; so lässt sich nachstellen, dass der Bearbeitungsbereich den Stand
+// von `main` in den offenen Vorschlag holt (#42).
 import { createHash } from 'node:crypto';
 
 export const REPO = 'sebivtt/scpp-homepage';
@@ -19,7 +21,8 @@ export const USERS: Record<string, { login: string; push: boolean }> = {
 
 interface Commit {
   sha: string;
-  parent?: string;
+  /** Vorgänger; der erste ist der Stand, auf dem der Commit aufbaut, ein zweiter der hineingeholte (#42). */
+  parents: string[];
   files: Map<string, string>;
   message: string;
 }
@@ -66,8 +69,9 @@ export function createFakeGitHub(initialFiles: Record<string, string | Uint8Arra
   /** Läuft vor jeder Anfrage; so lässt sich etwas genau zwischen zwei Schritten des Speicherns einschieben (#29, S2). */
   let beforeRequest: ((request: string) => void) | undefined;
 
-  function addCommit(files: Map<string, string>, message: string, parent?: string) {
-    const commit: Commit = { sha: sha(`${parent}|${message}|${[...files].join('|')}|${commits.size}`), parent, files, message };
+  function addCommit(files: Map<string, string>, message: string, ...parents: (string | undefined)[]) {
+    const known = parents.filter((parent): parent is string => parent !== undefined);
+    const commit: Commit = { sha: sha(`${known.join(',')}|${message}|${[...files].join('|')}|${commits.size}`), parents: known, files, message };
     commits.set(commit.sha, commit);
     return commit;
   }
@@ -79,10 +83,19 @@ export function createFakeGitHub(initialFiles: Record<string, string | Uint8Arra
     return treeSha;
   }
 
-  function isAncestor(ancestor: string, start: string | undefined) {
-    for (let current = start; current; current = commits.get(current)?.parent) if (current === ancestor) return true;
-    return false;
+  /** Alle Vorgänger eines Commits samt ihm selbst, die nächsten zuerst. */
+  function ancestors(start: string): string[] {
+    const seen: string[] = [];
+    const queue = [start];
+    for (let current = queue.shift(); current !== undefined; current = queue.shift()) {
+      if (seen.includes(current)) continue;
+      seen.push(current);
+      queue.push(...(commits.get(current)?.parents ?? []));
+    }
+    return seen;
   }
+
+  const isAncestor = (ancestor: string, start: string) => ancestors(start).includes(ancestor);
 
   const asStored = (content: string | Uint8Array) =>
     typeof content === 'string' ? content : `${BINARY}${Buffer.from(content).toString('base64')}`;
@@ -127,6 +140,12 @@ export function createFakeGitHub(initialFiles: Record<string, string | Uint8Arra
       const text = blobs.get(m[1]);
       return text === undefined ? json(404, { message: 'Not Found' }) : json(200, { content: toBase64(text), encoding: 'base64' });
     }],
+    // Vergleich zweier Stände; der Bearbeitungsbereich braucht nur den gemeinsamen Vorgänger (#42).
+    ['GET', /^\/repos\/[^/]+\/[^/]+\/compare\/([0-9a-f]+)\.\.\.([0-9a-f]+)$/, (m) => {
+      if (!commits.has(m[1]) || !commits.has(m[2])) return json(404, { message: 'Not Found' });
+      const base = ancestors(m[2]).find((candidate) => isAncestor(candidate, m[1]));
+      return json(200, { merge_base_commit: { sha: base } });
+    }],
     ['GET', /^\/repos\/[^/]+\/[^/]+\/git\/commits\/([0-9a-f]+)$/, (m) => {
       const commit = commits.get(m[1]);
       if (!commit) return json(404, { message: 'Not Found' });
@@ -158,7 +177,7 @@ export function createFakeGitHub(initialFiles: Record<string, string | Uint8Arra
     ['POST', /^\/repos\/[^/]+\/[^/]+\/git\/commits$/, (_m, body) => {
       const files = trees.get(String(body.tree));
       if (!files) return json(422, { message: 'tree not found' });
-      const commit = addCommit(files, String(body.message), (body.parents as string[])[0]);
+      const commit = addCommit(files, String(body.message), ...(body.parents as string[]));
       return json(201, { sha: commit.sha });
     }],
     ['POST', /^\/repos\/[^/]+\/[^/]+\/git\/refs$/, (_m, body) => {
@@ -245,7 +264,7 @@ export function createFakeGitHub(initialFiles: Record<string, string | Uint8Arra
   function mergePull(number: number, options: { deleteBranch?: boolean } = {}) {
     const pull = findPull(number);
     const head = commits.get(refs.get(pull.head) ?? '');
-    refs.set('main', addCommit(new Map(head?.files), `Merge #${number}`, refs.get('main')).sha);
+    refs.set('main', addCommit(new Map(head?.files), `Merge #${number}`, refs.get('main'), refs.get(pull.head)).sha);
     pull.state = 'closed';
     pull.merged = true;
     if (options.deleteBranch) refs.delete(pull.head);
@@ -256,10 +275,14 @@ export function createFakeGitHub(initialFiles: Record<string, string | Uint8Arra
     findPull(number).state = 'closed';
   }
 
-  /** Jemand ändert eine Datei direkt auf `main` (z. B. Sebastian über einen eigenen Pull Request). */
-  function changeMain(path: string, content: string) {
+  /**
+   * Jemand ändert eine Datei direkt auf `main` (z. B. Sebastian über einen eigenen Pull Request); `undefined` löscht
+   * sie (#42, S4).
+   */
+  function changeMain(path: string, content: string | undefined) {
     const files = new Map(commits.get(refs.get('main') ?? '')?.files);
-    files.set(path, content);
+    if (content === undefined) files.delete(path);
+    else files.set(path, content);
     refs.set('main', addCommit(files, `Änderung an ${path}`, refs.get('main')).sha);
   }
 
