@@ -229,6 +229,28 @@ describe('Unabhängige Prüfung zu #42', () => {
     assert.ok(fake.imageOn(openBranch(fake), 'src/content/sections/bilder/testtal.png'));
   });
 
+  it('zweite Prüfung, Befund A: Speichert jemand genau beim Holen in den Vorschlag, wird mit seinem Stand neu zusammengeführt', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    await annaProposal(fake, (list) => {
+      list[0].body = 'Annas Text.';
+    });
+    fake.changeMain(TESTFAHRT, sectionFile('Testfahrt 2099', 20, 'Neuer Text von der Seite.'));
+    const branch = openBranch(fake);
+    let first = true;
+    fake.setBeforeRequest((request) => {
+      if (first && request === `PATCH /repos/sebivtt/scpp-homepage/git/refs/heads/${branch}`) {
+        first = false;
+        fake.changeBranch(branch, 'src/content/sections/bingo.md', sectionFile('Testspiel', 1000, 'Erikas Spiel.'));
+      }
+    });
+    const dirk = await loadAs(fake, 'token-dirk');
+    fake.setBeforeRequest(undefined);
+    assert.equal(first, false);
+    assert.equal(bodies(dirk.files)['Testfahrt 2099'], 'Neuer Text von der Seite.');
+    assert.equal(bodies(dirk.files).Testspiel, 'Erikas Spiel.');
+    assert.equal(bodies(dirk.files).Willkommen, 'Annas Text.');
+  });
+
   it('Befund 3: Darf der Zugang keine Abläufe ändern und hat main einen geändert, lässt sich trotzdem bearbeiten und speichern', async () => {
     const fake = createFakeGitHub(repoFiles(), { refuseWorkflowUpdates: true });
     const number = await annaProposal(fake, (list) => {

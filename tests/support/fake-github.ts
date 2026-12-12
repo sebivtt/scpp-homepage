@@ -301,6 +301,13 @@ export function createFakeGitHub(
     refs.set('main', addCommit(files, `Änderung an ${path}`, refs.get('main')).sha);
   }
 
+  /** Jemand speichert eine Datei direkt auf einem Zweig, z. B. genau zwischen zwei Schritten des Holens (#42). */
+  function changeBranch(branch: string, path: string, content: string) {
+    const files = new Map(commits.get(refs.get(branch) ?? '')?.files);
+    files.set(path, content);
+    refs.set(branch, addCommit(files, `Änderung an ${path}`, refs.get(branch)).sha);
+  }
+
   /** Eine Bilddatei auf einem Zweig als Bytes, oder `undefined`, wenn es sie dort nicht gibt. */
   function imageOn(branch: string, path: string) {
     const stored = filesOn(branch)[path];
@@ -314,6 +321,7 @@ export function createFakeGitHub(
     mergePull,
     closePull,
     changeMain,
+    changeBranch,
     /** Setzt, was vor jeder weiteren Anfrage passiert (`undefined`: nichts). */
     setBeforeRequest: (hook: ((request: string) => void) | undefined) => {
       beforeRequest = hook;
