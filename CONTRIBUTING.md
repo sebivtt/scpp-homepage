@@ -33,7 +33,7 @@ Diese Regeln gelten für jede Änderung, egal ob von Menschen oder KI. Dieselbe 
 ## 5. Abhängigkeiten
 
 - **Neue Pakete nur mit Begründung im Pull Request:** Wofür, warum nicht selbst gelöst, wird es gepflegt, welche Lizenz? (Review)
-- Feste Fassungen in `package-lock.json`, nie von Hand bearbeitet. Pakete mit bekannten Sicherheitslücken blockieren die Übernahme, außer bei Pull Requests, die nur Abschnitte der Startseite und ihre Bilder ändern (Vorschläge aus `/redaktion`); damit eine neue Lücke trotzdem auffällt, prüft GitHub `main` täglich und schickt Sebastian bei einer Lücke eine Mail (#41). (automatisch, `npm audit`)
+- Feste Fassungen in `package-lock.json`, nie von Hand bearbeitet. Pakete mit bekannten Sicherheitslücken blockieren die Übernahme, außer bei Pull Requests, die nur Abschnitte der Startseite und ihre Bilder ändern (etwa Vorschläge aus `/redaktion`); damit eine neue Lücke trotzdem auffällt, prüft GitHub `main` täglich und schickt Sebastian bei einer Lücke eine Mail (#41). (automatisch, `npm audit`)
 
 ## 6. Pull Requests
 

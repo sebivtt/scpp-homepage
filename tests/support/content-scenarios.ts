@@ -67,10 +67,13 @@ function addSection(dir: string) {
   writeFileSync(join(dir, `${id}.md`), writeSectionFile({ title: 'Nächste Fahrt 2028', position, body }));
 }
 
-/** S3: die Überschrift des ersten Abschnitts ändern. */
+/** S3: die Überschrift des ersten Abschnitts ändern, dazu die von Pisten-Bingo, damit auch dessen Inhalt frei bleibt. */
 function renameTitle(dir: string) {
-  const [first] = readSections(dir);
+  const sections = readSections(dir);
+  const [first] = sections;
   save(dir, { ...first, title: first.title === 'Wer wir sind' ? 'Über uns' : 'Wer wir sind' });
+  const bingo = sections.find((section) => section.id === lastSectionId);
+  if (bingo && bingo !== first) save(dir, { ...bingo, title: bingo.title === 'Bingo auf der Piste' ? 'Pisten-Bingo' : 'Bingo auf der Piste' });
 }
 
 /** S4: den letzten Abschnitt vor Pisten-Bingo nach ganz oben schieben und einen anderen löschen, mit seinen Bildern. */
