@@ -1,7 +1,7 @@
 // Nachgebautes GitHub für die Tests des Bearbeitungsbereichs (SPT-02 Teil B, Issue #23). Es kennt nur die Teile der
 // Schnittstelle, die `/redaktion` braucht, und hält Dateien, Zweige und Pull Requests im Speicher. So lassen sich die
 // Szenarien ohne echtes GitHub-Konto prüfen; Unit-Tests rufen `handle` direkt auf, die Rauchtests über `page.route`.
-// Alle Personen sind erfunden (Anna, Dirk: freigeschaltet; Carla: GitHub-Konto ohne Schreibrecht).
+// Alle Personen sind erfunden (Anna, Dirk, Erika: freigeschaltet; Carla: GitHub-Konto ohne Schreibrecht).
 // Bilddateien (#33) liegen als Text `binary:<Base64>` in den Dateien; `imageOn` gibt sie als Bytes zurück.
 import { createHash } from 'node:crypto';
 
@@ -12,6 +12,7 @@ const SECTIONS = 'src/content/sections/';
 export const USERS: Record<string, { login: string; push: boolean }> = {
   'token-anna': { login: 'anna-beispiel', push: true },
   'token-dirk': { login: 'dirk-beispiel', push: true },
+  'token-erika': { login: 'erika-beispiel', push: true },
   'token-carla': { login: 'carla-beispiel', push: false },
 };
 

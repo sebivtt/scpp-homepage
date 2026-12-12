@@ -1,20 +1,18 @@
 // Hilfen für die Rauchtests des Bearbeitungsbereichs /redaktion (#23, #33): nachgebautes GitHub im Browser,
 // Anmelden und die Felder der Abschnitte. Genutzt von tests/e2e/redaktion.spec.ts und redaktion-bilder.spec.ts.
 import { expect, type Locator, type Page } from '@playwright/test';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { FakeGitHub } from './fake-github.ts';
+import { testSectionFiles, testTitles } from './site-copy.ts';
 
-const sectionsDir = join(import.meta.dirname, '..', '..', 'src', 'content', 'sections');
-export const repoFiles = () => ({
-  ...Object.fromEntries(
-    readdirSync(sectionsDir)
-      .filter((name) => name.endsWith('.md'))
-      .map((name) => [`src/content/sections/${name}`, readFileSync(join(sectionsDir, name), 'utf8')]),
-  ),
+/**
+ * Dateien im nachgebauten GitHub: die erfundenen Abschnitte mit ihren Bildern (#41), dazu eine Datei außerhalb der
+ * Abschnitte, die der Bearbeitungsbereich nie zeigen darf.
+ */
+export const repoFiles = (): Record<string, string | Uint8Array> => ({
+  ...Object.fromEntries(Object.entries(testSectionFiles()).map(([name, content]) => [`src/content/sections/${name}`, content])),
   'src/pages/impressum.astro': '<h1>Impressum</h1>',
 });
-export const startTitles = ['Über uns', 'Gründungsfahrt 2027: Zillertal', 'Pisten-Bingo'];
+export const startTitles = testTitles;
 
 /** Leitet die Anfragen des Browsers an GitHub zum nachgebauten GitHub um. */
 export async function routeGitHub(page: Page, fake: FakeGitHub) {

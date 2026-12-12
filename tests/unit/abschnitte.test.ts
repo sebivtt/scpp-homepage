@@ -1,9 +1,9 @@
 // Abschnitte der Startseite als eigene Textdateien (SPT-02 Teil A, Issue #22, Szenarien S18 und Bau-Regeln aus den
-// Akzeptanzkriterien). Jeder Test baut eine Kopie der Seite mit einer veränderten Abschnitts-Datei, weil genau der
-// Bau entscheidet, was online geht. Die echten Inhalte bleiben dabei unberührt.
+// Akzeptanzkriterien). Jeder Test baut eine Kopie der Seite mit den erfundenen Abschnitten und einer veränderten
+// Abschnitts-Datei, weil genau der Bau entscheidet, was online geht. Die echten Inhalte kommen nicht vor (#41).
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
-import { buildCopy } from '../support/site-copy.ts';
+import { buildCopy, testTitles } from '../support/site-copy.ts';
 
 const copies: (() => void)[] = [];
 
@@ -43,7 +43,7 @@ describe('Abschnitte der Startseite aus Textdateien', () => {
     });
     assert.equal(status, 0, output);
     const list = headings(html);
-    assert.equal(list.at(-1), 'Pisten-Bingo');
+    assert.equal(list.at(-1), testTitles.at(-1));
     assert.equal(list[0], 'Ganz vorne');
     assert.equal(list.at(-2), 'Nächste Fahrt 2028');
   });
@@ -67,7 +67,7 @@ describe('Abschnitte der Startseite aus Textdateien', () => {
       'gestaltung.md': `---\ntitle: Gestaltung\nposition: 50\n---\n\n${text}\n`,
     });
     assert.equal(status, 0, output);
-    const section = html.slice(html.indexOf('>Gestaltung</h2>'), html.indexOf('>Pisten-Bingo</h2>'));
+    const section = html.slice(html.indexOf('>Gestaltung</h2>'), html.indexOf(`>${testTitles.at(-1)}</h2>`));
     assert.match(section, /<p>Erster Absatz mit <strong>fettem Datum<\/strong> und <em>kursivem Wort<\/em>\.<\/p>/);
     assert.match(section, /<a href="https:\/\/example\.org\/fahrt">Link<\/a>/);
     assert.match(section, /<ul>\s*<li>Punkt eins<\/li>\s*<li>Punkt zwei<\/li>\s*<\/ul>/);
@@ -105,10 +105,10 @@ describe('Abschnitte der Startseite aus Textdateien', () => {
     ].join('\n');
     const { status, output, html } = buildWith({
       'extras.md': `---\ntitle: Extras\nposition: 60\n---\n\n${extras}\n`,
-      'bingo.md': '---\ntitle: Pisten-Bingo\nposition: 1000\n---\n\nText[^2]\n\n[^2]: Fußnote\n',
+      'bingo.md': '---\ntitle: Spiel\nposition: 1000\n---\n\nText[^2]\n\n[^2]: Fußnote\n',
     });
     assert.equal(status, 0, output);
-    assert.deepEqual(headings(html), ['Über uns', 'Gründungsfahrt 2027: Zillertal', 'Extras', 'Pisten-Bingo']);
+    assert.deepEqual(headings(html), [testTitles[0], testTitles[1], 'Extras', 'Spiel']);
     const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
     assert.doesNotMatch(main, /<h[3-6]|<pre|<code|<table|<input|<del|<blockquote|<hr|data-footnote|Footnotes/);
     assert.match(main, /<strong>Zwischentitel<\/strong>/);

@@ -1,0 +1,30 @@
+# Tägliche Paketprüfung auf main (Issue #41, S6, docs/betrieb.md): Vorschläge aus /redaktion, die nur Abschnitte
+# ändern, hält eine neue Sicherheitslücke in einem Paket nicht mehr auf. Damit sie trotzdem auffällt, prüft dieser
+# Ablauf main jeden Morgen. Ist er rot, schickt GitHub eine Mail an die Person, die den Zeitplan zuletzt geändert hat
+# (Sebastian, der den Pull Request übernimmt); behoben wird das in einem eigenen Pull Request, der die Pakete
+# aktualisiert. Von Hand starten: „Actions“ → „Paketprüfung“ → „Run workflow“.
+name: Paketprüfung
+
+on:
+  schedule:
+    # Täglich um 5:23 Uhr UTC (6:23 Uhr im Winter, 7:23 Uhr im Sommer); nicht zur vollen Stunde, weil GitHub dann
+    # viele Abläufe zugleich startet und manche verspätet.
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pakete:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # Liest nur package-lock.json; dafür müssen die Pakete nicht installiert sein.
+      - name: Sicherheitslücken in Paketen
+        run: npm audit --audit-level=low

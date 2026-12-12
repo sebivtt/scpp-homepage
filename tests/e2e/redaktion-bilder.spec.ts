@@ -77,7 +77,7 @@ function savedImage(fake: FakeGitHub, name: string) {
   return bytes;
 }
 
-/** Abschnitt „Bergtour“ mit drei Bildern an zweiter Stelle (Position 15), dazu die echten Abschnitte. */
+/** Abschnitt „Bergtour“ mit drei Bildern an zweiter Stelle (Position 15), dazu die erfundenen Abschnitte. */
 const withTour = () => ({
   ...repoFiles(),
   [`${dir}/bergtour.md`]: sectionFile(
@@ -106,7 +106,7 @@ test.describe('Bilder einfügen', () => {
     expect((await field.inputValue()).startsWith(`${firstParagraph}\n\n![Bergpanorama](bilder/${name})\n\n`)).toBe(true);
     await save(page);
     await expect(page.getByRole('status')).toContainText('Gespeichert');
-    expect(fake.filesOn(pullBranch(fake))[`${dir}/gruendungsfahrt.md`]).toContain(`![Bergpanorama](bilder/${name})`);
+    expect(fake.filesOn(pullBranch(fake))[`${dir}/testfahrt.md`]).toContain(`![Bergpanorama](bilder/${name})`);
     const image = savedImage(fake, name);
     expect(imageSize(image)).toEqual({ width: 1600, height: 1067, type: 'jpeg' });
     expect(hasCameraData(image)).toBe(false);
@@ -225,6 +225,19 @@ test.describe('Bilder einfügen', () => {
     expect(fake.openPulls()).toEqual([]);
   });
 
+  // #41, S5: Das nachgebaute GitHub hat auch die Bilder der Abschnitte; ein schon gespeichertes Foto hält nichts auf.
+  test('Erika ändert einen Abschnitt, in dem schon ein Foto steht, und speichert; das Foto bleibt (#41, S5)', async ({ page }) => {
+    const fake = createFakeGitHub(repoFiles());
+    await openAs(page, fake, 'token-erika');
+    const trip = card(page, 1);
+    expect(await imageNamesIn(textField(trip))).toEqual(['testtal.png']);
+    await textField(trip).fill(`${await textField(trip).inputValue()}\n\nNoch ein Satz von Erika.`);
+    await save(page);
+    await expect(page.getByRole('status')).toContainText('Gespeichert');
+    expect(fake.filesOn(pullBranch(fake))[`${dir}/testfahrt.md`]).toContain('](bilder/testtal.png)');
+    expect(fake.imageOn(pullBranch(fake), `${dir}/bilder/testtal.png`)).toBeDefined();
+  });
+
   test('Anna nimmt ein Bild aus dem Text und speichert: die Datei ist gelöscht (S4)', async ({ page }) => {
     const fake = createFakeGitHub(withTour());
     await openAs(page, fake, 'token-anna');
@@ -243,7 +256,8 @@ test.describe('Bilder einfügen', () => {
     await save(page);
     await expect(page.getByRole('status')).toContainText('Gespeichert');
     const files = Object.keys(fake.filesOn(pullBranch(fake)));
-    expect(files.filter((path) => path.includes('/bilder/') || path.endsWith('bergtour.md'))).toEqual([]);
+    // Übrig bleibt nur das Bild eines anderen Abschnitts (aus den erfundenen Abschnitten, #41).
+    expect(files.filter((path) => path.includes('/bilder/') || path.endsWith('bergtour.md'))).toEqual([`${dir}/bilder/testtal.png`]);
   });
 
   test('bricht beim Speichern mit Bild das Netz ab, ist nichts halb gespeichert; danach klappt es (S15)', async ({ page }) => {
@@ -264,7 +278,7 @@ test.describe('Bilder einfügen', () => {
     await save(page);
     await expect(page.getByRole('status')).toContainText('Gespeichert');
     expect(imageSize(savedImage(fake, name))).toEqual({ width: 400, height: 300, type: 'png' });
-    expect(fake.filesOn(pullBranch(fake))[`${dir}/ueber-uns.md`]).toContain(`](bilder/${name})`);
+    expect(fake.filesOn(pullBranch(fake))[`${dir}/willkommen.md`]).toContain(`](bilder/${name})`);
   });
 
   test('„Abbrechen“ schließt „Bild einfügen“, ohne etwas einzufügen', async ({ page }) => {

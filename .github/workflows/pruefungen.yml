@@ -15,14 +15,27 @@ permissions:
 jobs:
   pruefen:
     runs-on: ubuntu-latest
+    outputs:
+      only_sections: ${{ steps.scope.outputs.only_sections }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Zwei Stände, damit sich vergleichen lässt, was gegenüber dem vorigen geändert ist.
+          fetch-depth: 2
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
+      # Bei einem Pull Request ist der ausgecheckte Stand die Zusammenführung mit main; ihr erster Vorgänger ist main.
+      # Auf main ist es die Übernahme selbst. Umbenennungen zählen mit beiden Namen (#41).
+      - name: Nur Abschnitte geändert?
+        id: scope
+        run: git diff --name-only --no-renames HEAD^1 HEAD | node scripts/only-sections.ts >> "$GITHUB_OUTPUT"
       - run: npm ci
+      # Ändert ein Stand nur Abschnitte und ihre Bilder, hält eine neue Lücke in einem Paket ihn nicht auf; die fällt bei
+      # der täglichen Paketprüfung auf main auf (paketpruefung.yml). Alles andere prüft sie wie bisher (#41, S6, S7).
       - name: Sicherheitslücken in Paketen
+        if: steps.scope.outputs.only_sections != 'true'
         run: npm audit --audit-level=low
       - name: Typprüfung
         run: npm run check
@@ -30,6 +43,10 @@ jobs:
         run: npm run lint
       - name: Tests (www-Umleitung, Abläufe)
         run: npm test
+      # Die Rauchtests bauen eine Testseite mit erfundenen Abschnitten (#41). Ob die echten Abschnitte einen Bau
+      # ergeben (Text vorhanden, Bilder da, höchstens drei je Abschnitt), prüft dieser Schritt.
+      - name: Bau mit den echten Inhalten
+        run: npm run build
       - name: WebKit für Playwright
         run: npx playwright install --with-deps webkit
       - name: Rauchtests mit WebKit in iPhone-Größe
@@ -38,4 +55,41 @@ jobs:
         if: failure()
         with:
           name: playwright-report
+          path: playwright-report/
+
+  # Szenarien S1–S5 aus #41: Was unter /redaktion geändert werden darf, darf keinen Test rot machen. Je Szenario werden
+  # die echten Abschnitte so geändert (tests/support/content-scenarios.ts), danach laufen Bau und alle Tests. Nur bei
+  # Pull Requests, die mehr als Abschnitte ändern: Vorschläge aus /redaktion ändern keine Tests und warten so nicht länger.
+  inhalte-frei:
+    name: Inhalte frei änderbar (${{ matrix.szenario }})
+    needs: pruefen
+    if: github.event_name == 'pull_request' && needs.pruefen.outputs.only_sections != 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        szenario: [S1, S2, S3, S4, S5]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Abschnitte ändern wie unter /redaktion
+        run: node tests/support/content-scenarios.ts ${{ matrix.szenario }} src/content/sections
+      - name: Bau mit den geänderten Inhalten
+        run: npm run build
+      - name: Tests
+        run: npm test
+      - name: WebKit für Playwright
+        run: npx playwright install --with-deps webkit
+      - name: Rauchtests
+        run: npm run test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.szenario }}
           path: playwright-report/
