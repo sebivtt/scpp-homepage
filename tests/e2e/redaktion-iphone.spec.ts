@@ -104,6 +104,37 @@ test.describe('Knöpfe und Häkchen', () => {
   });
 });
 
+// Anmerkung von Sebastian aus der Vorschau (12.12.2026): Knöpfe nicht untereinander, auf dem Handy Symbole.
+for (const width of [390, 320]) {
+  test(`auf dem iPhone (${width} Pixel) stehen Leiste und Verschieben/Löschen je in einer Zeile, mit Symbolen (Vorschau)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    const fake = createFakeGitHub(repoFiles());
+    await openAs(page, fake, 'token-erika');
+    await expectTitles(page, startTitles);
+    const trip = card(page, 1);
+    for (const row of [trip.getByRole('toolbar', { name: 'Gestaltung' }), trip.locator('.actions')]) {
+      const tops = await Promise.all((await row.getByRole('button').all()).map(async (button) => Math.round((await box(button)).y)));
+      expect(tops.length).toBeGreaterThanOrEqual(3);
+      expect(new Set(tops).size, 'alle Knöpfe in einer Zeile').toBe(1);
+    }
+    // Statt der Wörter steht ein Symbol; vorgelesen wird weiter das Wort.
+    const bold = trip.getByRole('button', { name: 'Fett' });
+    await expect(bold).toHaveText('F', { useInnerText: true });
+    await expect(trip.getByRole('button', { name: 'Nach oben' })).toBeVisible();
+    await expect(trip.getByRole('button', { name: 'Löschen' })).toHaveText('Löschen', { useInnerText: true });
+  });
+}
+
+test('am Rechner stehen auf den Knöpfen weiter die Wörter (Vorschau)', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 900 });
+  const fake = createFakeGitHub(repoFiles());
+  await openAs(page, fake, 'token-erika');
+  const trip = card(page, 1);
+  for (const name of ['Fett', 'Kursiv', 'Link', 'Aufzählung', 'Bild', 'Nach oben', 'Nach unten', 'Löschen']) {
+    await expect(trip.getByRole('button', { name, exact: true })).toHaveText(name, { useInnerText: true });
+  }
+});
+
 test.describe('Rückfrage vor dem Löschen', () => {
   test('Erika trifft „Löschen“ aus Versehen und tippt „Abbrechen“: Abschnitt und ihre Änderung bleiben (S2)', async ({ page }) => {
     const fake = createFakeGitHub(repoFiles());
