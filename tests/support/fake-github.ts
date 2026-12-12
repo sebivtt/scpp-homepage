@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 
 export const REPO = 'sebivtt/scpp-homepage';
 const SECTIONS = 'src/content/sections/';
+const REGISTRATION = 'src/content/registration.json';
 
 /** Wer sich mit welchem Schlüssel meldet und ob er im Repo schreiben darf. */
 export const USERS: Record<string, { login: string; push: boolean }> = {
@@ -102,7 +103,14 @@ export function createFakeGitHub(initialFiles: Record<string, string | Uint8Arra
     ['GET', /^\/repos\/[^/]+\/[^/]+\/contents\/src\/content$/, (_m, _b, _u, url) => {
       const commit = commits.get(url.searchParams.get('ref') ?? '');
       if (!commit) return json(404, { message: 'No commit found' });
-      return json(200, [{ name: 'sections', path: 'src/content/sections', type: 'dir', sha: sectionsTree(commit.files) }]);
+      const entries = [{ name: 'sections', path: 'src/content/sections', type: 'dir', sha: sectionsTree(commit.files) }];
+      // Die Einstellungen der Anmeldung (#35) liegen als Datei daneben; GitHub nennt dazu die Kennung ihres Inhalts.
+      const registration = commit.files.get(REGISTRATION);
+      if (registration !== undefined) {
+        blobs.set(sha(registration), registration);
+        entries.push({ name: 'registration.json', path: REGISTRATION, type: 'file', sha: sha(registration) });
+      }
+      return json(200, entries);
     }],
     ['GET', /^\/repos\/[^/]+\/[^/]+\/git\/trees\/([0-9a-f]+)$/, (m) => {
       const entries = trees.get(m[1]);

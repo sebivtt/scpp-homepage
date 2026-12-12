@@ -5,11 +5,12 @@ import type { FakeGitHub } from './fake-github.ts';
 import { testSectionFiles, testTitles } from './site-copy.ts';
 
 /**
- * Dateien im nachgebauten GitHub: die erfundenen Abschnitte mit ihren Bildern (#41), dazu eine Datei außerhalb der
- * Abschnitte, die der Bearbeitungsbereich nie zeigen darf.
+ * Dateien im nachgebauten GitHub: die erfundenen Abschnitte mit ihren Bildern (#41), die geschlossene Anmeldung (#35)
+ * und eine Datei außerhalb der Abschnitte, die der Bearbeitungsbereich nie zeigen darf.
  */
 export const repoFiles = (): Record<string, string | Uint8Array> => ({
   ...Object.fromEntries(Object.entries(testSectionFiles()).map(([name, content]) => [`src/content/sections/${name}`, content])),
+  'src/content/registration.json': '{\n  "open": false\n}\n',
   'src/pages/impressum.astro': '<h1>Impressum</h1>',
 });
 export const startTitles = testTitles;

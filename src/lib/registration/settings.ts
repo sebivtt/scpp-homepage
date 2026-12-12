@@ -1,5 +1,5 @@
 // Ob die Anmeldung zur Fahrt offen ist (SPT-01, Issue #34). Die Einstellungen stehen in
-// src/content/registration.json; mit Teil B (#35) pflegt man sie in /redaktion. Beim Bau entscheiden sie, was die
+// src/content/registration.json; gepflegt werden sie in /redaktion (Teil B, #35). Beim Bau entscheiden sie, was die
 // Seiten zeigen; das Programm bei Cloudflare (src/worker.ts) prüft zusätzlich bei jedem Aufruf den Anmeldeschluss,
 // damit das Formular danach von selbst schließt, ohne dass jemand neu veröffentlicht (S16).
 
@@ -16,8 +16,8 @@ export const SECTION_MISSING =
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** Prüft ein Datum der Form `2027-09-30` auf einen echten Kalendertag. */
-function isCalendarDate(value: string): boolean {
+/** Prüft ein Datum der Form `2027-09-30` auf einen echten Kalendertag; auch /redaktion nutzt das (#35). */
+export function isCalendarDate(value: string): boolean {
   const match = DATE.exec(value);
   if (!match) return false;
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));

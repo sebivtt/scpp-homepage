@@ -5,11 +5,13 @@
  * verliert. Wer auf einem veralteten Stand speichert, bekommt `conflict` statt still zu überschreiben (S15). Wurde der
  * offene Pull Request inzwischen übernommen (#24) und hat sonst niemand Abschnitte geändert, kommt die Änderung in
  * einen neuen Pull Request (#29). Bilder (#33) kommen mit den Texten in denselben Schritt (Commit), damit nie ein
- * Bild ohne Text oder ein Text ohne Bild gespeichert ist (S15 aus #25).
- * Warum so: `docs/entscheidungen.md`, Einträge zu #23, #29 und #33.
+ * Bild ohne Text oder ein Text ohne Bild gespeichert ist (S15 aus #25). Die Einstellungen der Anmeldung zur Fahrt
+ * (#35) gehören wie die Abschnitte zum Inhalt: Sie werden mitgeladen, mitgespeichert und beim Vergleich mitgezählt.
+ * Warum so: `docs/entscheidungen.md`, Einträge zu #23, #29, #33 und #35.
  */
 import { IMAGE_DIR, isImageFileName } from '../section-images.ts';
 import { SECTIONS_DIR, type ChangePlan, type SectionFileEntry } from './editor.ts';
+import { REGISTRATION_PATH } from './registration.ts';
 
 /** Das Repo der Vereinsseite. */
 export const REPO = 'sebivtt/scpp-homepage';
@@ -34,7 +36,8 @@ export type GitHubApi = <T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT', path: stri
 /** Wovon der geladene Stand stammt: von `main` oder vom offenen Pull Request des Bearbeitungsbereichs. */
 export interface Base {
   commitSha: string;
-  sectionsTreeSha: string;
+  /** Kennung des Inhalts (Abschnitte und Anmeldung); sie ändert sich, sobald sich eins davon ändert. */
+  contentKey: string;
   pullRequest?: PullRequestInfo & { branch: string };
 }
 
@@ -44,10 +47,13 @@ export interface PullRequestInfo {
   url: string;
 }
 
-/** Ergebnis des Ladens: ohne Schreibrecht nur der Kontoname (S9), sonst Stand, Dateien und Namen der Bilddateien (#33). */
+/**
+ * Ergebnis des Ladens: ohne Schreibrecht nur der Kontoname (S9), sonst Stand, Dateien, Namen der Bilddateien (#33)
+ * und der Inhalt von `src/content/registration.json` (#35; fehlt die Datei, `undefined`).
+ */
 export type LoadedState =
   | { access: false; login: string }
-  | { access: true; login: string; base: Base; files: SectionFileEntry[]; images: string[]; pullRequest?: PullRequestInfo };
+  | { access: true; login: string; base: Base; files: SectionFileEntry[]; images: string[]; pullRequest?: PullRequestInfo; registration?: string };
 
 /** Ergebnis des Speicherns. */
 export type SaveResult = { status: 'saved'; pullRequest: PullRequestInfo } | { status: 'conflict' };
@@ -90,6 +96,11 @@ function decodeBase64(content: string): string {
   return new TextDecoder().decode(bytes);
 }
 
+/** Inhalt einer Textdatei über ihre Kennung. */
+async function readBlob(api: GitHubApi, sha: string): Promise<string> {
+  return decodeBase64((await api<{ content: string }>('GET', `/repos/${REPO}/git/blobs/${sha}`)).content);
+}
+
 /** Der neueste offene Pull Request des Bearbeitungsbereichs, falls es einen gibt. */
 async function openEditorPull(api: GitHubApi): Promise<PullJson | undefined> {
   const pulls = await api<PullJson[]>('GET', `/repos/${REPO}/pulls?state=open&per_page=100`);
@@ -98,13 +109,25 @@ async function openEditorPull(api: GitHubApi): Promise<PullJson | undefined> {
     .sort((a, b) => b.number - a.number)[0];
 }
 
-/** Kennung des Ordners mit den Abschnitten in einem Stand; sie ändert sich, sobald sich ein Abschnitt ändert. */
-async function sectionsTreeSha(api: GitHubApi, commitSha: string): Promise<string> {
+/** Kennungen des Ordners mit den Abschnitten und der Datei der Anmeldung (falls es sie gibt) in einem Stand. */
+interface ContentShas {
+  sections: string;
+  registration?: string;
+}
+
+const REGISTRATION_NAME = REGISTRATION_PATH.slice(REGISTRATION_PATH.lastIndexOf('/') + 1);
+
+/** Liest beide Kennungen mit einer Anfrage; sie ändern sich, sobald sich ein Abschnitt oder die Anmeldung ändert. */
+async function contentShas(api: GitHubApi, commitSha: string): Promise<ContentShas> {
   const entries = await api<{ name: string; type: string; sha: string }[]>('GET', `/repos/${REPO}/contents/src/content?ref=${commitSha}`);
   const sections = entries.find((entry) => entry.name === 'sections' && entry.type === 'dir');
   if (!sections) throw new Error('Im Repo fehlt der Ordner src/content/sections.');
-  return sections.sha;
+  const registration = entries.find((entry) => entry.name === REGISTRATION_NAME && entry.type === 'file');
+  return { sections: sections.sha, registration: registration?.sha };
 }
+
+const keyOf = (shas: ContentShas) => `${shas.sections}:${shas.registration ?? ''}`;
+const contentKey = async (api: GitHubApi, commitSha: string) => keyOf(await contentShas(api, commitSha));
 
 /**
  * Aktueller Stand eines Zweigs. Für Zweige von Pull Requests nicht `head.sha` aus der Liste der Pull Requests nehmen:
@@ -130,8 +153,7 @@ async function readSections(api: GitHubApi, treeSha: string): Promise<{ files: S
     .map((path) => path.slice(IMAGE_DIR.length + 1));
   const files = await Promise.all(
     sections.map(async (entry) => {
-      const blob = await api<{ content: string }>('GET', `/repos/${REPO}/git/blobs/${entry.sha}`);
-      return { id: entry.path.replace(/\.md$/, ''), text: decodeBase64(blob.content) };
+      return { id: entry.path.replace(/\.md$/, ''), text: await readBlob(api, entry.sha) };
     }),
   );
   return { files, images };
@@ -147,17 +169,21 @@ export async function loadState(api: GitHubApi): Promise<LoadedState> {
   if (!repo.permissions?.push) return { access: false, login };
   const pull = await openEditorPull(api);
   const commitSha = pull ? await branchSha(api, pull.head.ref) : await mainSha(api);
-  const treeSha = await sectionsTreeSha(api, commitSha);
-  const { files, images } = await readSections(api, treeSha);
+  const shas = await contentShas(api, commitSha);
+  const { files, images } = await readSections(api, shas.sections);
+  const registration = shas.registration ? await readBlob(api, shas.registration) : undefined;
   const pullRequest = pull ? { number: pull.number, url: pull.html_url } : undefined;
-  const base: Base = { commitSha, sectionsTreeSha: treeSha, pullRequest: pull && pullRequest ? { ...pullRequest, branch: pull.head.ref } : undefined };
-  return { access: true, login, base, files, images, pullRequest };
+  const base: Base = { commitSha, contentKey: keyOf(shas), pullRequest: pull && pullRequest ? { ...pullRequest, branch: pull.head.ref } : undefined };
+  return { access: true, login, base, files, images, pullRequest, registration };
 }
 
-/** Der aktuelle Stand von `main`, wenn dort die Abschnitte `treeSha` sind. Andere Änderungen (z. B. Code) stören nicht. */
-async function mainIfSections(api: GitHubApi, treeSha: string): Promise<string | undefined> {
+/**
+ * Der aktuelle Stand von `main`, wenn dort Abschnitte und Anmeldung dem Inhalt `key` entsprechen. Andere Änderungen
+ * (z. B. Code) stören nicht.
+ */
+async function mainIfContent(api: GitHubApi, key: string): Promise<string | undefined> {
   const head = await mainSha(api);
-  return (await sectionsTreeSha(api, head)) === treeSha ? head : undefined;
+  return (await contentKey(api, head)) === key ? head : undefined;
 }
 
 /** Zustand eines Pull Requests: noch offen, übernommen oder ohne Übernahme geschlossen. */
@@ -175,7 +201,7 @@ async function pullState(api: GitHubApi, number: number): Promise<'open' | 'merg
 async function parentAfterMerge(api: GitHubApi, base: Base): Promise<string | undefined> {
   if (!base.pullRequest || (await pullState(api, base.pullRequest.number)) !== 'merged') return undefined;
   if (await openEditorPull(api)) return undefined;
-  return mainIfSections(api, base.sectionsTreeSha);
+  return mainIfContent(api, base.contentKey);
 }
 
 /** Worauf die neue Änderung aufbaut, und ob sie in den offenen Pull Request aus `base` kommt. */
@@ -200,7 +226,7 @@ async function currentTarget(api: GitHubApi, base: Base): Promise<Target | undef
     return head === base.commitSha ? { parent: base.commitSha, intoOpenPull: true } : undefined;
   }
   if (pull) return undefined;
-  const parent = base.pullRequest ? await parentAfterMerge(api, base) : await mainIfSections(api, base.sectionsTreeSha);
+  const parent = base.pullRequest ? await parentAfterMerge(api, base) : await mainIfContent(api, base.contentKey);
   return parent ? { parent, intoOpenPull: false } : undefined;
 }
 
@@ -226,24 +252,31 @@ export function isSectionImagePath(path: string): boolean {
 }
 
 /**
- * Die Pfade, die weder Abschnitts-Datei noch Bild der Abschnitte sind. Ist die Liste leer, ändert ein Stand „nur
- * Texte“: Dann übernimmt GitHub ihn automatisch (#24) und lässt die Paketprüfung aus (#41, S6; `scripts/only-sections.ts`).
+ * Die Pfade, die weder Abschnitts-Datei noch Bild der Abschnitte noch die Datei der Anmeldung (#35) sind. Ist die
+ * Liste leer, ändert ein Stand „nur Texte“: Dann übernimmt GitHub ihn automatisch (#24) und lässt die Paketprüfung
+ * aus (#41, S6; `scripts/only-sections.ts`).
  */
 export function pathsOutsideSections(paths: string[]): string[] {
-  return paths.filter((path) => !isSectionPath(path) && !isSectionImagePath(path));
+  return paths.filter((path) => !isSectionPath(path) && !isSectionImagePath(path) && path !== REGISTRATION_PATH);
 }
 
+/** Ob ein Text an diesen Pfad geschrieben werden darf: in eine Abschnitts-Datei oder die Datei der Anmeldung (#35). */
+const isTextPath = (path: string) => isSectionPath(path) || path === REGISTRATION_PATH;
+
 /**
- * Lässt nur Abschnitts-Dateien (`isSectionPath`) und ihre Bilder (`isSectionImagePath`, #33) zu: Texte nur in
- * Abschnitts-Dateien, Bilder nur im Bilder-Ordner. So bleibt jeder Vorschlag einer, den die automatische Übernahme
- * als „nur Texte“ zählt (S14).
+ * Lässt nur Abschnitts-Dateien (`isSectionPath`), ihre Bilder (`isSectionImagePath`, #33) und die Datei der Anmeldung
+ * (#35) zu: Texte nur in Abschnitts-Dateien und der Anmeldung, Bilder nur im Bilder-Ordner. Die Anmeldung lässt sich
+ * ändern, aber nicht löschen, sonst bräche der Bau ab. So bleibt jeder Vorschlag einer, den die automatische
+ * Übernahme als „nur Texte“ zählt (S14).
  */
 function assertOnlySections(plan: ChangePlan) {
   const outside = [
-    ...plan.writes.filter(({ path, encoding }) => !(encoding === 'base64' ? isSectionImagePath(path) : isSectionPath(path))).map(({ path }) => path),
+    ...plan.writes.filter(({ path, encoding }) => !(encoding === 'base64' ? isSectionImagePath(path) : isTextPath(path))).map(({ path }) => path),
     ...plan.deletes.filter((path) => !isSectionPath(path) && !isSectionImagePath(path)),
   ];
-  if (outside.length > 0) throw new Error(`Der Bearbeitungsbereich ändert nur Abschnitte und ihre Bilder, nicht ${outside.join(', ')}.`);
+  if (outside.length > 0) {
+    throw new Error(`Der Bearbeitungsbereich ändert nur Abschnitte, ihre Bilder und die Anmeldung, nicht ${outside.join(', ')}.`);
+  }
 }
 
 /** Eintrag für den neuen Stand: Text direkt, Bilder vorher als eigene Datei (Blob) bei GitHub hochgeladen (#33). */
@@ -282,7 +315,7 @@ async function openPull(api: GitHubApi, commitSha: string, login: string): Promi
     body: [
       `Gespeichert im Bearbeitungsbereich \`/redaktion\` von ${login}. Weitere Änderungen dort kommen in diesen Pull Request.`,
       '',
-      'Ändert nur Texte und Bilder der Startseite (`src/content/sections/`). Sind alle Prüfungen grün, wird er automatisch übernommen und veröffentlicht (#24, `docs/betrieb.md`).',
+      'Ändert nur Texte und Bilder der Startseite (`src/content/sections/`) und die Anmeldung zur Fahrt (`src/content/registration.json`). Sind alle Prüfungen grün, wird er automatisch übernommen und veröffentlicht (#24, #35, `docs/betrieb.md`).',
     ].join('\n'),
   });
   return { number: pull.number, url: pull.html_url };
@@ -309,7 +342,7 @@ async function confirmPushed(api: GitHubApi, base: Base & { pullRequest: PullReq
   const saved: SaveResult = { status: 'saved', pullRequest: { number, url } };
   const state = await pullState(api, number);
   if (state === 'open') return saved;
-  if (state === 'merged' && (await mainIfSections(api, await sectionsTreeSha(api, commitSha)))) return saved;
+  if (state === 'merged' && (await mainIfContent(api, await contentKey(api, commitSha)))) return saved;
   return retryAfterMerge(api, base, plan, login);
 }
 

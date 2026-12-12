@@ -1,7 +1,8 @@
 /**
  * Oberfläche des Bearbeitungsbereichs /redaktion im Browser (SPT-02 Teil B, Issue #23): Anmeldung über GitHub,
- * Abschnitte bearbeiten und speichern, Bilder einfügen (#33). Die Regeln stehen in `editor.ts` und `images.ts`, das
- * Verkleinern der Bilder in `image-file.ts`, das Speichern in `github.ts`.
+ * Abschnitte bearbeiten und speichern, Bilder einfügen (#33), die Anmeldung zur Fahrt öffnen und schließen (#35). Die
+ * Regeln stehen in `editor.ts`, `images.ts` und `registration.ts`, das Verkleinern der Bilder in `image-file.ts`, das
+ * Speichern in `github.ts`.
  * Texte aus den Dateien kommen nur über `textContent` und `value` auf die Seite, nie als HTML (S18).
  * Die Anmeldung liegt nur im `sessionStorage` dieses Tabs; Cookies setzt die Seite nicht (NFA-03, Ausnahme für
  * /redaktion).
@@ -23,14 +24,16 @@ import {
 import { bulletLines, insertLink, wrapSelection, type Edit } from './formatting.ts';
 import { createApi, GitHubError, loadState, saveChanges, type LoadedState } from './github.ts';
 import { prepareImage, type PreparedImage } from './image-file.ts';
+import { h, markField } from './dom.ts';
 import { insertImage, newImageName } from './images.ts';
+import { registrationArea, type RegistrationArea } from './registration-area.ts';
+import { planRegistration, registrationFromFile } from './registration.ts';
 import { MAX_IMAGES_PER_SECTION, sectionImageNames } from '../section-images.ts';
 
 const TOKEN_KEY = 'redaktion-token';
 const STATE_KEY = 'redaktion-state';
 
 type Loaded = Extract<LoadedState, { access: true }>;
-type Props = Record<string, string | boolean | ((event: Event) => void)>;
 
 let root: HTMLElement;
 let loaded: Loaded | undefined;
@@ -42,6 +45,8 @@ let pendingImages = new Map<string, string>();
 let tooManyImages: string[] = [];
 /** Abschnitte mit einem Bild ohne Datei nach dem letzten Versuch zu speichern (Prüfung zu #33, Befund 1). */
 let imagesWithoutFile: string[] = [];
+/** Der Bereich „Anmeldung“ (#35) mit dem, was gerade in seinen Feldern steht. */
+let registration: RegistrationArea | undefined;
 
 // Wortlaut aus der Klärung von #25 (Protokoll, Frage 6 und Ergänzungen der KI).
 const TOO_MANY_IMAGES = `Höchstens ${MAX_IMAGES_PER_SECTION} Bilder je Abschnitt.`;
@@ -49,18 +54,6 @@ const UNUSABLE_IMAGE = 'Dieses Bild lässt sich nicht verwenden. Erlaubt sind Fo
 const NO_PERSON = 'Auf diesem Bild ist keine Person zu erkennen.';
 // Wortlaut von Sebastian, Issue #33, Kommentar „Frage beim Umsetzen (06.12.2026)“.
 const IMAGE_WITHOUT_FILE = 'Ein Bild in diesem Text fehlt. Bitte die Zeile mit dem Bild löschen und das Foto mit „Bild“ neu einfügen.';
-
-/** Baut ein Element; Texte immer als Text, nie als HTML. */
-function h(tag: string, props: Props = {}, ...children: (Node | string | false | undefined)[]): HTMLElement {
-  const element = document.createElement(tag);
-  for (const [name, value] of Object.entries(props)) {
-    if (typeof value === 'function') element.addEventListener(name, value);
-    else if (typeof value === 'boolean') element.toggleAttribute(name, value);
-    else element.setAttribute(name, value);
-  }
-  for (const child of children) if (child) element.append(child);
-  return element;
-}
 
 function show(...children: (Node | string | false | undefined)[]) {
   root.replaceChildren(...children.filter((child): child is Node | string => Boolean(child)));
@@ -81,9 +74,17 @@ function showLogin(message?: string) {
 
 const imageFiles = (): ImageFiles => ({ existing: loaded?.images ?? [], pending: pendingImages });
 
+/** Alles, was „Speichern“ schreiben würde: Abschnitte, Bilder und die Anmeldung (#35) in einem Vorschlag. */
+function fullPlan(state: Loaded) {
+  const plan = planChanges(sections, state.files, imageFiles());
+  if (!registration) return plan;
+  const extra = planRegistration(registration.value, sections, state.files, state.registration);
+  return { writes: [...plan.writes, ...extra.writes], deletes: [...plan.deletes, ...extra.deletes] };
+}
+
 const hasUnsavedChanges = () => {
   if (!loaded) return false;
-  const plan = planChanges(sections, loaded.files, imageFiles());
+  const plan = fullPlan(loaded);
   return plan.writes.length > 0 || plan.deletes.length > 0;
 };
 
@@ -122,6 +123,7 @@ async function openEditor(message?: string) {
     if (!state.access) return showNoAccess(state.login);
     loaded = state;
     sections = sectionsFromFiles(state.files);
+    registration = registrationArea(registrationFromFile(state.registration, sections));
     missing = [];
     tooManyImages = [];
     imagesWithoutFile = [];
@@ -149,21 +151,6 @@ function showNoAccess(login: string) {
 const fieldId = (key: string, field: string) => `${key}-${field}`;
 const isMissing = (key: string, field: MissingField['field']) => missing.some((entry) => entry.key === key && entry.field === field);
 
-/**
- * Markiert ein Feld mit einem Hinweis darunter, z. B. „Bitte ausfüllen“ (S13), „Höchstens 3 Bilder je Abschnitt.“
- * (#33, S7) oder „Bitte bestätigen“ (#33, S6); ohne `hint` ist das Feld wieder in Ordnung.
- */
-function markField(input: HTMLElement, hintId: string, hint?: string) {
-  if (hint) input.setAttribute('aria-invalid', 'true');
-  else input.removeAttribute('aria-invalid');
-  // Nur im eigenen Abschnitt oder Bereich „Bild einfügen“ suchen: Beim Neuzeichnen hängt das Feld noch nicht im Dokument.
-  (input.closest('fieldset, li') ?? input.parentElement)?.querySelector(`#${CSS.escape(hintId)}`)?.remove();
-  if (hint) {
-    input.setAttribute('aria-describedby', hintId);
-    (input.closest('label') ?? input).after(h('p', { id: hintId, class: 'field-hint' }, hint));
-  } else input.removeAttribute('aria-describedby');
-}
-
 /** Der Hinweis zu einem Feld eines Abschnitts nach dem letzten Versuch zu speichern, oder keiner. */
 function fieldHint(section: EditorSection, field: MissingField['field']) {
   if (isMissing(section.key, field)) return 'Bitte ausfüllen';
@@ -188,6 +175,8 @@ function onFieldInput(section: EditorSection, field: MissingField['field']) {
     const hadHint = fieldHint(section, field);
     if (input.value.trim()) missing = missing.filter((entry) => !(entry.key === section.key && entry.field === field));
     if (field === 'body') refreshImageHints(section);
+    // Die Wahl des Abschnitts in „Anmeldung“ zeigt Überschriften; eine neue soll dort gleich erscheinen (#35).
+    else registration?.showSections(sections);
     if (hadHint !== fieldHint(section, field)) markSectionField(input, section, field);
   };
 }
@@ -350,6 +339,7 @@ function renderEditor(message?: string) {
     h('p', { class: 'note' }, `Gestaltung im Text: **fett**, _kursiv_, [Linktext](https://…). Zeilen mit „- “ am Anfang werden zur Aufzählung, eine leere Zeile beginnt einen neuen Absatz. „Bild“ fügt ein Foto ohne erkennbare Personen ein, höchstens ${MAX_IMAGES_PER_SECTION} je Abschnitt; nimmst du es aus dem Text, wird es beim Speichern gelöscht.`),
     h('ol', { 'aria-label': 'Abschnitte', class: 'cards' }, ...sections.map(card)),
     h('p', { class: 'actions' }, h('button', { type: 'button', class: 'secondary', click: () => update(addSection(sections)) }, 'Neuer Abschnitt')),
+    registration?.render(sections),
     h('p', { class: 'actions' }, h('button', { type: 'button', id: 'speichern', click: save }, 'Speichern')),
     h('p', { role: 'status', id: 'meldung' }, message ?? ''),
     h('div', { role: 'alert', id: 'warnung' }),
@@ -376,30 +366,42 @@ function saveFailedMessage(error: unknown) {
   return 'Speichern hat nicht geklappt. Deine Eingaben sind noch da; bitte gleich noch einmal versuchen.';
 }
 
-/**
- * Ob alle Pflichtfelder gefüllt (S13), nirgends mehr als 3 Bilder (#33, S7) und zu jedem Bild eine Datei da ist
- * (Prüfung zu #33, Befund 1); sonst markiert es die Felder und nennt den ersten Grund.
- */
-function readyToSave(): boolean {
+const FILL_MARKED = 'Bitte die markierten Felder ausfüllen.';
+
+/** Der erste Grund, warum sich die Abschnitte nicht speichern lassen, mit dem Feld dazu; markiert alle Felder. */
+function sectionProblem(): { reason: string; focusId: string } | undefined {
   missing = findMissing(sections);
   tooManyImages = sectionsOverImageLimit(sections);
   imagesWithoutFile = sectionsWithMissingImages(sections, imageFiles());
+  if (missing[0]) return { reason: FILL_MARKED, focusId: fieldId(missing[0].key, missing[0].field) };
   const imageProblem = tooManyImages[0] ?? imagesWithoutFile[0];
-  const first = missing[0] ?? (imageProblem ? { key: imageProblem, field: 'body' } : undefined);
+  if (!imageProblem) return undefined;
+  return { reason: tooManyImages.length > 0 ? TOO_MANY_IMAGES : IMAGE_WITHOUT_FILE, focusId: fieldId(imageProblem, 'body') };
+}
+
+/**
+ * Ob alle Pflichtfelder gefüllt (S13), nirgends mehr als 3 Bilder (#33, S7), zu jedem Bild eine Datei da ist
+ * (Prüfung zu #33, Befund 1) und die offene Anmeldung vollständig ist (#35); sonst markiert es die Felder, setzt die
+ * Schreibmarke ins erste und nennt den ersten Grund.
+ */
+function readyToSave(): boolean {
+  const problem = sectionProblem();
+  const registrationMissing = registration?.check(sections) ?? [];
+  const first =
+    problem ?? (registration && registrationMissing[0] ? { reason: FILL_MARKED, focusId: registration.fieldId(registrationMissing[0]) } : undefined);
   if (!first) return true;
-  const reason = missing.length > 0 ? 'Bitte die markierten Felder ausfüllen.' : tooManyImages.length > 0 ? TOO_MANY_IMAGES : IMAGE_WITHOUT_FILE;
-  renderEditor(reason);
-  document.getElementById(fieldId(first.key, first.field))?.focus();
+  renderEditor(first.reason);
+  document.getElementById(first.focusId)?.focus();
   return false;
 }
 
 /**
- * Prüft die Pflichtfelder (S13) und die Zahl der Bilder (#33, S7) und speichert Texte und Bilder zusammen über einen
- * Pull Request; bei veraltetem Stand ein Hinweis (S15).
+ * Prüft die Pflichtfelder (S13, #35) und die Zahl der Bilder (#33, S7) und speichert Texte, Bilder und die Anmeldung
+ * zusammen über einen Pull Request; bei veraltetem Stand ein Hinweis (S15).
  */
 async function save() {
   if (!loaded || !readyToSave()) return;
-  const plan = planChanges(sections, loaded.files, imageFiles());
+  const plan = fullPlan(loaded);
   if (plan.writes.length === 0 && plan.deletes.length === 0) return setMessage('Es gibt nichts zu speichern.');
   const button = document.getElementById('speichern') as HTMLButtonElement | null;
   if (button) button.disabled = true;

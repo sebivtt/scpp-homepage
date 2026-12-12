@@ -219,6 +219,38 @@ describe('Andere Dateiarten und andere Ordner warten weiter auf Sebastian (S14 a
   });
 });
 
+// Issue #35 (Teil B von #8), Szenarien S5 und S6 aus #8: Die Anmeldung zur Fahrt öffnen und schließen geht wie reine
+// Texte nach grünen Prüfungen von selbst online. Zählt nur genau die Datei mit ihren Einstellungen.
+describe('Die Anmeldung öffnen und schließen geht ebenso ohne Zutun online (#35, S5, S6)', () => {
+  const registrationFile = (status = 'modified'): PullFile => ({ filename: 'src/content/registration.json', status });
+
+  it('S5, S6: Dirks Vorschlag ändert nur die Anmeldung und wird übernommen und veröffentlicht', async () => {
+    const github = fakeGitHub({ files: [registrationFile()] });
+    assert.deepEqual(await autoMerge(github.api, checksRun()), { status: 'merged', number: 31 });
+    assert.ok(github.writes().some((call) => call.endsWith('/dispatches')));
+  });
+
+  it('S5: Anmeldung, neuer Abschnitt der Fahrt und ein Bild zusammen werden übernommen', async () => {
+    const github = fakeGitHub({ files: [registrationFile(), sectionFile('fahrt-2028.md', 'added'), sectionFile('bilder/panorama.jpg', 'added')] });
+    assert.equal((await autoMerge(github.api, checksRun())).status, 'merged');
+  });
+
+  it('andere Dateien neben den Abschnitten warten weiter auf Sebastian', async () => {
+    for (const files of [
+      [{ filename: 'src/content/andere.json', status: 'added' }],
+      [{ filename: 'src/content.config.ts', status: 'modified' }],
+      [sectionFile('registration.json', 'added')],
+      [{ filename: 'registration.json', status: 'added' }],
+      [{ filename: 'src/content/registration.json.bak', status: 'added' }],
+      [{ filename: 'src/content/registration.json', status: 'renamed', previous_filename: 'src/lib/registration/settings.ts' }],
+    ]) {
+      const github = fakeGitHub({ files: [registrationFile(), ...files] });
+      assert.equal((await autoMerge(github.api, checksRun())).status, 'skipped', JSON.stringify(files));
+      assert.deepEqual(github.writes(), []);
+    }
+  });
+});
+
 describe('Nur fertige, grüne Pull Requests aus dem Bearbeitungsbereich', () => {
   it('S14: fällt eine Prüfung durch, geht nichts online und der Pull Request bleibt offen', async () => {
     const github = fakeGitHub();

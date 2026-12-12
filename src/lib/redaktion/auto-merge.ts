@@ -2,8 +2,9 @@
  * Automatische Übernahme von Textänderungen aus dem Bearbeitungsbereich (SPT-02 Teil C, Issue #24).
  * Läuft auf GitHub im Ablauf „Automatisch übernehmen“, sobald die Prüfungen eines Pull Requests fertig sind
  * (`.github/workflows/automatisch-uebernehmen.yml`, `scripts/auto-merge.ts`). Übernommen wird nur ein Pull Request
- * aus `/redaktion`, der ausschließlich Abschnitte und ihre Bilder ändert und für genau diesen Stand grüne Prüfungen hat;
- * alles andere wartet auf Sebastian (S12, S14). Warum so: `docs/entscheidungen.md`, Einträge zu #24 und #32.
+ * aus `/redaktion`, der ausschließlich Abschnitte, ihre Bilder und die Anmeldung zur Fahrt (#35) ändert und für genau
+ * diesen Stand grüne Prüfungen hat; alles andere wartet auf Sebastian (S12, S14). Warum so: `docs/entscheidungen.md`,
+ * Einträge zu #24, #32 und #35.
  */
 import { BRANCH_PREFIX, GitHubError, pathsOutsideSections, REPO, type GitHubApi } from './github.ts';
 
@@ -91,8 +92,8 @@ async function pullProblem(api: GitHubApi, pull: PullJson | undefined, run: Chec
 }
 
 /**
- * Übernimmt den Pull Request eines grünen Prüflaufs, wenn er aus `/redaktion` kommt und nur Abschnitte und ihre Bilder
- * ändert, und startet danach die Prüfungen auf `main`; nach denen veröffentlicht der Ablauf „Veröffentlichen“. Das Starten ist
+ * Übernimmt den Pull Request eines grünen Prüflaufs, wenn er aus `/redaktion` kommt und nur Abschnitte, ihre Bilder
+ * und die Anmeldung zur Fahrt (#35) ändert, und startet danach die Prüfungen auf `main`; nach denen veröffentlicht der Ablauf „Veröffentlichen“. Das Starten ist
  * nötig, weil GitHub nach einer Übernahme durch einen Ablauf von selbst keine weiteren Abläufe startet.
  * Übernommen wird genau der geprüfte Stand; ist der Zweig inzwischen weiter, lehnt GitHub ab, und der Lauf für den
  * neuen Stand entscheidet. Andere Ablehnungen (z. B. durch den Zweigschutz) werfen, damit der Lauf rot endet.

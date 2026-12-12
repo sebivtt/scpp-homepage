@@ -1,8 +1,8 @@
 ---
 /**
- * Bearbeitungsbereich für die Abschnitte der Startseite (SPT-02 Teil B, Issue #23). Ohne JavaScript steht hier nur der
- * Hinweis (S19); alles andere baut `src/lib/redaktion/app.ts` nach der Anmeldung über GitHub im Browser auf. Das
- * Skript kommt mit der Seite von der eigenen Adresse, nicht von einem fremden Server (NFA-03).
+ * Bearbeitungsbereich für die Abschnitte der Startseite (SPT-02 Teil B, Issue #23) und die Anmeldung zur Fahrt (#35).
+ * Ohne JavaScript steht hier nur der Hinweis (S19); alles andere baut `src/lib/redaktion/app.ts` nach der Anmeldung
+ * über GitHub im Browser auf. Das Skript kommt mit der Seite von der eigenen Adresse, nicht von einem fremden Server (NFA-03).
  */
 import Base from '../layouts/Base.astro';
 ---
@@ -29,6 +29,7 @@ import Base from '../layouts/Base.astro';
     font-weight: 600;
   }
   .redaktion input,
+  .redaktion select,
   .redaktion textarea {
     box-sizing: border-box;
     width: 100%;
@@ -43,6 +44,23 @@ import Base from '../layouts/Base.astro';
   }
   .redaktion textarea {
     resize: vertical;
+  }
+  /* Datumsfeld und Auswahl so hoch wie ein Textfeld; ein leeres Datumsfeld fiele in Safari sonst zusammen (#35). */
+  .redaktion input[type='date'],
+  .redaktion select {
+    min-height: calc(1.5em + 2 * var(--space-xs) + 2px);
+  }
+  /* Bereich „Anmeldung“ (#35): ein Kasten wie ein Abschnitt, zwischen den Abschnitten und „Speichern“. */
+  .redaktion .registration-panel {
+    min-width: 0;
+    margin: var(--space-m) 0;
+    padding: var(--space-xs) var(--space-s) var(--space-s);
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+  }
+  .redaktion .registration-panel legend {
+    padding: 0 var(--space-xs);
+    font-weight: 600;
   }
   /* „Bild einfügen“ (#33): ein eigener Kasten zwischen den Knöpfen und dem Text. */
   .redaktion .image-panel {

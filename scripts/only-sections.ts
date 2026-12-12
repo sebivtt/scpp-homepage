@@ -1,6 +1,6 @@
 /**
- * Ob ein Stand nur Abschnitte der Startseite und ihre Bilder ändert (Issue #41, S6 und S7), für die Prüfungen auf GitHub
- * (`.github/workflows/pruefungen.yml`). Liest die geänderten Dateien zeilenweise (aus `git diff --name-only`) und
+ * Ob ein Stand nur Abschnitte der Startseite, ihre Bilder und die Anmeldung zur Fahrt (#35) ändert (Issue #41, S6 und
+ * S7), für die Prüfungen auf GitHub (`.github/workflows/pruefungen.yml`). Liest die geänderten Dateien zeilenweise (aus `git diff --name-only`) und
  * schreibt `only_sections=true` oder `only_sections=false` in der Form, die GitHub als Ergebnis eines Schritts liest.
  * Ohne Dateien gilt „nein“, damit im Zweifel alle Prüfungen laufen. Die Regel selbst steht in
  * `src/lib/redaktion/github.ts` (`pathsOutsideSections`), dieselbe wie bei der automatischen Übernahme (#24).
