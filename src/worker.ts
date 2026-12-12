@@ -1,19 +1,28 @@
 // Kleines Programm bei Cloudflare vor den Dateien der Seite (Issue #2, NFA-01).
 // Es leitet www auf die Hauptadresse um, damit die Seite nur eine Adresse hat, übernimmt für den
-// Bearbeitungsbereich /redaktion den Teil der Anmeldung über GitHub, der einen geheimen Schlüssel braucht (#23), und
-// die Anmeldung zur Fahrt mit Mail-Bestätigung (#34, src/lib/registration/handler.ts).
+// Bearbeitungsbereich /redaktion den Teil der Anmeldung über GitHub, der einen geheimen Schlüssel braucht (#23), lädt
+// und speichert dort mit dem Zugang der GitHub App für alle auf der Liste (#43, src/lib/redaktion/editor-server.ts) und
+// nimmt die Anmeldung zur Fahrt mit Mail-Bestätigung (#34, src/lib/registration/handler.ts).
 // Alles andere liefern die gebauten Dateien aus. So steht beides im Repo statt als Einstellung bei Cloudflare.
 
+import { createEditorServer, type EditorEnv } from './lib/redaktion/editor-server.ts';
 import { createRegistration, type RegistrationEnv, type RegistrationOptions } from './lib/registration/handler.ts';
 
 /**
  * Was Cloudflare dem Programm mitgibt: die gebauten Dateien als `ASSETS` (wrangler.jsonc), Speicher und Schlüssel für
  * die Anmeldung zur Fahrt (RegistrationEnv, docs/betrieb.md, Schritt F) und, sobald Sebastian die Anmeldung in
- * /redaktion eingerichtet hat, Kennung und geheimen Schlüssel der GitHub App (docs/betrieb.md, Schritt D).
+ * /redaktion eingerichtet hat, Kennung, geheimen Schlüssel und privaten Schlüssel der GitHub App sowie die Liste der
+ * Mitpflegenden (EditorEnv, docs/betrieb.md, Schritt D und „Eine Person freischalten“).
  */
-interface Env extends RegistrationEnv {
+interface Env extends RegistrationEnv, EditorEnv {
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
+}
+
+/** Wie das Programm gebaut wird; Tests ersetzen die Uhr, die Anmeldung zur Fahrt und den Weg zu GitHub. */
+export interface WorkerOptions extends RegistrationOptions {
+  /** Anfragen von /redaktion an GitHub (#43); im Betrieb das normale `fetch`. */
+  editorFetch?: typeof fetch;
 }
 
 const WWW_PREFIX = 'www.';
@@ -57,15 +66,16 @@ async function exchangeCode(request: Request, url: URL, env: Env): Promise<Respo
 }
 
 /**
- * Baut das Programm. Tests geben eigene Einstellungen der Anmeldung und eine feste Uhrzeit mit; im Betrieb gelten
- * `src/content/registration.json` und die echte Uhrzeit.
+ * Baut das Programm. Tests geben eigene Einstellungen der Anmeldung, eine feste Uhrzeit und ein nachgebautes GitHub
+ * mit; im Betrieb gelten `src/content/registration.json`, die echte Uhrzeit und das echte GitHub.
  */
-export function createWorker(options: RegistrationOptions = {}) {
+export function createWorker(options: WorkerOptions = {}) {
   const handleRegistration = createRegistration(options);
+  const handleEditor = createEditorServer(options.editorFetch ?? ((input, init) => fetch(input, init)));
   return {
     /**
-     * Leitet www dauerhaft auf die verschlüsselte Hauptadresse um, übernimmt die Anmeldung für /redaktion und die
-     * Anmeldung zur Fahrt (#34); sonst die Seite.
+     * Leitet www dauerhaft auf die verschlüsselte Hauptadresse um, übernimmt Anmeldung, Laden und Speichern für
+     * /redaktion (#23, #43) und die Anmeldung zur Fahrt (#34); sonst die Seite.
      */
     async fetch(request: Request, env: Env): Promise<Response> {
       const url = new URL(request.url);
@@ -77,6 +87,8 @@ export function createWorker(options: RegistrationOptions = {}) {
       }
       if (url.pathname === '/redaktion/anmelden' && request.method === 'GET') return startLogin(url, env);
       if (url.pathname === '/redaktion/token' && request.method === 'POST') return exchangeCode(request, url, env);
+      const editor = await handleEditor(request, url, env);
+      if (editor) return editor;
       return (await handleRegistration(request, url, env)) ?? env.ASSETS.fetch(request);
     },
   };

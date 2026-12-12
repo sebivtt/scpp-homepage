@@ -12,7 +12,7 @@ import {
   sectionsWithMissingImages,
   type SectionFileEntry,
 } from '../../src/lib/redaktion/editor.ts';
-import { createApi, isSectionImagePath, isSectionPath, loadState, saveChanges } from '../../src/lib/redaktion/github.ts';
+import { createApi, isSectionImagePath, isSectionPath, saveChanges } from '../../src/lib/redaktion/github.ts';
 import { loadAs } from '../support/load-state.ts';
 import { insertImage, newImageName, scaledSize, uploadKind } from '../../src/lib/redaktion/images.ts';
 import { sectionImageNames } from '../../src/lib/section-images.ts';

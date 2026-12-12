@@ -4,7 +4,8 @@
  * Hinweise, wo die Fassung von der Seite den offenen Vorschlag ersetzt hat (#42), Rückfrage vor dem Löschen und Anzeige
  * beim Vorbereiten eines Fotos (#46). Die Regeln stehen in `editor.ts`,
  * `images.ts` und `registration.ts`, das Verkleinern der Bilder in `image-file.ts`, das Laden und Speichern in
- * `github.ts`, das Zusammenführen mit `main` in `proposal-merge.ts`.
+ * `github.ts`, das Zusammenführen mit `main` in `proposal-merge.ts`. Laden und Speichern laufen seit #43 über das
+ * Programm bei Cloudflare (`editor-client.ts`), das auch prüft, wer bearbeiten darf.
  * Texte aus den Dateien kommen nur über `textContent` und `value` auf die Seite, nie als HTML (S18).
  * Die Anmeldung liegt nur im `sessionStorage` dieses Tabs; Cookies setzt die Seite nicht (NFA-03, Ausnahme für
  * /redaktion).
@@ -24,7 +25,8 @@ import {
   type MissingField,
 } from './editor.ts';
 import { bulletLines, insertLink, wrapSelection, type Edit } from './formatting.ts';
-import { createApi, GitHubError, loadState, saveChanges, type LoadedState } from './github.ts';
+import { loadEditor, notUnlockedMessage, NotUnlockedError, saveEditor } from './editor-client.ts';
+import { GitHubError, type EditorState } from './github.ts';
 import { prepareImage, type PreparedImage } from './image-file.ts';
 import { h, markField } from './dom.ts';
 import { symbolButton, type ButtonSymbol } from './icons.ts';
@@ -35,9 +37,11 @@ import { planRegistration, registrationFromFile } from './registration.ts';
 import { MAX_IMAGES_PER_SECTION, sectionImageNames } from '../section-images.ts';
 
 const TOKEN_KEY = 'redaktion-token';
+/** Fehlen bei Cloudflare die Angaben der GitHub App (`docs/betrieb.md`, Schritt D), beim Anmelden wie beim Laden (#43). */
+const SETUP_MISSING = 'Die Anmeldung ist noch nicht eingerichtet. Sebastian richtet sie einmalig ein.';
 const STATE_KEY = 'redaktion-state';
 
-type Loaded = Extract<LoadedState, { access: true }>;
+type Loaded = EditorState;
 
 let root: HTMLElement;
 let loaded: Loaded | undefined;
@@ -130,8 +134,7 @@ async function openEditor(message?: string) {
   if (!token) return showLogin();
   show(h('p', {}, 'Lade die Abschnitte …'));
   try {
-    const state = await loadState(createApi(token));
-    if (!state.access) return showNoAccess(state.login);
+    const state = await loadEditor(token);
     loaded = state;
     sections = sectionsFromFiles(state.files);
     registration = registrationArea(registrationFromFile(state.registration, sections));
@@ -141,6 +144,10 @@ async function openEditor(message?: string) {
     pendingImages = new Map();
     renderEditor(message);
   } catch (error) {
+    if (error instanceof NotUnlockedError) return showNoAccess(error.login);
+    if (error instanceof GitHubError && error.status === 503) {
+      return show(h('p', { role: 'alert', class: 'hint' }, SETUP_MISSING), h('p', {}, logoutButton()));
+    }
     if (error instanceof GitHubError && error.status === 401) {
       sessionStorage.removeItem(TOKEN_KEY);
       return showLogin('Die Anmeldung ist abgelaufen. Bitte neu anmelden.');
@@ -152,11 +159,9 @@ async function openEditor(message?: string) {
   }
 }
 
+/** Für alle, die nicht auf der Liste stehen (#43, S2): die Meldung statt der Texte. */
 function showNoAccess(login: string) {
-  show(
-    h('p', { role: 'alert', class: 'hint' }, `Dein GitHub-Konto „${login}“ hat keinen Zugriff auf den Bearbeitungsbereich. Freischalten kann Sebastian.`),
-    h('p', {}, logoutButton()),
-  );
+  show(h('p', { role: 'alert', class: 'hint' }, notUnlockedMessage(login)), h('p', {}, logoutButton()));
 }
 
 const fieldId = (key: string, field: string) => `${key}-${field}`;
@@ -446,8 +451,12 @@ function showConflict() {
   );
 }
 
-/** Meldung, wenn Speichern scheitert. Nach 8 Stunden läuft der Zugang ab; dann hilft nur neu anmelden (Befund 2). */
+/**
+ * Meldung, wenn Speichern scheitert. Nach 8 Stunden läuft der Zugang ab; dann hilft nur neu anmelden (Befund 2). Wer
+ * inzwischen von der Liste genommen wurde, sieht die Meldung dazu; die Eingaben bleiben stehen (#43, S5).
+ */
 function saveFailedMessage(error: unknown) {
+  if (error instanceof NotUnlockedError) return notUnlockedMessage(error.login);
   if (error instanceof GitHubError && error.status === 401) {
     return 'Die Anmeldung ist abgelaufen. Deine Eingaben sind noch da: Kopiere, was du behalten willst, melde dich ab und wieder an und füge es dann ein.';
   }
@@ -496,7 +505,7 @@ async function save() {
   refreshSaveButton();
   setMessage('Speichere …');
   try {
-    const result = await saveChanges(createApi(sessionStorage.getItem(TOKEN_KEY) ?? ''), loaded.base, plan, loaded.login);
+    const result = await saveEditor(sessionStorage.getItem(TOKEN_KEY) ?? '', loaded.base, plan);
     if (result.status === 'conflict') {
       setMessage('');
       return showConflict();
@@ -533,7 +542,7 @@ export async function start(element: HTMLElement) {
     if (!token) return showLogin('Die Anmeldung hat nicht geklappt. Bitte noch einmal versuchen.');
   } else if (params.get('fehler') === 'einrichtung') {
     history.replaceState(null, '', '/redaktion');
-    return showLogin('Die Anmeldung ist noch nicht eingerichtet. Sebastian richtet sie einmalig ein.');
+    return showLogin(SETUP_MISSING);
   }
   await openEditor();
 }

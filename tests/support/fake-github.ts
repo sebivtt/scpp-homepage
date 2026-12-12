@@ -266,6 +266,9 @@ export function createFakeGitHub(
     };
   }
 
+  /** Wem ein Zugang gehört: der App, einer erfundenen Person oder, abgelaufen oder unbekannt, niemandem. */
+  const userFor = (token: string) => (token === APP_TOKEN ? APP_USER : expired.has(token) ? undefined : USERS[token]);
+
   /** Beantwortet eine Anfrage an `https://api.github.com` wie GitHub, soweit nachgebaut. */
   async function handle(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -275,13 +278,19 @@ export function createFakeGitHub(
     const token = (request.headers.get('authorization') ?? '').replace(/^Bearer /, '');
     const app = await appLogin(request, url, token);
     if (app) return app;
-    const user = token === APP_TOKEN ? APP_USER : expired.has(token) ? undefined : USERS[token];
+    const user = userFor(token);
     if (!user) return json(401, { message: 'Bad credentials' });
     // Wie beim echten GitHub: Der Zugang einer App gehört keiner Person, nach ihr fragen geht nicht.
     if (user === APP_USER && url.pathname === '/user') return json(403, { message: 'Resource not accessible by integration' });
-    const body = request.method === 'GET' ? {} : ((await request.json()) as Record<string, unknown>);
-    if (request.method !== 'GET') writes.push(`${user.login} ${request.method} ${url.pathname}`);
-    if (request.method !== 'GET' && !user.push) return json(404, { message: 'Not Found' });
+    return answerFor(request, url, user);
+  }
+
+  /** Beantwortet eine Anfrage einer bekannten Person oder der App über die nachgebauten Wege. */
+  async function answerFor(request: Request, url: URL, user: { login: string; push: boolean }): Promise<Response> {
+    const writing = request.method !== 'GET';
+    const body = writing ? ((await request.json()) as Record<string, unknown>) : {};
+    if (writing) writes.push(`${user.login} ${request.method} ${url.pathname}`);
+    if (writing && !user.push) return json(404, { message: 'Not Found' });
     for (const [method, pattern, answer] of routes) {
       const match = url.pathname.match(pattern);
       if (method === request.method && match) return answer(match, body, user, url);

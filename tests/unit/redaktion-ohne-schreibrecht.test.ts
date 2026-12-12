@@ -243,8 +243,7 @@ describe('Speichern ohne Schreibrecht über das Programm bei Cloudflare (#43)', 
   });
 
   it('fehlt der Schlüssel der App bei Cloudflare, meldet das Programm „nicht eingerichtet“ statt zu scheitern', async () => {
-    const { GITHUB_APP_PRIVATE_KEY: _unused, ...withoutKey } = settings();
-    const response = await program(createFakeGitHub(repoFiles())).load('token-sebastian', withoutKey as Settings);
+    const response = await program(createFakeGitHub(repoFiles())).load('token-sebastian', settings(undefined, ''));
     assert.equal(response.status, 503);
   });
 });
