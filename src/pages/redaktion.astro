@@ -151,6 +151,37 @@ import Base from '../layouts/Base.astro';
     padding: 0.25rem var(--space-xs);
     font-size: 0.9rem;
   }
+  /* Symbole auf den Knöpfen (#46, Anmerkung aus der Vorschau): auf dem Handy statt der Wörter, damit jede Reihe in eine
+     Zeile passt; am Rechner die Wörter. Vorgelesen wird immer das Wort. */
+  .redaktion .icon {
+    display: none;
+  }
+  .redaktion svg.icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.25;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .redaktion .icon-bold {
+    font-size: 1.15rem;
+    font-weight: 800;
+  }
+  .redaktion .icon-italic {
+    font-family: var(--font-heading);
+    font-size: 1.25rem;
+    font-style: italic;
+  }
+  @media (max-width: 40rem) {
+    .redaktion .icon {
+      display: block;
+    }
+    .redaktion .button-label {
+      display: none;
+    }
+  }
   /* „Löschen“ rückt von „Nach oben“ und „Nach unten“ ab, damit der Daumen nicht danebentippt (#46). */
   .redaktion button.delete {
     margin-inline-start: auto;

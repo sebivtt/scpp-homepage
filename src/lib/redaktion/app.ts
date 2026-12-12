@@ -27,6 +27,7 @@ import { bulletLines, insertLink, wrapSelection, type Edit } from './formatting.
 import { createApi, GitHubError, loadState, saveChanges, type LoadedState } from './github.ts';
 import { prepareImage, type PreparedImage } from './image-file.ts';
 import { h, markField } from './dom.ts';
+import { symbolButton, type ButtonSymbol } from './icons.ts';
 import { insertImage, newImageName } from './images.ts';
 import { detachedNotice, noticeCopy, noticeHint } from './proposal-notices.ts';
 import { registrationArea, type RegistrationArea } from './registration-area.ts';
@@ -191,8 +192,8 @@ function onFieldInput(section: EditorSection, field: MissingField['field']) {
   };
 }
 
-function formatButton(label: string, textarea: () => HTMLTextAreaElement, section: EditorSection, apply: (edit: Edit) => Edit) {
-  return h('button', {
+function formatButton(label: string, symbol: ButtonSymbol, textarea: () => HTMLTextAreaElement, section: EditorSection, apply: (edit: Edit) => Edit) {
+  return symbolButton(label, symbol, {
     type: 'button',
     class: 'secondary small',
     click: () => {
@@ -204,7 +205,7 @@ function formatButton(label: string, textarea: () => HTMLTextAreaElement, sectio
       field.setSelectionRange(result.start, result.end);
       field.dispatchEvent(new Event('input'));
     },
-  }, label);
+  });
 }
 
 function toolbar(section: EditorSection) {
@@ -212,11 +213,11 @@ function toolbar(section: EditorSection) {
   return h(
     'div',
     { role: 'toolbar', 'aria-label': 'Gestaltung', class: 'toolbar' },
-    formatButton('Fett', textarea, section, (edit) => wrapSelection(edit, '**', 'fett')),
-    formatButton('Kursiv', textarea, section, (edit) => wrapSelection(edit, '_', 'kursiv')),
-    formatButton('Link', textarea, section, insertLink),
-    formatButton('Aufzählung', textarea, section, bulletLines),
-    h('button', { type: 'button', class: 'secondary small', click: () => openImagePanel(section) }, 'Bild'),
+    formatButton('Fett', 'bold', textarea, section, (edit) => wrapSelection(edit, '**', 'fett')),
+    formatButton('Kursiv', 'italic', textarea, section, (edit) => wrapSelection(edit, '_', 'kursiv')),
+    formatButton('Link', 'link', textarea, section, insertLink),
+    formatButton('Aufzählung', 'list', textarea, section, bulletLines),
+    symbolButton('Bild', 'image', { type: 'button', class: 'secondary small', click: () => openImagePanel(section) }),
   );
 }
 
@@ -353,8 +354,8 @@ function cardActions(section: EditorSection) {
   return h(
     'p',
     { class: 'actions' },
-    h('button', { type: 'button', class: 'secondary small', disabled: !canMove(sections, section.key, -1), click: () => update(moveSection(sections, section.key, -1)) }, 'Nach oben'),
-    h('button', { type: 'button', class: 'secondary small', disabled: !canMove(sections, section.key, 1), click: () => update(moveSection(sections, section.key, 1)) }, 'Nach unten'),
+    symbolButton('Nach oben', 'up', { type: 'button', class: 'secondary small', disabled: !canMove(sections, section.key, -1), click: () => update(moveSection(sections, section.key, -1)) }),
+    symbolButton('Nach unten', 'down', { type: 'button', class: 'secondary small', disabled: !canMove(sections, section.key, 1), click: () => update(moveSection(sections, section.key, 1)) }),
     h('button', { type: 'button', class: 'secondary small delete', click: () => deleteAfterAsking(section) }, 'Löschen'),
   );
 }
