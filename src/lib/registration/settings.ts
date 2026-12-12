@@ -16,8 +16,8 @@ export const SECTION_MISSING =
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** Prüft ein Datum der Form `2027-09-30` auf einen echten Kalendertag. */
-function isCalendarDate(value: string): boolean {
+/** Prüft ein Datum der Form `2027-09-30` auf einen echten Kalendertag; auch /redaktion nutzt das (#35). */
+export function isCalendarDate(value: string): boolean {
   const match = DATE.exec(value);
   if (!match) return false;
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));

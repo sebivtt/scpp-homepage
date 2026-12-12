@@ -5,6 +5,7 @@
  * sie ablehnt, steht in `src/lib/registration/settings.ts` (#34); hier gelten dieselben Pflichtangaben, damit nie ein
  * Vorschlag gespeichert wird, an dem der Bau scheitert.
  */
+import { isCalendarDate } from '../registration/settings.ts';
 import { sectionIds, type ChangePlan, type EditorSection, type SectionFileEntry } from './editor.ts';
 
 /** Datei mit den Einstellungen der Anmeldung im Repo; die einzige außerhalb der Abschnitte, die /redaktion schreibt. */
@@ -38,6 +39,12 @@ function readFile(text: string | undefined): Record<string, unknown> {
   }
 }
 
+/** Ob zwei gelesene Dateien dieselben Angaben haben, egal in welcher Reihenfolge. */
+function sameValues(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  const sorted = (value: Record<string, unknown>) => JSON.stringify(Object.entries(value).sort(([x], [y]) => x.localeCompare(y)));
+  return sorted(a) === sorted(b);
+}
+
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
 /**
@@ -48,12 +55,6 @@ export function registrationFromFile(fileText: string | undefined, sections: Edi
   const raw = readFile(fileText);
   const section = sections.find((entry) => entry.id !== undefined && entry.id === raw.section);
   return { ...CLOSED, open: raw.open === true, trip: text(raw.trip), deadline: text(raw.deadline), section: section?.key ?? '' };
-}
-
-/** Prüft ein Datum der Form `2027-09-30` auf einen echten Kalendertag, wie der Bau es tut. */
-function isCalendarDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  return new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 }
 
 /**
@@ -96,7 +97,7 @@ export function planRegistration(
 ): ChangePlan {
   const sectionId = sectionIds(sections, files).get(registration.section);
   const content = writeRegistrationFile(registration, sectionId);
-  // Steht in der Datei dasselbe in anderer Schreibweise, bleibt sie unberührt.
-  const unchanged = original !== undefined && JSON.stringify(readFile(original)) === JSON.stringify(readFile(content));
+  // Steht in der Datei dasselbe in anderer Schreibweise oder Reihenfolge, bleibt sie unberührt (Prüfung, Befund 3).
+  const unchanged = original !== undefined && sameValues(readFile(original), readFile(content));
   return { writes: unchanged ? [] : [{ path: REGISTRATION_PATH, content }], deletes: [] };
 }
