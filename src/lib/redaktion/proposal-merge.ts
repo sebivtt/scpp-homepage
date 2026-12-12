@@ -9,6 +9,7 @@
 import { SECTIONS_DIR } from './editor.ts';
 // Ringbezug mit github.ts, der dort nur beim Aufruf zählt, nicht beim Laden: Die Regel für Abschnitts-Dateien steht so an einer Stelle.
 import { isSectionPath } from './github.ts';
+import { IMAGE_DIR, sectionImageNames } from '../section-images.ts';
 import { REGISTRATION_PATH } from './registration.ts';
 import { parseSectionFile, writeSectionFile, type SectionContent } from './section-file.ts';
 
@@ -30,6 +31,12 @@ export interface ProposalNotice {
 export interface MergedContent {
   files: Map<string, { sha: string } | { content: string }>;
   notices: ProposalNotice[];
+  /**
+   * Überschriften (oder „Anmeldung“, bei Bildern der Pfad) aller Dateien, die beide Seiten verschieden geändert haben,
+   * auch wenn sie sich einzeln zusammenführen ließen: Git sieht dort womöglich einen Konflikt, weil es Zeile für Zeile
+   * vergleicht (unabhängige Prüfung zu #42, Befund 2). Daran erkennt der Ablauf „Vorschlag prüfen“, wann er Bescheid gibt.
+   */
+  overlaps: string[];
 }
 
 /** Liest den Text einer Datei über ihre Kennung. */
@@ -145,6 +152,7 @@ async function mergeBoth(path: string, base: string | undefined, ours: string | 
 export async function mergeContent(base: ContentFiles, ours: ContentFiles, theirs: ContentFiles, read: ReadFile): Promise<MergedContent> {
   const files: MergedContent['files'] = new Map();
   const notices: ProposalNotice[] = [];
+  const overlaps: string[] = [];
   const keep = (path: string, sha: string | undefined) => sha !== undefined && files.set(path, { sha });
   for (const path of [...new Set([...base.keys(), ...ours.keys(), ...theirs.keys()])].sort()) {
     const [b, o, t] = [base.get(path), ours.get(path), theirs.get(path)];
@@ -156,11 +164,35 @@ export async function mergeContent(base: ContentFiles, ours: ContentFiles, their
     const content = await mergeBoth(path, b, o, t, read);
     if (content !== undefined) {
       files.set(path, { content });
+      overlaps.push(path === REGISTRATION_PATH ? 'Anmeldung' : (parseSection(content)?.title ?? path));
       continue;
     }
     keep(path, t);
     const notice = await noticeFor(path, { ours: o, theirs: t }, ours, read);
     if (notice) notices.push(notice);
+    overlaps.push(notice?.title ?? path);
   }
-  return { files, notices };
+  await keepUsedImages(files, [ours, theirs], read);
+  return { files, notices, overlaps };
+}
+
+/**
+ * Behält Bilddateien, die im Ergebnis fehlen würden, auf die aber ein Abschnitt im Ergebnis zeigt. Das passiert, wenn
+ * der Vorschlag einen Abschnitt samt Bild gelöscht hat und der Abschnitt mit der Fassung von der Seite zurückkommt
+ * (S4; unabhängige Prüfung zu #42, Befund 1). Gelesen wird nur, wenn überhaupt ein Bild wegfiele.
+ */
+async function keepUsedImages(files: MergedContent['files'], sides: ContentFiles[], read: ReadFile) {
+  const prefix = `${SECTIONS_DIR}/${IMAGE_DIR}/`;
+  const missing = new Map<string, string>();
+  for (const side of sides) {
+    for (const [path, sha] of side) if (path.startsWith(prefix) && !files.has(path) && !missing.has(path)) missing.set(path, sha);
+  }
+  if (missing.size === 0) return;
+  const texts = await Promise.all(
+    [...files].filter(([path]) => isSectionPath(path)).map(([, entry]) => ('content' in entry ? entry.content : read(entry.sha))),
+  );
+  for (const name of new Set(texts.flatMap((text) => sectionImageNames(text)))) {
+    const sha = missing.get(`${prefix}${name}`);
+    if (sha !== undefined) files.set(`${prefix}${name}`, { sha });
+  }
 }

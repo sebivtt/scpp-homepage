@@ -219,7 +219,10 @@ async function applySync(api: GitHubApi, branch: string, head: string, plan: Syn
 
 /**
  * Der Stand des offenen Pull Requests zum Bearbeiten, mit dem neuen Inhalt von `main` darin (#42). Speichert genau in
- * dem Moment jemand anderes, wird mit dessen Stand neu zusammengeführt.
+ * dem Moment jemand anderes, wird mit dessen Stand neu zusammengeführt. Lehnt GitHub das Speichern aus einem anderen
+ * Grund ab (etwa weil `main` einen Ablauf geändert hat und der Zugang der App keine Abläufe ändern darf; unabhängige
+ * Prüfung, Befund 3), bleibt es beim Stand ohne `main`: Bearbeiten und Speichern gehen weiter, und „Vorschlag prüfen“
+ * gibt Sebastian Bescheid, falls der Vorschlag deshalb hängt.
  */
 async function syncedHead(api: GitHubApi, branch: string, login: string) {
   for (let attempt = 1; ; attempt += 1) {
@@ -230,20 +233,24 @@ async function syncedHead(api: GitHubApi, branch: string, login: string) {
       const commitSha = await applySync(api, branch, head, { ...plan, merged: plan.merged }, login);
       return { commitSha, mainContentKey: plan.mainKey, notices: plan.merged.notices };
     } catch (error) {
-      if (!isConflict(error) || attempt >= 3) throw error;
+      if (!(error instanceof GitHubError)) throw error;
+      const raced = (await branchSha(api, branch)) !== head;
+      if (!raced) return { commitSha: head, mainContentKey: plan.mainKey, notices: [] };
+      if (attempt >= 3) throw error;
     }
   }
 }
 
 /**
- * Für den Ablauf „Vorschlag prüfen“ (#42, S5): die Überschriften der Abschnitte (oder „Anmeldung“), in denen der
- * offene Pull Request aus /redaktion `main` widerspricht. Leer, wenn alles passt oder keiner offen ist. Schreibt nichts.
+ * Für den Ablauf „Vorschlag prüfen“ (#42, S5): die Überschriften der Abschnitte (oder „Anmeldung“), die der offene
+ * Pull Request aus /redaktion und `main` beide verschieden geändert haben. Leer, wenn nichts davon passiert ist oder
+ * keiner offen ist. Schreibt nichts.
  */
 export async function checkProposal(api: GitHubApi): Promise<string[]> {
   const pull = await openEditorPull(api);
   if (!pull) return [];
   const plan = await planSync(api, await branchSha(api, pull.head.ref));
-  return plan.merged?.notices.map((notice) => notice.title) ?? [];
+  return plan.merged?.overlaps ?? [];
 }
 
 /**
