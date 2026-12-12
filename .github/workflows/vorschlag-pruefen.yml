@@ -1,0 +1,33 @@
+# Bescheid an Sebastian, wenn der offene Vorschlag aus /redaktion nicht mehr zu main passt (Issue #42, S5,
+# docs/betrieb.md): Nach jeder Änderung an main prüft dieser Ablauf, ob der Vorschlag dieselbe Stelle anders ändert.
+# Dann ist der Ablauf rot, und GitHub schickt der Person, die main geändert hat, eine Mail; das ist Sebastian, der
+# Pull Requests übernimmt. Pflegende bekommen keine. Übernimmt „Automatisch übernehmen“ einen Vorschlag, läuft dieser
+# Ablauf nicht (GitHub startet danach keine Abläufe), und es gibt dann auch keinen anderen offenen Vorschlag.
+# Gelöst wird der Widerspruch, sobald jemand /redaktion öffnet. Die Regel steht in src/lib/redaktion/proposal-merge.ts.
+name: Vorschlag prüfen
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Nur lesen: Der Ablauf ändert nichts, auch nicht am Vorschlag.
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # Braucht keine Pakete: Node führt die TypeScript-Dateien direkt aus.
+      - name: Passt der offene Vorschlag aus /redaktion zu main?
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/vorschlag-pruefen.ts

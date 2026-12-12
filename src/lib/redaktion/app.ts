@@ -1,8 +1,9 @@
 /**
  * Oberfläche des Bearbeitungsbereichs /redaktion im Browser (SPT-02 Teil B, Issue #23): Anmeldung über GitHub,
- * Abschnitte bearbeiten und speichern, Bilder einfügen (#33), die Anmeldung zur Fahrt öffnen und schließen (#35). Die
- * Regeln stehen in `editor.ts`, `images.ts` und `registration.ts`, das Verkleinern der Bilder in `image-file.ts`, das
- * Speichern in `github.ts`.
+ * Abschnitte bearbeiten und speichern, Bilder einfügen (#33), die Anmeldung zur Fahrt öffnen und schließen (#35),
+ * Hinweise, wo die Fassung von der Seite den offenen Vorschlag ersetzt hat (#42). Die Regeln stehen in `editor.ts`,
+ * `images.ts` und `registration.ts`, das Verkleinern der Bilder in `image-file.ts`, das Laden und Speichern in
+ * `github.ts`, das Zusammenführen mit `main` in `proposal-merge.ts`.
  * Texte aus den Dateien kommen nur über `textContent` und `value` auf die Seite, nie als HTML (S18).
  * Die Anmeldung liegt nur im `sessionStorage` dieses Tabs; Cookies setzt die Seite nicht (NFA-03, Ausnahme für
  * /redaktion).
@@ -26,6 +27,7 @@ import { createApi, GitHubError, loadState, saveChanges, type LoadedState } from
 import { prepareImage, type PreparedImage } from './image-file.ts';
 import { h, markField } from './dom.ts';
 import { insertImage, newImageName } from './images.ts';
+import { detachedNotice, noticeCopy, noticeHint } from './proposal-notices.ts';
 import { registrationArea, type RegistrationArea } from './registration-area.ts';
 import { planRegistration, registrationFromFile } from './registration.ts';
 import { MAX_IMAGES_PER_SECTION, sectionImageNames } from '../section-images.ts';
@@ -299,7 +301,12 @@ function cardActions(section: EditorSection) {
   );
 }
 
+/** Der Hinweis zu einem Abschnitt aus dem Laden (#42, S2–S4), falls es einen gibt. */
+const sectionNotice = (section: EditorSection) =>
+  loaded?.notices.find((notice) => notice.kind === 'section' && notice.id === section.id);
+
 function card(section: EditorSection) {
+  const notice = sectionNotice(section);
   const titleInput = h('input', { id: fieldId(section.key, 'title'), type: 'text', input: onFieldInput(section, 'title') }) as HTMLInputElement;
   titleInput.value = section.title;
   const textArea = h('textarea', { id: fieldId(section.key, 'body'), rows: '8', input: onFieldInput(section, 'body') }) as HTMLTextAreaElement;
@@ -307,6 +314,7 @@ function card(section: EditorSection) {
   const item = h(
     'li',
     { class: 'card' },
+    notice && noticeHint(notice),
     h('label', { for: titleInput.id }, 'Überschrift'),
     titleInput,
     h('label', { for: textArea.id }, 'Text'),
@@ -314,6 +322,7 @@ function card(section: EditorSection) {
     h('div', { id: fieldId(section.key, 'bild') }),
     textArea,
     cardActions(section),
+    notice && noticeCopy(notice, fieldId(section.key, 'vorschlag')),
   );
   markSectionField(titleInput, section, 'title');
   markSectionField(textArea, section, 'body');
@@ -331,15 +340,26 @@ function pendingNote() {
   );
 }
 
+/** Hinweise zu Abschnitten, die nicht in der Liste stehen, z. B. weil sie auf der Seite gelöscht wurden (#42, S4). */
+function detachedNotices(state: Loaded) {
+  return state.notices
+    .filter((notice) => notice.kind === 'section' && !sections.some((section) => section.id === notice.id))
+    .map(detachedNotice);
+}
+
 function renderEditor(message?: string) {
   if (!loaded) return;
+  const registrationNotice = loaded.notices.find((notice) => notice.kind === 'registration');
   show(
     h('p', { class: 'account' }, `Angemeldet als ${loaded.login} `, logoutButton()),
     pendingNote(),
     h('p', { class: 'note' }, `Gestaltung im Text: **fett**, _kursiv_, [Linktext](https://…). Zeilen mit „- “ am Anfang werden zur Aufzählung, eine leere Zeile beginnt einen neuen Absatz. „Bild“ fügt ein Foto ohne erkennbare Personen ein, höchstens ${MAX_IMAGES_PER_SECTION} je Abschnitt; nimmst du es aus dem Text, wird es beim Speichern gelöscht.`),
+    ...detachedNotices(loaded),
     h('ol', { 'aria-label': 'Abschnitte', class: 'cards' }, ...sections.map(card)),
     h('p', { class: 'actions' }, h('button', { type: 'button', class: 'secondary', click: () => update(addSection(sections)) }, 'Neuer Abschnitt')),
+    registrationNotice && noticeHint(registrationNotice),
     registration?.render(sections),
+    registrationNotice && noticeCopy(registrationNotice, 'vorschlag-anmeldung'),
     h('p', { class: 'actions' }, h('button', { type: 'button', id: 'speichern', click: save }, 'Speichern')),
     h('p', { role: 'status', id: 'meldung' }, message ?? ''),
     h('div', { role: 'alert', id: 'warnung' }),
