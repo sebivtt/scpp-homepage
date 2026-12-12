@@ -47,7 +47,7 @@ export interface PullRequestInfo {
 /** Ergebnis des Ladens: ohne Schreibrecht nur der Kontoname (S9), sonst Stand, Dateien und Namen der Bilddateien (#33). */
 export type LoadedState =
   | { access: false; login: string }
-  | { access: true; login: string; base: Base; files: SectionFileEntry[]; images: string[]; pullRequest?: PullRequestInfo };
+  | { access: true; login: string; base: Base; files: SectionFileEntry[]; images: string[]; pullRequest?: PullRequestInfo; registration?: string };
 
 /** Ergebnis des Speicherns. */
 export type SaveResult = { status: 'saved'; pullRequest: PullRequestInfo } | { status: 'conflict' };

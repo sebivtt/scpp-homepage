@@ -186,6 +186,12 @@ describe('S6, S7: Paketprüfung', () => {
     assert.equal(onlySections(['src/content/sections/willkommen.md', 'src/content/sections/bilder/bild-2027-01-10-ab12.jpg']), 'only_sections=true');
   });
 
+  it('S6: auch die Anmeldung aus /redaktion zählt als „nur Abschnitte“ (#35)', () => {
+    assert.equal(onlySections(['src/content/registration.json']), 'only_sections=true');
+    assert.equal(onlySections(['src/content/registration.json', 'src/content/sections/willkommen.md']), 'only_sections=true');
+    assert.equal(onlySections(['src/content/registration.json', 'src/lib/registration/settings.ts']), 'only_sections=false');
+  });
+
   it('S7: ein Pull Request mit Texten und Code, nur Code oder ohne Dateien zählt nicht als „nur Abschnitte“', () => {
     assert.equal(onlySections(['src/content/sections/willkommen.md', 'package-lock.json']), 'only_sections=false');
     assert.equal(onlySections(['src/lib/sections.ts']), 'only_sections=false');
