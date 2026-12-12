@@ -54,9 +54,14 @@ function json(status: number, body: unknown) {
 /**
  * Erzeugt ein GitHub mit den angegebenen Dateien auf `main` (Pfad im Repo → Inhalt). Mit `lagPullHeads` meldet die
  * Liste der Pull Requests den Stand eines Zweigs noch einen Schritt zu alt, wie das echte GitHub kurz nach einem
- * Push (unabhängige Prüfung zu #23, Befund 5).
+ * Push (unabhängige Prüfung zu #23, Befund 5). Mit `refuseWorkflowUpdates` lehnt GitHub das Weiterschieben eines Zweigs ab,
+ * wenn sich dabei Dateien unter `.github/workflows/` ändern; so verhält es sich beim Zugang einer GitHub App ohne das
+ * Recht „Workflows“ (unabhängige Prüfung zu #42, Befund 3).
  */
-export function createFakeGitHub(initialFiles: Record<string, string | Uint8Array>, options: { lagPullHeads?: boolean } = {}) {
+export function createFakeGitHub(
+  initialFiles: Record<string, string | Uint8Array>,
+  options: { lagPullHeads?: boolean; refuseWorkflowUpdates?: boolean } = {},
+) {
   const commits = new Map<string, Commit>();
   const trees = new Map<string, Map<string, string>>();
   const blobs = new Map<string, string>();
@@ -96,6 +101,13 @@ export function createFakeGitHub(initialFiles: Record<string, string | Uint8Arra
   }
 
   const isAncestor = (ancestor: string, start: string) => ancestors(start).includes(ancestor);
+
+  /** Ob sich zwischen zwei Ständen eine Datei unter `.github/workflows/` unterscheidet. */
+  function changesWorkflows(from: string, to: string) {
+    const [a, b] = [commits.get(from)?.files ?? new Map<string, string>(), commits.get(to)?.files ?? new Map<string, string>()];
+    const paths = [...a.keys(), ...b.keys()].filter((path) => path.startsWith('.github/workflows/'));
+    return paths.some((path) => a.get(path) !== b.get(path));
+  }
 
   const asStored = (content: string | Uint8Array) =>
     typeof content === 'string' ? content : `${BINARY}${Buffer.from(content).toString('base64')}`;
@@ -190,6 +202,9 @@ export function createFakeGitHub(initialFiles: Record<string, string | Uint8Arra
       const current = refs.get(m[1]);
       if (!current) return json(422, { message: 'Reference does not exist' });
       if (!body.force && !isAncestor(current, String(body.sha))) return json(422, { message: 'Update is not a fast forward' });
+      if (options.refuseWorkflowUpdates && changesWorkflows(current, String(body.sha))) {
+        return json(422, { message: 'refusing to allow a GitHub App to create or update workflow without `workflows` permission' });
+      }
       previousRefs.set(m[1], current);
       refs.set(m[1], String(body.sha));
       return json(200, { ref: `refs/heads/${m[1]}`, object: { sha: body.sha } });

@@ -212,3 +212,36 @@ describe('Unverändert: Ändert sich main, während jemand bearbeitet (S15 aus #
     assert.equal(fake.openPulls().length, 1);
   });
 });
+
+describe('Unabhängige Prüfung zu #42', () => {
+  it('Befund 1: Anna löscht „Testfahrt“ samt Bild, online wird der Text geändert: Der Abschnitt kommt mit seinem Bild zurück', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    const anna = api(fake, 'token-anna');
+    const state = await loadAs(fake, 'token-anna');
+    const list = removeSection(sectionsFromFiles(state.files), keyOf(sectionsFromFiles(state.files), 'Testfahrt 2099'));
+    const plan = planChanges(list, state.files, { existing: state.images, pending: new Map() });
+    assert.ok(plan.deletes.includes('src/content/sections/bilder/testtal.png'));
+    assert.equal((await saveChanges(anna, state.base, plan, state.login)).status, 'saved');
+    fake.changeMain(TESTFAHRT, sectionFile('Testfahrt 2099', 20, 'Neuer Text.\n\n![Blick ins Testtal](bilder/testtal.png)'));
+    const dirk = await loadAs(fake, 'token-dirk');
+    assert.match(bodies(dirk.files)['Testfahrt 2099'], /bilder\/testtal\.png/);
+    assert.deepEqual(dirk.images, ['testtal.png']);
+    assert.ok(fake.imageOn(openBranch(fake), 'src/content/sections/bilder/testtal.png'));
+  });
+
+  it('Befund 3: Darf der Zugang keine Abläufe ändern und hat main einen geändert, lässt sich trotzdem bearbeiten und speichern', async () => {
+    const fake = createFakeGitHub(repoFiles(), { refuseWorkflowUpdates: true });
+    const number = await annaProposal(fake, (list) => {
+      list[0].body = 'Annas Text.';
+    });
+    fake.changeMain('.github/workflows/neu.yml', 'name: Neu\n');
+    fake.changeMain(TESTFAHRT, sectionFile('Testfahrt 2099', 20, 'Neuer Text von der Seite.'));
+    const dirk = await loadAs(fake, 'token-dirk');
+    assert.equal(bodies(dirk.files).Willkommen, 'Annas Text.');
+    assert.deepEqual(dirk.notices, []);
+    const result = await editAndSave(api(fake, 'token-dirk'), (list) => {
+      list[2].body = 'Dirks Spiel.';
+    });
+    assert.equal(result.status === 'saved' && result.pullRequest.number, number);
+  });
+});

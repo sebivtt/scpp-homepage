@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { planChanges, sectionsFromFiles } from '../../src/lib/redaktion/editor.ts';
+import { moveSection, planChanges, sectionsFromFiles } from '../../src/lib/redaktion/editor.ts';
 import { checkProposal, createApi, loadState, saveChanges } from '../../src/lib/redaktion/github.ts';
 import { createFakeGitHub, type FakeGitHub } from '../support/fake-github.ts';
 import { sectionFile, testSectionFiles } from '../support/site-copy.ts';
@@ -45,6 +45,18 @@ describe('Bescheid, wenn der offene Vorschlag nicht mehr passt (#42, S5)', () =>
     await annaProposal(fake);
     fake.changeMain(TESTFAHRT, sectionFile('Testfahrt 2099', 20, 'Neuer Text von der Seite.'));
     assert.deepEqual(await checkProposal(api(fake, 'token-erika')), []);
+  });
+
+  it('Befund 2 der Prüfung: Anna sortiert um, online ändert sich eine Überschrift: Git sähe einen Konflikt, also meldet die Prüfung den Abschnitt', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    const anna = api(fake, 'token-anna');
+    const state = await loadState(anna);
+    assert.ok(state.access);
+    const list = sectionsFromFiles(state.files);
+    const moved = moveSection(list, list[1].key, -1);
+    assert.equal((await saveChanges(anna, state.base, planChanges(moved, state.files), state.login)).status, 'saved');
+    fake.changeMain(WILLKOMMEN, sectionFile('Willkommen im Testclub', 10, 'Wir sind ein erfundener Club für die Tests.\n\nMitfahren kann, wer eingeladen wird.'));
+    assert.deepEqual(await checkProposal(api(fake, 'token-erika')), ['Willkommen im Testclub']);
   });
 
   it('ohne offenen Vorschlag ist alles in Ordnung', async () => {
