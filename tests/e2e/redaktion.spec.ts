@@ -1,6 +1,6 @@
 // Rauchtests für den Bearbeitungsbereich /redaktion (SPT-02 Teil B, Issue #23) mit WebKit in iPhone-Größe.
 // Szenarien aus #9, Kommentar „Szenarien (05.12.2026)“. GitHub ist nachgebaut (tests/support/fake-github.ts):
-// Der Browser fragt api.github.com, Playwright antwortet an dessen Stelle. Die Anmeldung selbst (Seiten von GitHub)
+// Der Browser fragt das Programm bei Cloudflare (#43), das im Test läuft und das nachgebaute GitHub fragt. Die Anmeldung selbst (Seiten von GitHub)
 // lässt sich so nicht zeigen; geprüft wird der Teil davor und danach.
 import { expect, test } from '@playwright/test';
 import { createFakeGitHub } from '../support/fake-github.ts';
@@ -88,10 +88,10 @@ test.describe('angemeldet', () => {
     await expect(textField(card(page, 2))).toHaveValue(/\[Zum Testspiel\]\(https:\/\/example\.org\/testspiel\)/);
   });
 
-  test('Carla ohne Freischaltung sieht eine Meldung und keine Texte (S9)', async ({ page }) => {
+  test('Carla ohne Freischaltung sieht eine Meldung und keine Texte (S9, Wortlaut seit #43)', async ({ page }) => {
     const fake = createFakeGitHub(repoFiles());
     await openAs(page, fake, 'token-carla');
-    await expect(page.getByRole('main')).toContainText('Dein GitHub-Konto „carla-beispiel“ hat keinen Zugriff');
+    await expect(page.getByRole('main')).toContainText('Dein GitHub-Konto „carla-beispiel“ ist nicht zum Bearbeiten freigeschaltet.');
     await expect(page.getByRole('textbox')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Speichern' })).toHaveCount(0);
     expect(fake.requests.filter((request) => !request.startsWith('GET'))).toEqual([]);

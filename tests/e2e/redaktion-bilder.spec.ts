@@ -267,14 +267,16 @@ test.describe('Bilder einfügen', () => {
     await openImagePanel(first);
     await chooseImage(first, { name: 'berg.png', mimeType: 'image/png', buffer: testPng(400, 300) });
     await insert(first);
-    const offline = (route: { abort: () => Promise<void> }) => route.abort();
-    await page.route('https://api.github.com/repos/*/*/git/refs', offline);
+    // Seit #43 speichert das Programm bei Cloudflare; die Verbindung zu GitHub reißt dort mitten im Speichern ab.
+    fake.setBeforeRequest((request) => {
+      if (request.startsWith('POST') && request.endsWith('/git/refs')) throw new Error('Verbindung abgebrochen');
+    });
     await save(page);
     await expect(page.getByRole('status')).toContainText('Speichern hat nicht geklappt');
     expect(fake.openPulls()).toEqual([]);
     expect(fake.branches()).toEqual(['main']);
     const [name] = await imageNamesIn(textField(first));
-    await page.unroute('https://api.github.com/repos/*/*/git/refs', offline);
+    fake.setBeforeRequest(undefined);
     await save(page);
     await expect(page.getByRole('status')).toContainText('Gespeichert');
     expect(imageSize(savedImage(fake, name))).toEqual({ width: 400, height: 300, type: 'png' });

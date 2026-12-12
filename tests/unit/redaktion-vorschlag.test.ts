@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { moveSection, planChanges, removeSection, sectionsFromFiles, type EditorSection } from '../../src/lib/redaktion/editor.ts';
-import { createApi, loadState, saveChanges, type GitHubApi } from '../../src/lib/redaktion/github.ts';
+import { createApi, saveChanges, type GitHubApi } from '../../src/lib/redaktion/github.ts';
+import { loadAs as loadWith } from '../support/load-state.ts';
 import { createFakeGitHub, type FakeGitHub } from '../support/fake-github.ts';
 import { sectionFile, testSectionFiles } from '../support/site-copy.ts';
 
@@ -28,8 +29,7 @@ const writes = (fake: FakeGitHub, from = 0) => fake.requests.slice(from).filter(
 
 /** Lädt als `token`, ändert die Liste mit `change` und speichert; gibt das Ergebnis zurück. */
 async function editAndSave(github: GitHubApi, change: (list: EditorSection[]) => EditorSection[] | void, extra: { path: string; content: string }[] = []) {
-  const state = await loadState(github);
-  assert.ok(state.access);
+  const state = await loadWith(github);
   let list = sectionsFromFiles(state.files);
   list = change(list) ?? list;
   const plan = planChanges(list, state.files);
@@ -45,9 +45,7 @@ async function annaProposal(fake: FakeGitHub, change: (list: EditorSection[]) =>
 }
 
 async function loadAs(fake: FakeGitHub, token: string) {
-  const state = await loadState(api(fake, token));
-  assert.ok(state.access);
-  return state;
+  return loadWith(api(fake, token));
 }
 
 // Neue Zweige heißen nach der Uhrzeit auf die Sekunde; zwischen zwei Speichern vergehen hier wie im Leben Sekunden.

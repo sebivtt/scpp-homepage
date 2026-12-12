@@ -7,7 +7,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { addSection, planChanges, removeSection, sectionsFromFiles, type ChangePlan, type EditorSection } from '../../src/lib/redaktion/editor.ts';
-import { createApi, loadState, saveChanges } from '../../src/lib/redaktion/github.ts';
+import { createApi, saveChanges } from '../../src/lib/redaktion/github.ts';
+import { loadAs } from '../support/load-state.ts';
 import {
   findMissingRegistration,
   planRegistration,
@@ -36,8 +37,7 @@ const join = (...plans: ChangePlan[]): ChangePlan => ({ writes: plans.flatMap((p
 /** Lädt als `token`, lässt `change` Abschnitte und Anmeldung ändern und speichert beides zusammen, wie „Speichern“. */
 async function editAndSave(fake: FakeGitHub, token: string, change: (registration: EditorRegistration, list: EditorSection[]) => EditorSection[] | void) {
   const github = api(fake, token);
-  const state = await loadState(github);
-  assert.ok(state.access);
+  const state = await loadAs(github);
   let list = sectionsFromFiles(state.files);
   const registration = registrationFromFile(state.registration, list);
   list = change(registration, list) ?? list;
@@ -50,8 +50,7 @@ const savedRegistration = (fake: FakeGitHub) => JSON.parse(fake.filesOn(fake.ope
 
 describe('S5: Dirk öffnet die Anmeldung in /redaktion', () => {
   it('Dirk sieht die Anmeldung geschlossen und ohne Angaben, wie sie gerade auf der Seite steht', async () => {
-    const state = await loadState(api(createFakeGitHub(repoFiles()), 'token-dirk'));
-    assert.ok(state.access);
+    const state = await loadAs(api(createFakeGitHub(repoFiles()), 'token-dirk'));
     assert.deepEqual(registrationFromFile(state.registration, sectionsFromFiles(state.files)), { open: false, trip: '', deadline: '', section: '' });
   });
 
@@ -106,8 +105,7 @@ describe('S5: Dirk öffnet die Anmeldung in /redaktion', () => {
   it('ohne Änderung an der Anmeldung wird ihre Datei nicht geschrieben', async () => {
     for (const registration of [CLOSED, OPEN_2099]) {
       const fake = createFakeGitHub(repoFiles(registration));
-      const state = await loadState(api(fake, 'token-dirk'));
-      assert.ok(state.access);
+      const state = await loadAs(api(fake, 'token-dirk'));
       const list = sectionsFromFiles(state.files);
       assert.deepEqual(planRegistration(registrationFromFile(state.registration, list), list, state.files, state.registration), { writes: [], deletes: [] });
     }
@@ -115,8 +113,7 @@ describe('S5: Dirk öffnet die Anmeldung in /redaktion', () => {
   it('steht dasselbe in anderer Reihenfolge in der Datei, gilt sie als unverändert (unabhängige Prüfung, Befund 3)', async () => {
     const handWritten = '{"trip": "Testfahrt 2099", "open": false, "deadline": "2099-09-30", "section": "testfahrt"}\n';
     const fake = createFakeGitHub({ ...repoFiles(), [REGISTRATION_PATH]: handWritten });
-    const state = await loadState(api(fake, 'token-dirk'));
-    assert.ok(state.access);
+    const state = await loadAs(api(fake, 'token-dirk'));
     const list = sectionsFromFiles(state.files);
     assert.deepEqual(planRegistration(registrationFromFile(state.registration, list), list, state.files, state.registration), { writes: [], deletes: [] });
   });
@@ -124,8 +121,7 @@ describe('S5: Dirk öffnet die Anmeldung in /redaktion', () => {
 
 describe('S6: Dirk schaltet die Anmeldung ab', () => {
   it('Dirk sieht die offene Anmeldung mit Fahrt, Anmeldeschluss und Abschnitt', async () => {
-    const state = await loadState(api(createFakeGitHub(repoFiles(OPEN_2099)), 'token-dirk'));
-    assert.ok(state.access);
+    const state = await loadAs(api(createFakeGitHub(repoFiles(OPEN_2099)), 'token-dirk'));
     const list = sectionsFromFiles(state.files);
     assert.deepEqual(registrationFromFile(state.registration, list), {
       open: true,
@@ -205,8 +201,7 @@ describe('Pflichtangaben: Ist „offen“ an, sind Name, Anmeldeschluss und Absc
   });
 
   it('steht in der Datei ein Abschnitt, den es nicht mehr gibt, ist kein Abschnitt gewählt', async () => {
-    const state = await loadState(api(createFakeGitHub(repoFiles({ ...OPEN_2099, section: 'gibt-es-nicht' })), 'token-dirk'));
-    assert.ok(state.access);
+    const state = await loadAs(api(createFakeGitHub(repoFiles({ ...OPEN_2099, section: 'gibt-es-nicht' })), 'token-dirk'));
     assert.equal(registrationFromFile(state.registration, sectionsFromFiles(state.files)).section, '');
   });
 
@@ -221,8 +216,7 @@ describe('Pflichtangaben: Ist „offen“ an, sind Name, Anmeldeschluss und Absc
 describe('Speichern der Anmeldung über GitHub', () => {
   it('Carla ohne Schreibrecht kann die Anmeldung nicht öffnen', async () => {
     const fake = createFakeGitHub(repoFiles());
-    const dirk = await loadState(api(fake, 'token-dirk'));
-    assert.ok(dirk.access);
+    const dirk = await loadAs(api(fake, 'token-dirk'));
     const plan = { writes: [{ path: REGISTRATION_PATH, content: `${JSON.stringify(OPEN_2099)}\n` }], deletes: [] };
     await assert.rejects(saveChanges(api(fake, 'token-carla'), dirk.base, plan, 'carla-beispiel'));
     assert.deepEqual(fake.openPulls(), []);
@@ -231,8 +225,7 @@ describe('Speichern der Anmeldung über GitHub', () => {
   it('andere Dateien neben den Einstellungen der Anmeldung bleiben gesperrt', async () => {
     const fake = createFakeGitHub(repoFiles());
     const github = api(fake, 'token-dirk');
-    const state = await loadState(github);
-    assert.ok(state.access);
+    const state = await loadAs(github);
     for (const path of ['src/content/andere.json', 'src/content.config.ts', 'src/content/sections/registration.json', 'registration.json']) {
       await assert.rejects(saveChanges(github, state.base, { writes: [{ path, content: '{}' }], deletes: [] }, state.login), /Abschnitt|Anmeldung/, path);
     }
@@ -244,8 +237,7 @@ describe('Speichern der Anmeldung über GitHub', () => {
   it('ändert Sebastian die Anmeldung auf main, nachdem Dirk geladen hat, gibt es den Hinweis statt still zu überschreiben (wie S15)', async () => {
     const fake = createFakeGitHub(repoFiles());
     const github = api(fake, 'token-dirk');
-    const state = await loadState(github);
-    assert.ok(state.access);
+    const state = await loadAs(github);
     fake.changeMain(REGISTRATION_PATH, `${JSON.stringify(OPEN_2099, null, 2)}\n`);
     const list = sectionsFromFiles(state.files);
     const registration = registrationFromFile(state.registration, list);
@@ -257,8 +249,7 @@ describe('Speichern der Anmeldung über GitHub', () => {
 
   it('Anna speichert einen Text, Dirk danach auf dem alten Stand die Anmeldung: Hinweis, Annas Text bleibt (S15)', async () => {
     const fake = createFakeGitHub(repoFiles());
-    const dirkState = await loadState(api(fake, 'token-dirk'));
-    assert.ok(dirkState.access);
+    const dirkState = await loadAs(api(fake, 'token-dirk'));
     await editAndSave(fake, 'token-anna', (_registration, list) => {
       list[0].body = 'Annas Text.';
     });
@@ -273,8 +264,7 @@ describe('Speichern der Anmeldung über GitHub', () => {
   it('ändert sich auf main nur Code, speichert Dirk die Anmeldung ohne Hinweis', async () => {
     const fake = createFakeGitHub(repoFiles());
     const github = api(fake, 'token-dirk');
-    const state = await loadState(github);
-    assert.ok(state.access);
+    const state = await loadAs(github);
     fake.changeMain('src/pages/impressum.astro', '<h1>Impressum neu</h1>');
     const list = sectionsFromFiles(state.files);
     const registration = registrationFromFile(state.registration, list);
@@ -300,8 +290,7 @@ describe('S5, S6: Speichern und dann neu laden', () => {
     await editAndSave(fake, 'token-dirk', (registration, list) => {
       Object.assign(registration, { open: true, trip: 'Fahrt 2028', deadline: '2027-09-30', section: keyOf(list, 'Testfahrt 2099') });
     });
-    const state = await loadState(api(fake, 'token-dirk'));
-    assert.ok(state.access);
+    const state = await loadAs(api(fake, 'token-dirk'));
     const list = sectionsFromFiles(state.files);
     assert.deepEqual(registrationFromFile(state.registration, list), {
       open: true,
@@ -319,8 +308,8 @@ describe('Speichern nach der automatischen Übernahme (#29) mit der Anmeldung', 
       Object.assign(registration, { open: true, trip: 'Fahrt 2028', deadline: '2027-09-30', section: list[1].key });
     });
     const github = api(fake, 'token-dirk');
-    const state = await loadState(github);
-    assert.ok(state.access && state.pullRequest);
+    const state = await loadAs(github);
+    assert.ok(state.pullRequest);
     const first = state.pullRequest.number;
     fake.mergePull(first, { deleteBranch: true });
     const list = sectionsFromFiles(state.files);

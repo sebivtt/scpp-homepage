@@ -3,7 +3,8 @@
 // tests/unit/redaktion-vorschlag.test.ts. GitHub ist nachgebaut; Anna, Dirk und alle Texte sind erfunden (#41).
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { planChanges, sectionsFromFiles, type EditorSection } from '../../src/lib/redaktion/editor.ts';
-import { createApi, loadState, saveChanges } from '../../src/lib/redaktion/github.ts';
+import { createApi, saveChanges } from '../../src/lib/redaktion/github.ts';
+import { loadAs } from '../support/load-state.ts';
 import { createFakeGitHub, type FakeGitHub } from '../support/fake-github.ts';
 import { card, expectTitles, openAs, repoFiles, save, savedFiles, textField } from '../support/redaktion-page.ts';
 import { sectionFile } from '../support/site-copy.ts';
@@ -17,8 +18,7 @@ const copyField = (scope: Locator | Page) => scope.getByLabel('Text aus dem Vors
 /** Anna hat schon gespeichert (wie unter /redaktion); ihr Vorschlag ist offen. */
 async function annaProposal(fake: FakeGitHub, change: (list: EditorSection[]) => void) {
   const anna = createApi('token-anna', (input, init) => fake.handle(new Request(input, init)));
-  const state = await loadState(anna);
-  if (!state.access) throw new Error('Anna hat keinen Zugriff');
+  const state = await loadAs(anna);
   const list = sectionsFromFiles(state.files);
   change(list);
   const result = await saveChanges(anna, state.base, planChanges(list, state.files), state.login);
