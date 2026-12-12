@@ -112,6 +112,14 @@ describe('S5: Dirk öffnet die Anmeldung in /redaktion', () => {
       assert.deepEqual(planRegistration(registrationFromFile(state.registration, list), list, state.files, state.registration), { writes: [], deletes: [] });
     }
   });
+  it('steht dasselbe in anderer Reihenfolge in der Datei, gilt sie als unverändert (unabhängige Prüfung, Befund 3)', async () => {
+    const handWritten = '{"trip": "Testfahrt 2099", "open": false, "deadline": "2099-09-30", "section": "testfahrt"}\n';
+    const fake = createFakeGitHub({ ...repoFiles(), [REGISTRATION_PATH]: handWritten });
+    const state = await loadState(api(fake, 'token-dirk'));
+    assert.ok(state.access);
+    const list = sectionsFromFiles(state.files);
+    assert.deepEqual(planRegistration(registrationFromFile(state.registration, list), list, state.files, state.registration), { writes: [], deletes: [] });
+  });
 });
 
 describe('S6: Dirk schaltet die Anmeldung ab', () => {
@@ -173,6 +181,8 @@ describe('Pflichtangaben: Ist „offen“ an, sind Name, Anmeldeschluss und Absc
   it('ein Datum, das es nicht gibt, gilt als fehlender Anmeldeschluss', () => {
     const sections = list();
     assert.deepEqual(findMissingRegistration(registration({ deadline: '2027-02-30' }, sections), sections), ['deadline']);
+    // Unmöglicher Monat aus einer von Hand bearbeiteten Datei: „fehlt“ statt Abbruch (unabhängige Prüfung, Befund 2).
+    assert.deepEqual(findMissingRegistration(registration({ deadline: '2027-13-01' }, sections), sections), ['deadline']);
   });
 
   it('löscht Dirk den Abschnitt mit dem Knopf, fehlt der Abschnitt; sonst bräche der Bau ab', () => {
@@ -299,5 +309,26 @@ describe('S5, S6: Speichern und dann neu laden', () => {
       deadline: '2027-09-30',
       section: keyOf(list, 'Testfahrt 2099'),
     });
+  });
+});
+
+describe('Speichern nach der automatischen Übernahme (#29) mit der Anmeldung', () => {
+  it('Dirks Vorschlag mit der Anmeldung ist online, er ändert sie noch einmal: neuer Vorschlag, kein Hinweis', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    await editAndSave(fake, 'token-dirk', (registration, list) => {
+      Object.assign(registration, { open: true, trip: 'Fahrt 2028', deadline: '2027-09-30', section: list[1].key });
+    });
+    const github = api(fake, 'token-dirk');
+    const state = await loadState(github);
+    assert.ok(state.access && state.pullRequest);
+    const first = state.pullRequest.number;
+    fake.mergePull(first, { deleteBranch: true });
+    const list = sectionsFromFiles(state.files);
+    const registration = registrationFromFile(state.registration, list);
+    registration.trip = 'Fahrt 2028 (verschoben)';
+    const result = await saveChanges(github, state.base, planRegistration(registration, list, state.files, state.registration), state.login);
+    assert.equal(result.status, 'saved');
+    assert.notEqual(fake.openPulls()[0].number, first);
+    assert.equal((savedRegistration(fake) as { trip: string }).trip, 'Fahrt 2028 (verschoben)');
   });
 });
