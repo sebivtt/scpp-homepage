@@ -16,6 +16,7 @@ export const USERS: Record<string, { login: string; push: boolean }> = {
   'token-anna': { login: 'anna-beispiel', push: true },
   'token-dirk': { login: 'dirk-beispiel', push: true },
   'token-erika': { login: 'erika-beispiel', push: true },
+  'token-ben': { login: 'ben-beispiel', push: true },
   'token-carla': { login: 'carla-beispiel', push: false },
 };
 

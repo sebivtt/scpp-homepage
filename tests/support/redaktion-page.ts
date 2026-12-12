@@ -43,6 +43,12 @@ export async function expectTitles(page: Page, titles: string[]) {
   for (const [index, title] of titles.entries()) await expect(titleField(card(page, index))).toHaveValue(title);
 }
 
+/** Löscht einen Abschnitt mit „Löschen“ und bestätigt die Rückfrage mit „OK“ (#46). */
+export async function deleteSection(item: Locator) {
+  item.page().once('dialog', (dialog) => void dialog.accept());
+  await item.getByRole('button', { name: 'Löschen' }).click();
+}
+
 export async function save(page: Page) {
   await page.getByRole('button', { name: 'Speichern' }).click();
 }

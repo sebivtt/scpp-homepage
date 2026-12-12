@@ -4,7 +4,7 @@
 // lässt sich so nicht zeigen; geprüft wird der Teil davor und danach.
 import { expect, test } from '@playwright/test';
 import { createFakeGitHub } from '../support/fake-github.ts';
-import { card, expectTitles, openAs, repoFiles, routeGitHub, save, savedFiles, startTitles, textField, titleField } from '../support/redaktion-page.ts';
+import { card, deleteSection, expectTitles, openAs, repoFiles, routeGitHub, save, savedFiles, startTitles, textField, titleField } from '../support/redaktion-page.ts';
 
 test.describe('ohne Anmeldung', () => {
   test('Ben sieht nur „Anmelden mit GitHub“ und keine Texte zum Bearbeiten (S8)', async ({ page }) => {
@@ -141,9 +141,9 @@ test.describe('angemeldet', () => {
   test('Anna löscht „Testfahrt“ (S6) und auch alle anderen bis auf Pisten-Bingo (S16)', async ({ page }) => {
     const fake = createFakeGitHub(repoFiles());
     await openAs(page, fake, 'token-anna');
-    await card(page, 1).getByRole('button', { name: 'Löschen' }).click();
+    await deleteSection(card(page, 1));
     await expectTitles(page, ['Willkommen', 'Testspiel']);
-    await card(page, 0).getByRole('button', { name: 'Löschen' }).click();
+    await deleteSection(card(page, 0));
     await expectTitles(page, ['Testspiel']);
     await save(page);
     await expect(page.getByRole('status')).toContainText('Gespeichert');
