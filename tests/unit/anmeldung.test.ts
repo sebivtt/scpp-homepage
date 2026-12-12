@@ -10,12 +10,12 @@ import { buildCopy } from '../support/site-copy.ts';
 const ORIGIN = 'https://scpisteundprosecco.de';
 const SENDER = 'Ski Club Piste&Prosecco <anmeldung@scpisteundprosecco.de>';
 const CONTACT = 'kontakt@scpisteundprosecco.de';
-const OPEN = { open: true, trip: 'Fahrt 2028', deadline: '2027-09-30', section: 'gruendungsfahrt' };
+const OPEN = { open: true, trip: 'Fahrt 2028', deadline: '2027-09-30', section: 'testfahrt' };
 const HOUR = 60 * 60 * 1000;
 
 // Stark vereinfachte gebaute Seiten: nur die Stellen, die das Programm je nach Anmeldeschluss austauscht.
 const builtPages: Record<string, string> = {
-  '/': '<h1>Ski Club</h1><!--registration-button--><a href="/anmeldung">Jetzt anmelden</a><!--/registration-button--><h2>Über uns</h2>',
+  '/': '<h1>Ski Club</h1><!--registration-button--><a href="/anmeldung">Jetzt anmelden</a><!--/registration-button--><h2>Willkommen</h2>',
   '/anmeldung':
     '<h1>Anmeldung</h1><!--registration-form--><p>Fahrt 2028</p><form method="post"></form><!--/registration-form--><footer>Datenschutz</footer>',
 };
@@ -306,7 +306,7 @@ describe('Anmeldeschluss und geschlossene Anmeldung', () => {
     assert.ok(form.includes('<footer>Datenschutz</footer>'));
     const home = await (await site.get('/')).text();
     assert.ok(!home.includes('Jetzt anmelden'));
-    assert.ok(home.includes('Über uns'));
+    assert.ok(home.includes('Willkommen'));
     const response = await site.submit();
     assert.equal(location(response), `${ORIGIN}/anmeldung`);
     assert.equal(resend.mails.length, 0);
@@ -380,10 +380,10 @@ describe('Knopf am Abschnitt der Fahrt (Bau der Startseite)', () => {
     const build = buildCopy({}, settings(OPEN));
     try {
       assert.equal(build.status, 0, build.output);
-      const section = build.html.slice(build.html.indexOf('id="gruendungsfahrt"'));
+      const section = build.html.slice(build.html.indexOf('id="testfahrt"'));
       const end = section.indexOf('</section>');
       const button = section.indexOf('Jetzt anmelden');
-      assert.ok(button > section.indexOf('Die Anmeldung für 2027 ist geschlossen'), 'nach dem Text des Abschnitts');
+      assert.ok(button > section.indexOf('Mehr dazu:'), 'nach dem Text des Abschnitts');
       assert.ok(button < end, 'im Abschnitt');
       assert.equal(build.html.split('Jetzt anmelden').length - 1, 1);
     } finally {

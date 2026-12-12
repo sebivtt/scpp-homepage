@@ -1,6 +1,8 @@
-// Baut eine Kopie der Seite mit veränderten Abschnitts-Dateien, ohne die echten Inhalte anzufassen. Genutzt von den
-// Bau-Tests (tests/unit/abschnitte.test.ts, tests/unit/bilder.test.ts) und den Rauchtests zu Bildern
-// (tests/e2e/bilder.spec.ts), weil genau der Bau entscheidet, was online geht.
+// Baut eine Kopie der Seite mit erfundenen Abschnitten, ohne die echten Inhalte anzufassen. Genutzt von den Bau-Tests
+// (tests/unit/abschnitte.test.ts, tests/unit/bilder.test.ts), den Rauchtests zu Bildern und zur Anmeldung und als
+// Testseite aller Rauchtests (tests/support/test-site.ts), weil genau der Bau entscheidet, was online geht.
+// Die echten Abschnitte kommen in keinem Test vor: Was unter /redaktion geändert werden darf, darf keinen Test rot
+// machen (#41). Ob sie sich bauen lassen, prüft der Schritt „Bau mit den echten Inhalten“ in pruefungen.yml.
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,22 +24,30 @@ export interface CopyBuild {
 }
 
 /**
- * Kopiert die Seite in einen leeren Ordner, legt dort die angegebenen Dateien im Ordner der Abschnitte ab (Namen
- * relativ dazu, z. B. `bilder/berg.png`) und baut sie. `rootFiles` sind weitere Dateien relativ zum Repo, z. B. die
- * Einstellungen der Anmeldung `src/content/registration.json` (#34).
+ * Kopiert die Seite in einen leeren Ordner und baut sie. Statt der echten Abschnitte stehen dort die erfundenen aus
+ * `testSectionFiles`, dazu und darüber die angegebenen Dateien (Namen relativ zum Ordner der Abschnitte, z. B.
+ * `bilder/berg.png`); mit `onlyGiven` nur die angegebenen. Die Anmeldung ist geschlossen. `rootFiles` sind weitere
+ * Dateien relativ zum Repo, z. B. die Einstellungen der Anmeldung `src/content/registration.json` (#34).
  */
-export function buildCopy(files: Record<string, string | Uint8Array>, rootFiles: Record<string, string> = {}): CopyBuild {
+export function buildCopy(
+  files: Record<string, string | Uint8Array>,
+  rootFiles: Record<string, string> = {},
+  options: { onlyGiven?: boolean } = {},
+): CopyBuild {
   const dir = mkdtempSync(join(tmpdir(), 'scpp-abschnitte-'));
   for (const entry of ['src', 'public', 'astro.config.mjs', 'tsconfig.json', 'package.json']) {
     if (existsSync(join(root, entry))) cpSync(join(root, entry), join(dir, entry), { recursive: true });
   }
+  // Echte Inhalte raus: Abschnitte und Einstellungen der Anmeldung lassen sich unter /redaktion ändern (#41, #35).
+  rmSync(join(dir, sectionsDir), { recursive: true, force: true });
+  writeFileSync(join(dir, 'src', 'content', 'registration.json'), JSON.stringify({ open: false }));
   // Pakete einzeln verlinken statt des ganzen Ordners: So legt Astro seinen Zwischenspeicher (node_modules/.astro)
   // in der Kopie an und nicht im echten Checkout (unabhängige Prüfung zu #22).
   mkdirSync(join(dir, 'node_modules'));
   for (const name of readdirSync(join(root, 'node_modules'))) {
     if (name !== '.astro') symlinkSync(join(root, 'node_modules', name), join(dir, 'node_modules', name));
   }
-  for (const [name, content] of Object.entries(files)) {
+  for (const [name, content] of Object.entries(options.onlyGiven ? files : { ...testSectionFiles(), ...files })) {
     const path = join(dir, sectionsDir, name);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, content);
@@ -101,5 +111,27 @@ export function testPng(width: number, height: number, rgb: [number, number, num
 }
 
 /** Eine Abschnitts-Datei mit Überschrift, Position und Text. */
-export const sectionFile = (title: string, position: number, text: string) =>
-  `---\ntitle: ${title}\nposition: ${position}\n---\n\n${text}\n`;
+export function sectionFile(title: string, position: number, text: string) {
+  return `---\ntitle: ${title}\nposition: ${position}\n---\n\n${text}\n`;
+}
+
+/** Überschriften der erfundenen Abschnitte, in der Reihenfolge der Startseite; der letzte ist „Pisten-Bingo“ (`bingo.md`). */
+export const testTitles = ['Willkommen', 'Testfahrt 2099', 'Testspiel'];
+
+/**
+ * Erfundene Abschnitte für alle Tests (#41): drei Abschnitte wie auf der echten Seite, der letzte mit der festen
+ * Kennung `bingo`, dazu ein Link, ein Bild und eine Erklärung im Kopf einer Datei. Namen relativ zum Ordner der
+ * Abschnitte. Wortlaut, Überschriften und Bild sind frei erfunden und dürfen sich nie nach den echten richten.
+ */
+export function testSectionFiles(): Record<string, string | Uint8Array> {
+  return {
+    'willkommen.md': sectionFile(testTitles[0], 10, 'Wir sind ein erfundener Club für die Tests.\n\nMitfahren kann, wer eingeladen wird.'),
+    'testfahrt.md': sectionFile(
+      testTitles[1],
+      20,
+      'Die erfundene Fahrt führt ins Testgebiet.\n\n![Blick ins Testtal](bilder/testtal.png)\n\nMehr dazu: [Testgebiet](https://example.org/testgebiet)',
+    ),
+    'bingo.md': `---\n# Erfundene Erklärung im Kopf der Datei.\ntitle: ${testTitles[2]}\nposition: 1000\n---\n\nEin erfundenes Spiel für die Fahrt.\n\n[Zum Testspiel](https://example.org/testspiel)\n`,
+    'bilder/testtal.png': testPng(160, 90),
+  };
+}

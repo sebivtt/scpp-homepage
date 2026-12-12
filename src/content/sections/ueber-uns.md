@@ -1,5 +1,5 @@
 ---
-# Wortlaut aus Issue #5; ohne echte Namen und ohne Bild (INH-01).
+# Erster Wortlaut aus Issue #5; ohne echte Namen (INH-01). Geprüft wird das nicht mehr automatisch (#41).
 title: Über uns
 position: 10
 ---

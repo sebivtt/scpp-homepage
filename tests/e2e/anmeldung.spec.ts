@@ -14,7 +14,7 @@ import { contrastProblems } from '../support/contrast.ts';
 import { anna, confirmationLink, fakeResend, fakeStore } from '../support/registration-fakes.ts';
 import { buildCopy, type CopyBuild } from '../support/site-copy.ts';
 
-const OPEN = { open: true, trip: 'Testfahrt 2099', deadline: '2099-12-31', section: 'gruendungsfahrt' };
+const OPEN = { open: true, trip: 'Testfahrt 2099', deadline: '2099-12-31', section: 'testfahrt' };
 const CONTACT = 'kontakt@scpisteundprosecco.de';
 const PRIVACY_NOTE = 'Deine Angaben nutzen wir nur, um die Fahrt zu organisieren. Mehr dazu im Datenschutz.';
 const ALMOST_DONE = 'Fast geschafft: Bitte bestätige deine Anmeldung über den Link in der Mail, die wir dir geschickt haben.';
@@ -116,7 +116,7 @@ test.describe('offene Anmeldung', () => {
     const site = await serveOpenRegistration(page);
     await page.goto(`${site.origin}/`);
     await expect(page.getByRole('main').getByRole('link', { name: 'Jetzt anmelden' })).toHaveCount(1);
-    const trip = page.getByRole('region', { name: 'Gründungsfahrt 2027: Zillertal' });
+    const trip = page.getByRole('region', { name: 'Testfahrt 2099' });
     const button = trip.getByRole('link', { name: 'Jetzt anmelden' });
     await expect(button).toBeVisible();
     const lastParagraph = trip.locator('p').filter({ hasNotText: 'Jetzt anmelden' }).last();

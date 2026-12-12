@@ -1,0 +1,27 @@
+// Testseite für alle Rauchtests (playwright.config.ts, #41): baut eine Kopie der Seite mit den erfundenen Abschnitten
+// (tests/support/site-copy.ts) und liefert sie unter http://127.0.0.1:4321 aus, bis Playwright den Server beendet.
+// So bleiben die Rauchtests grün, egal was unter /redaktion an den echten Abschnitten geändert wird.
+import { spawn } from 'node:child_process';
+import { join } from 'node:path';
+import { buildCopy } from './site-copy.ts';
+
+const build = buildCopy({});
+if (build.status !== 0) {
+  process.stderr.write(`Bau der Testseite fehlgeschlagen:\n${build.output}\n`);
+  build.remove();
+  process.exit(1);
+}
+
+// `--ignore-lock` hält den Server im Vordergrund; sonst startet Astro ihn unter einer KI im Hintergrund, und
+// Playwright hält ihn für abgestürzt.
+const astro = join(import.meta.dirname, '..', '..', 'node_modules', 'astro', 'bin', 'astro.mjs');
+const server = spawn(process.execPath, [astro, 'preview', '--host', '127.0.0.1', '--port', '4321', '--ignore-lock'], {
+  cwd: join(build.dist, '..'),
+  stdio: 'inherit',
+});
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => server.kill(signal));
+server.on('exit', (code) => {
+  build.remove();
+  process.exit(code ?? 0);
+});

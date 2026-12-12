@@ -20,6 +20,7 @@ Diese Regeln gelten für jede Änderung, egal ob von Menschen oder KI. Dieselbe 
 - **Jede Regel, die Besucher sehen, hat einen Test**, der sie in Alltagssprache benennt, z. B. `Impressum ist von jeder Seite aus verlinkt`. (Review)
 - **Erst der Test, dann der Code.** Ein neuer Test muss vor der Änderung fehlschlagen, und zwar aus dem richtigen Grund; ein leeres Gerüst darf davor stehen. Ändert ein Pull Request Code, kommen die Tests als eigener Commit vor dem Code, und die Beschreibung nennt dessen Kennung. *Code* ist jede Datei außer unter `docs/`, `tests/`, `.github/ISSUE_TEMPLATE/` und außer `*.md`; reine Textänderungen an Inhalten (`src/content/`) brauchen keinen Test. (Review)
 - **Bestehende Tests werden nur geändert oder gelöscht, wenn sich die zugehörige Anforderung geändert hat**, und der Pull Request nennt das. Schlägt ein alter Test fehl, wird der Code repariert, nicht der Test. Eine Prüfbedingung wird nie gelockert, um einen Lauf grün zu bekommen. (Review)
+- **Kein Test schreibt Inhalte fest, die man unter `/redaktion` ändern kann:** Wortlaut, Überschriften, Zahl, Reihenfolge und Bilder der echten Abschnitte. Tests nutzen die erfundenen Abschnitte aus `tests/support/site-copy.ts`. (automatisch: Job „inhalte-frei“ in den Prüfungen, #41)
 - **Rauchtest im Browser** für jede neue Seite, in der Größe eines iPhones und mit WebKit (der Browser-Technik von Safari). (Review)
 
 ## 4. Datenschutz
@@ -32,7 +33,7 @@ Diese Regeln gelten für jede Änderung, egal ob von Menschen oder KI. Dieselbe 
 ## 5. Abhängigkeiten
 
 - **Neue Pakete nur mit Begründung im Pull Request:** Wofür, warum nicht selbst gelöst, wird es gepflegt, welche Lizenz? (Review)
-- Feste Fassungen in `package-lock.json`, nie von Hand bearbeitet. Pakete mit bekannten Sicherheitslücken blockieren die Übernahme. (automatisch, `npm audit`)
+- Feste Fassungen in `package-lock.json`, nie von Hand bearbeitet. Pakete mit bekannten Sicherheitslücken blockieren die Übernahme, außer bei Pull Requests, die nur Abschnitte der Startseite und ihre Bilder ändern (etwa Vorschläge aus `/redaktion`); damit eine neue Lücke trotzdem auffällt, prüft GitHub `main` täglich und schickt Sebastian bei einer Lücke eine Mail (#41). (automatisch, `npm audit`)
 
 ## 6. Pull Requests
 

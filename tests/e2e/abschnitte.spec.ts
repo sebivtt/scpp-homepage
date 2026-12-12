@@ -1,34 +1,86 @@
-// Rauchtests für die Abschnitte der Startseite aus Textdateien (SPT-02 Teil A, Issue #22, Szenarien S17 und S19)
-// mit WebKit in iPhone-Größe. S1 (alles wie vorher) zeigen die unveränderten Tests zu #5, #6 und #7.
-import { expect, test } from '@playwright/test';
+// Rauchtests für die Abschnitte der Startseite (SPT-02 Teil A, Issue #22, Szenarien S17 und S19; Regeln aus #5, #6
+// und #7) mit WebKit in iPhone-Größe. Seit #41 auf der Testseite mit erfundenen Abschnitten (tests/support/test-site.ts):
+// Wortlaut, Überschriften, Zahl und Reihenfolge der echten Abschnitte ändert man unter /redaktion, sie stehen in keinem
+// Test. Geprüft werden nur Regeln, die für jeden Inhalt gelten.
+import { expect, test, type Page } from '@playwright/test';
+import { testTitles } from '../support/site-copy.ts';
 
-const titles = ['Über uns', 'Gründungsfahrt 2027: Zillertal', 'Pisten-Bingo'];
+const sections = (page: Page) => page.getByRole('main').locator('section');
+
+test('Die Abschnitte stehen direkt unter der Hauptüberschrift, jeder mit Überschrift und Inhalt', async ({ page }) => {
+  await page.goto('/');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 2 })).toHaveText(testTitles);
+  for (const title of testTitles) await expect(main.getByRole('region', { name: title })).not.toBeEmpty();
+  const afterTitle = await main.evaluate((element) => element.querySelector('h1')?.nextElementSibling?.tagName);
+  expect(afterTitle).toBe('SECTION');
+});
+
+// Regel aus #7 und #9: Pisten-Bingo (Datei bingo.md) steht immer zuletzt, egal wie sein Abschnitt heißt.
+test('Pisten-Bingo ist der letzte Abschnitt der Startseite, direkt über der Fußzeile', async ({ page }) => {
+  await page.goto('/');
+  // Auch nichts ohne Überschrift darf danach kommen (unabhängige Prüfung zu #7, B2).
+  const lastInMain = await page.getByRole('main').evaluate((main) => main.lastElementChild?.getAttribute('aria-labelledby'));
+  expect(lastInMain).toBe('bingo');
+});
+
+// Regel aus #6 und #7: Links führen im selben Fenster weiter, und „Zurück“ führt zur Startseite.
+test('Ein Link in einem Abschnitt öffnet im selben Fenster, „Zurück“ führt zur Startseite', async ({ page, context }) => {
+  // Die Adresse wird nicht wirklich aufgerufen: Der Test soll nicht von fremden Seiten abhängen.
+  await page.route('https://example.org/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Ziel</title><p>Ziel</p>' }),
+  );
+  await page.goto('/');
+  await expect(sections(page).locator('a[target]')).toHaveCount(0);
+  const link = page.getByRole('region', { name: testTitles.at(-1) }).getByRole('link').first();
+  const href = await link.getAttribute('href');
+  await link.click();
+  await expect(page).toHaveURL(href ?? '');
+  expect(context.pages()).toHaveLength(1);
+  await page.goBack();
+  await expect(page).toHaveURL('/');
+});
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`iPhone SE, ${scheme === 'light' ? 'hell' : 'dunkel'}`, () => {
     test.use({ viewport: { width: 320, height: 568 }, colorScheme: scheme });
 
+    test('Jeder Abschnitt ist sichtbar und erzwingt kein seitliches Wischen, auch mit Bild', async ({ page }) => {
+      await page.goto('/');
+      await expect(sections(page).locator('img')).not.toHaveCount(0);
+      for (const section of await sections(page).all()) {
+        await section.scrollIntoViewIfNeeded();
+        await expect(section).toBeVisible();
+        const box = await section.boundingBox();
+        expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= 320).toBe(true);
+      }
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+
     test('Ein sehr langes Wort und eine lange Internetadresse brechen um, nichts ragt über den Rand (S17)', async ({
       page,
     }) => {
       await page.goto('/');
-      // Statt einer Test-Datei im echten Inhalt: Ein Absatz und ein Link bekommen hier im Browser überlange Texte,
-      // so wie Anna sie in den Bearbeitungsbereich schreiben könnte.
+      // Statt einer eigenen Test-Datei: Der erste Abschnitt bekommt hier im Browser überlange Texte, so wie Anna sie in
+      // den Bearbeitungsbereich schreiben könnte, als Absatz, als Link und in einer Aufzählung.
       const longWord = 'Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichen'.repeat(3);
       const longUrl = `https://example.org/${'sehr-lange-adresse-ohne-leerzeichen-'.repeat(6)}ende`;
-      await page.getByRole('main').locator('section p').first().evaluate((p, word) => {
-        p.textContent = `Vorher ${word} nachher.`;
-      }, longWord);
-      await page.getByRole('main').locator('section a').first().evaluate((a, url) => {
-        a.textContent = url;
-      }, longUrl);
-      // Auch in einer Aufzählung, die es im Text jetzt geben kann.
-      await page.getByRole('main').locator('section').first().evaluate((section, word) => {
+      await sections(page).first().evaluate((section, [word, url]) => {
+        const paragraph = document.createElement('p');
+        paragraph.textContent = `Vorher ${word} nachher.`;
+        const link = document.createElement('a');
+        link.href = url;
+        link.textContent = url;
+        const withLink = document.createElement('p');
+        withLink.append(link);
         const list = document.createElement('ul');
-        list.innerHTML = `<li>${word}</li>`;
-        section.append(list);
-      }, longWord);
-      for (const section of await page.getByRole('main').locator('section').all()) {
+        const item = document.createElement('li');
+        item.textContent = word;
+        list.append(item);
+        section.append(paragraph, withLink, list);
+      }, [longWord, longUrl]);
+      for (const section of await sections(page).all()) {
         const box = await section.boundingBox();
         expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= 320).toBe(true);
         const inside = await section.evaluate((element) => element.scrollWidth <= element.clientWidth);
@@ -46,12 +98,12 @@ test.describe('ohne JavaScript', () => {
   test('Ben liest die Startseite ohne JavaScript vollständig, mit allen Abschnitten und Links (S19)', async ({ page }) => {
     await page.goto('/');
     const main = page.getByRole('main');
-    await expect(main.getByRole('heading', { level: 2 })).toHaveText(titles);
-    for (const title of titles) {
+    await expect(main.getByRole('heading', { level: 2 })).toHaveText(testTitles);
+    for (const title of testTitles) {
       const section = main.getByRole('region', { name: title });
       await expect(section).toBeVisible();
       await expect(section.getByRole('paragraph').first()).not.toBeEmpty();
     }
-    await expect(main.getByRole('link', { name: 'Zum Pisten-Bingo' })).toBeVisible();
+    for (const link of await sections(page).getByRole('link').all()) await expect(link).toBeVisible();
   });
 });
