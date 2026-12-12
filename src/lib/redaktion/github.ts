@@ -7,10 +7,13 @@
  * einen neuen Pull Request (#29). Bilder (#33) kommen mit den Texten in denselben Schritt (Commit), damit nie ein
  * Bild ohne Text oder ein Text ohne Bild gespeichert ist (S15 aus #25). Die Einstellungen der Anmeldung zur Fahrt
  * (#35) gehören wie die Abschnitte zum Inhalt: Sie werden mitgeladen, mitgespeichert und beim Vergleich mitgezählt.
- * Warum so: `docs/entscheidungen.md`, Einträge zu #23, #29, #33 und #35.
+ * Hat sich der Inhalt von `main` geändert, seit der offene Pull Request seinen Stand bekommen hat, holt das Laden ihn
+ * hinein und speichert gleich (#42); widerspricht er dem Pull Request, gilt die Fassung von `main`, mit Hinweis.
+ * Warum so: `docs/entscheidungen.md`, Einträge zu #23, #29, #33, #35 und #42.
  */
 import { IMAGE_DIR, isImageFileName } from '../section-images.ts';
 import { SECTIONS_DIR, type ChangePlan, type SectionFileEntry } from './editor.ts';
+import { mergeContent, type ContentFiles, type MergedContent, type ProposalNotice } from './proposal-merge.ts';
 import { REGISTRATION_PATH } from './registration.ts';
 
 /** Das Repo der Vereinsseite. */
@@ -38,6 +41,8 @@ export interface Base {
   commitSha: string;
   /** Kennung des Inhalts (Abschnitte und Anmeldung); sie ändert sich, sobald sich eins davon ändert. */
   contentKey: string;
+  /** Kennung des Inhalts von `main` beim Laden; ist sie beim Speichern anders, kommt der Hinweis (S15, #42). */
+  mainContentKey: string;
   pullRequest?: PullRequestInfo & { branch: string };
 }
 
@@ -48,12 +53,22 @@ export interface PullRequestInfo {
 }
 
 /**
- * Ergebnis des Ladens: ohne Schreibrecht nur der Kontoname (S9), sonst Stand, Dateien, Namen der Bilddateien (#33)
- * und der Inhalt von `src/content/registration.json` (#35; fehlt die Datei, `undefined`).
+ * Ergebnis des Ladens: ohne Schreibrecht nur der Kontoname (S9), sonst Stand, Dateien, Namen der Bilddateien (#33),
+ * der Inhalt von `src/content/registration.json` (#35; fehlt die Datei, `undefined`) und die Hinweise, wo beim
+ * Laden die Fassung von `main` den offenen Pull Request ersetzt hat (#42).
  */
 export type LoadedState =
   | { access: false; login: string }
-  | { access: true; login: string; base: Base; files: SectionFileEntry[]; images: string[]; pullRequest?: PullRequestInfo; registration?: string };
+  | {
+      access: true;
+      login: string;
+      base: Base;
+      files: SectionFileEntry[];
+      images: string[];
+      pullRequest?: PullRequestInfo;
+      registration?: string;
+      notices: ProposalNotice[];
+    };
 
 /** Ergebnis des Speicherns. */
 export type SaveResult = { status: 'saved'; pullRequest: PullRequestInfo } | { status: 'conflict' };
@@ -139,6 +154,98 @@ async function branchSha(api: GitHubApi, branch: string): Promise<string> {
 
 const mainSha = (api: GitHubApi) => branchSha(api, 'main');
 
+/** Pfad und Kennung jeder Datei der Inhalte eines Stands: Abschnitte, ihre Bilder und die Anmeldung (#42). */
+async function contentFiles(api: GitHubApi, shas: ContentShas): Promise<ContentFiles> {
+  const tree = await api<{ tree: { path: string; type: string; sha: string }[] }>('GET', `/repos/${REPO}/git/trees/${shas.sections}?recursive=1`);
+  const files: ContentFiles = new Map(tree.tree.filter((entry) => entry.type === 'blob').map((entry) => [`${SECTIONS_DIR}/${entry.path}`, entry.sha]));
+  if (shas.registration) files.set(REGISTRATION_PATH, shas.registration);
+  return files;
+}
+
+/** Eintrag für einen neuen Stand bei GitHub: neuer Text, vorhandene Datei über ihre Kennung oder `null` zum Löschen. */
+interface TreeEntry {
+  path: string;
+  mode: string;
+  type: string;
+  content?: string;
+  sha?: string | null;
+}
+
+/** Was das Zusammenführen ergibt; ohne `merged` ist nichts zu tun, weil sich der Inhalt von `main` nicht geändert hat. */
+interface SyncPlan {
+  main: string;
+  mainKey: string;
+  merged?: MergedContent & { theirs: ContentFiles };
+}
+
+/**
+ * Vergleicht den Stand `head` des offenen Pull Requests mit `main` (#42). Zusammengeführt wird nur, wenn sich der Inhalt
+ * von `main` seit dem gemeinsamen Vorgänger geändert hat; Code auf `main` stört den Pull Request nicht.
+ */
+async function planSync(api: GitHubApi, head: string): Promise<SyncPlan> {
+  const main = await mainSha(api);
+  const mainShas = await contentShas(api, main);
+  const mainKey = keyOf(mainShas);
+  const compare = await api<{ merge_base_commit: { sha: string } }>('GET', `/repos/${REPO}/compare/${main}...${head}`);
+  const baseSha = compare.merge_base_commit.sha;
+  if (baseSha === main) return { main, mainKey };
+  const baseShas = await contentShas(api, baseSha);
+  if (keyOf(baseShas) === mainKey) return { main, mainKey };
+  const [base, ours, theirs] = await Promise.all([baseShas, contentShas(api, head), mainShas].map(async (shas) => contentFiles(api, await shas)));
+  const merged = await mergeContent(base, ours, theirs, (sha) => readBlob(api, sha));
+  return { main, mainKey, merged: { ...merged, theirs } };
+}
+
+/**
+ * Speichert das Zusammengeführte als Commit mit den Vorgängern `head` und `main` auf den Zweig des Pull Requests. So
+ * passt der Pull Request wieder zu `main` und kann geprüft und übernommen werden. Code kommt unverändert von `main`.
+ */
+async function applySync(api: GitHubApi, branch: string, head: string, plan: SyncPlan & { merged: NonNullable<SyncPlan['merged']> }, login: string) {
+  const { files, theirs } = plan.merged;
+  const entries: TreeEntry[] = [
+    ...[...files].flatMap(([path, entry]): TreeEntry[] => {
+      if ('content' in entry) return [{ path, mode: '100644', type: 'blob', content: entry.content }];
+      return entry.sha === theirs.get(path) ? [] : [{ path, mode: '100644', type: 'blob', sha: entry.sha }];
+    }),
+    ...[...theirs.keys()].filter((path) => !files.has(path)).map((path) => ({ path, mode: '100644', type: 'blob', sha: null })),
+  ];
+  const mainTree = (await api<{ tree: { sha: string } }>('GET', `/repos/${REPO}/git/commits/${plan.main}`)).tree.sha;
+  const tree = entries.length === 0 ? mainTree : (await api<{ sha: string }>('POST', `/repos/${REPO}/git/trees`, { base_tree: mainTree, tree: entries })).sha;
+  const message = `Neuen Stand der Seite in den Vorschlag geholt (Bearbeitungsbereich, ${login})`;
+  const commit = (await api<{ sha: string }>('POST', `/repos/${REPO}/git/commits`, { message, tree, parents: [head, plan.main] })).sha;
+  await api('PATCH', `/repos/${REPO}/git/refs/heads/${branch}`, { sha: commit, force: false });
+  return commit;
+}
+
+/**
+ * Der Stand des offenen Pull Requests zum Bearbeiten, mit dem neuen Inhalt von `main` darin (#42). Speichert genau in
+ * dem Moment jemand anderes, wird mit dessen Stand neu zusammengeführt.
+ */
+async function syncedHead(api: GitHubApi, branch: string, login: string) {
+  for (let attempt = 1; ; attempt += 1) {
+    const head = await branchSha(api, branch);
+    const plan = await planSync(api, head);
+    if (!plan.merged) return { commitSha: head, mainContentKey: plan.mainKey, notices: [] };
+    try {
+      const commitSha = await applySync(api, branch, head, { ...plan, merged: plan.merged }, login);
+      return { commitSha, mainContentKey: plan.mainKey, notices: plan.merged.notices };
+    } catch (error) {
+      if (!isConflict(error) || attempt >= 3) throw error;
+    }
+  }
+}
+
+/**
+ * Für den Ablauf „Vorschlag prüfen“ (#42, S5): die Überschriften der Abschnitte (oder „Anmeldung“), in denen der
+ * offene Pull Request aus /redaktion `main` widerspricht. Leer, wenn alles passt oder keiner offen ist. Schreibt nichts.
+ */
+export async function checkProposal(api: GitHubApi): Promise<string[]> {
+  const pull = await openEditorPull(api);
+  if (!pull) return [];
+  const plan = await planSync(api, await branchSha(api, pull.head.ref));
+  return plan.merged?.notices.map((notice) => notice.title) ?? [];
+}
+
 /**
  * Liest die Abschnitts-Dateien und die Namen der Bilddateien (#33) im Ordner der Abschnitte. `recursive` liefert
  * auch den Inhalt des Bilder-Ordners, mit Pfaden wie `bilder/berg.jpg`; Abschnitte sind nur Dateien direkt im Ordner.
@@ -161,20 +268,35 @@ async function readSections(api: GitHubApi, treeSha: string): Promise<{ files: S
 
 /**
  * Lädt nach der Anmeldung den Stand zum Bearbeiten (S2): ohne Schreibrecht im Repo nichts (S9), sonst die Abschnitte
- * des offenen Pull Requests des Bearbeitungsbereichs oder, ohne einen solchen, die von `main`.
+ * des offenen Pull Requests des Bearbeitungsbereichs, mit dem neuen Inhalt von `main` darin (#42), oder, ohne einen
+ * solchen, die von `main`.
  */
 export async function loadState(api: GitHubApi): Promise<LoadedState> {
   const { login } = await api<{ login: string }>('GET', '/user');
   const repo = await api<{ permissions?: { push?: boolean } }>('GET', `/repos/${REPO}`);
   if (!repo.permissions?.push) return { access: false, login };
   const pull = await openEditorPull(api);
-  const commitSha = pull ? await branchSha(api, pull.head.ref) : await mainSha(api);
+  const synced = pull ? await syncedHead(api, pull.head.ref, login) : { commitSha: await mainSha(api), notices: [] };
+  return { access: true, login, ...(await readState(api, synced, pull)) };
+}
+
+/**
+ * Liest den Stand `commitSha` zum Bearbeiten. Ohne `mainContentKey` ist es der Stand von `main` selbst; mit `pull` der
+ * des offenen Pull Requests.
+ */
+async function readState(api: GitHubApi, synced: { commitSha: string; mainContentKey?: string; notices: ProposalNotice[] }, pull?: PullJson) {
+  const { commitSha, notices } = synced;
   const shas = await contentShas(api, commitSha);
   const { files, images } = await readSections(api, shas.sections);
   const registration = shas.registration ? await readBlob(api, shas.registration) : undefined;
   const pullRequest = pull ? { number: pull.number, url: pull.html_url } : undefined;
-  const base: Base = { commitSha, contentKey: keyOf(shas), pullRequest: pull && pullRequest ? { ...pullRequest, branch: pull.head.ref } : undefined };
-  return { access: true, login, base, files, images, pullRequest, registration };
+  const base: Base = {
+    commitSha,
+    contentKey: keyOf(shas),
+    mainContentKey: synced.mainContentKey ?? keyOf(shas),
+    pullRequest: pull && pullRequest ? { ...pullRequest, branch: pull.head.ref } : undefined,
+  };
+  return { base, files, images, pullRequest, registration, notices };
 }
 
 /**
@@ -210,7 +332,11 @@ interface Target {
   intoOpenPull: boolean;
 }
 
-/** Ob seit dem Laden jemand anderes gespeichert hat (`undefined`); sonst, worauf die neue Änderung aufbaut. */
+/**
+ * Ob seit dem Laden jemand anderes gespeichert oder Inhalte auf `main` geändert hat (`undefined`, S15); sonst, worauf
+ * die neue Änderung aufbaut. Ein geänderter Inhalt auf `main` zählt auch bei offenem Pull Request (#42): Nach dem
+ * Neuladen ist er im Pull Request.
+ */
 async function currentTarget(api: GitHubApi, base: Base): Promise<Target | undefined> {
   const pull = await openEditorPull(api);
   if (base.pullRequest && pull?.number === base.pullRequest.number) {
@@ -223,7 +349,8 @@ async function currentTarget(api: GitHubApi, base: Base): Promise<Target | undef
       const parent = await parentAfterMerge(api, base);
       return parent ? { parent, intoOpenPull: false } : undefined;
     }
-    return head === base.commitSha ? { parent: base.commitSha, intoOpenPull: true } : undefined;
+    if (head !== base.commitSha || (await contentKey(api, await mainSha(api))) !== base.mainContentKey) return undefined;
+    return { parent: base.commitSha, intoOpenPull: true };
   }
   if (pull) return undefined;
   const parent = base.pullRequest ? await parentAfterMerge(api, base) : await mainIfContent(api, base.contentKey);

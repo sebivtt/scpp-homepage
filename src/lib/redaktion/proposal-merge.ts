@@ -1,0 +1,166 @@
+/**
+ * Führt den offenen Vorschlag aus /redaktion mit dem neuen Stand von `main` zusammen (Issue #42), ohne Browser und
+ * ohne GitHub, damit es sich einzeln testen lässt. Verglichen wird je Datei der Inhalte (Abschnitte, ihre Bilder, die
+ * Anmeldung) mit dem gemeinsamen Vorgänger: Hat nur eine Seite eine Datei geändert, gilt deren Fassung (S1). Haben
+ * beide denselben Abschnitt geändert, zählen Überschrift, Position und Text einzeln; nur wenn beide dieselbe Angabe
+ * verschieden geändert haben, gewinnt die Fassung von der Seite (`main`), und es gibt einen Hinweis mit dem Text aus
+ * dem Vorschlag (S2–S4). Bei der Anmeldung zählt jede Angabe einzeln. Warum so: `docs/entscheidungen.md`, Eintrag zu #42.
+ */
+import { SECTIONS_DIR } from './editor.ts';
+// Ringbezug mit github.ts, der dort nur beim Aufruf zählt, nicht beim Laden: Die Regel für Abschnitts-Dateien steht so an einer Stelle.
+import { isSectionPath } from './github.ts';
+import { REGISTRATION_PATH } from './registration.ts';
+import { parseSectionFile, writeSectionFile, type SectionContent } from './section-file.ts';
+
+/** Inhalte eines Stands: Pfad im Repo → Kennung der Datei (bei GitHub gleich, wenn der Inhalt gleich ist). */
+export type ContentFiles = Map<string, string>;
+
+/** Hinweis für /redaktion: Hier gilt jetzt die Fassung von der Seite (S2–S4). */
+export interface ProposalNotice {
+  kind: 'section' | 'registration';
+  /** Dateiname des Abschnitts ohne `.md`; bei der Anmeldung `anmeldung`. */
+  id: string;
+  /** Überschrift für den Hinweis: die von der Seite, ist der Abschnitt dort gelöscht, die aus dem Vorschlag. */
+  title: string;
+  /** Text aus dem Vorschlag zum Kopieren; fehlt, wenn der Vorschlag den Abschnitt gelöscht hatte (S4). */
+  copy?: string;
+}
+
+/** Je Pfad die Kennung einer vorhandenen Datei oder ein neuer Text; fehlt ein Pfad, gibt es die Datei nicht mehr. */
+export interface MergedContent {
+  files: Map<string, { sha: string } | { content: string }>;
+  notices: ProposalNotice[];
+}
+
+/** Liest den Text einer Datei über ihre Kennung. */
+export type ReadFile = (sha: string) => Promise<string>;
+
+const SECTION_FIELDS = ['title', 'position', 'body'] as const;
+const REGISTRATION_ORDER = ['open', 'trip', 'deadline', 'section'];
+
+/** Wert nach der Regel „wer geändert hat, gewinnt“; `conflict`, wenn beide dieselbe Angabe verschieden geändert haben. */
+function pick<T>(base: T, ours: T, theirs: T, same: (a: T, b: T) => boolean): { value: T } | 'conflict' {
+  if (same(ours, theirs) || same(ours, base)) return { value: theirs };
+  if (same(theirs, base)) return { value: ours };
+  return 'conflict';
+}
+
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+function parseSection(text: string | undefined): SectionContent | undefined {
+  if (text === undefined) return undefined;
+  try {
+    return parseSectionFile(text);
+  } catch {
+    // Kaputte Datei: Dann lässt sich nichts einzeln zusammenführen, und die Fassung von der Seite gilt.
+    return undefined;
+  }
+}
+
+function parseRegistration(text: string | undefined): Record<string, unknown> | undefined {
+  if (text === undefined) return undefined;
+  try {
+    const value: unknown = JSON.parse(text);
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
+  } catch {
+    // Kaputte Datei: wie oben, die Fassung von der Seite gilt.
+    return undefined;
+  }
+}
+
+/** Überschrift, Position und Text einzeln zusammengeführt, oder `undefined`, wenn sich das widerspricht. */
+function mergeSection(base: string, ours: string, theirs: string): string | undefined {
+  const [b, o, t] = [parseSection(base), parseSection(ours), parseSection(theirs)];
+  if (!b || !o || !t) return undefined;
+  const merged = { ...t };
+  for (const field of SECTION_FIELDS) {
+    const result = pick(b[field], o[field], t[field], (x, y) => x === y);
+    if (result === 'conflict') return undefined;
+    Object.assign(merged, { [field]: result.value });
+  }
+  return writeSectionFile(merged, theirs);
+}
+
+/** Die Angaben der Anmeldung einzeln zusammengeführt, oder `undefined`, wenn sich das widerspricht. */
+function mergeRegistration(base: string, ours: string, theirs: string): string | undefined {
+  const [b, o, t] = [parseRegistration(base), parseRegistration(ours), parseRegistration(theirs)];
+  if (!b || !o || !t) return undefined;
+  const keys = [...new Set([...REGISTRATION_ORDER, ...Object.keys(t), ...Object.keys(o)])];
+  const merged: Record<string, unknown> = {};
+  for (const key of keys) {
+    const result = pick(b[key], o[key], t[key], sameJson);
+    if (result === 'conflict') return undefined;
+    if (result.value !== undefined) merged[key] = result.value;
+  }
+  return `${JSON.stringify(merged, null, 2)}\n`;
+}
+
+const sectionId = (path: string) => path.slice(SECTIONS_DIR.length + 1).replace(/\.md$/, '');
+
+/** Text des Abschnitts zum Kopieren; mit Überschrift davor, wenn sie im Vorschlag anders war. */
+function sectionCopy(section: SectionContent, shownTitle: string): string {
+  return section.title === shownTitle ? section.body : `${section.title}\n\n${section.body}`;
+}
+
+/** Die Angaben der Anmeldung aus dem Vorschlag, lesbar, mit den Namen der Felder in /redaktion. */
+async function registrationCopy(values: Record<string, unknown>, ours: ContentFiles, read: ReadFile): Promise<string> {
+  const lines = [`Anmeldung offen: ${values.open === true ? 'ja' : 'nein'}`];
+  if (typeof values.trip === 'string') lines.push(`Name der Fahrt: ${values.trip}`);
+  if (typeof values.deadline === 'string') lines.push(`Anmeldeschluss: ${values.deadline}`);
+  if (typeof values.section === 'string') {
+    const sha = ours.get(`${SECTIONS_DIR}/${values.section}.md`);
+    const title = sha === undefined ? undefined : parseSection(await read(sha))?.title;
+    lines.push(`Abschnitt mit dem Knopf „Jetzt anmelden“: ${title ?? values.section}`);
+  }
+  return lines.join('\n');
+}
+
+/** Der Hinweis zu einer Datei, in der die Fassung von der Seite gewonnen hat; Bilder bekommen keinen. */
+async function noticeFor(path: string, sides: { ours?: string; theirs?: string }, ours: ContentFiles, read: ReadFile) {
+  const text = async (sha: string | undefined) => (sha === undefined ? undefined : read(sha));
+  if (path === REGISTRATION_PATH) {
+    const values = parseRegistration(await text(sides.ours));
+    const notice: ProposalNotice = { kind: 'registration', id: 'anmeldung', title: 'Anmeldung' };
+    return values ? { ...notice, copy: await registrationCopy(values, ours, read) } : notice;
+  }
+  if (!isSectionPath(path)) return undefined;
+  const [proposal, online] = [parseSection(await text(sides.ours)), parseSection(await text(sides.theirs))];
+  const title = online?.title ?? proposal?.title ?? sectionId(path);
+  const notice: ProposalNotice = { kind: 'section', id: sectionId(path), title };
+  return proposal ? { ...notice, copy: sectionCopy(proposal, title) } : notice;
+}
+
+/** Führt eine Datei zusammen, die beide Seiten verschieden geändert haben; `undefined` heißt Widerspruch. */
+async function mergeBoth(path: string, base: string | undefined, ours: string | undefined, theirs: string | undefined, read: ReadFile) {
+  if (base === undefined || ours === undefined || theirs === undefined) return undefined;
+  if (isSectionPath(path)) return mergeSection(await read(base), await read(ours), await read(theirs));
+  if (path === REGISTRATION_PATH) return mergeRegistration(await read(base), await read(ours), await read(theirs));
+  return undefined;
+}
+
+/**
+ * Führt die Inhalte des Vorschlags (`ours`) mit denen von `main` (`theirs`) zusammen, beide verglichen mit dem
+ * gemeinsamen Vorgänger (`base`). Gelesen wird nur, was beide Seiten geändert haben.
+ */
+export async function mergeContent(base: ContentFiles, ours: ContentFiles, theirs: ContentFiles, read: ReadFile): Promise<MergedContent> {
+  const files: MergedContent['files'] = new Map();
+  const notices: ProposalNotice[] = [];
+  const keep = (path: string, sha: string | undefined) => sha !== undefined && files.set(path, { sha });
+  for (const path of [...new Set([...base.keys(), ...ours.keys(), ...theirs.keys()])].sort()) {
+    const [b, o, t] = [base.get(path), ours.get(path), theirs.get(path)];
+    const result = pick(b, o, t, (x, y) => x === y);
+    if (result !== 'conflict') {
+      keep(path, result.value);
+      continue;
+    }
+    const content = await mergeBoth(path, b, o, t, read);
+    if (content !== undefined) {
+      files.set(path, { content });
+      continue;
+    }
+    keep(path, t);
+    const notice = await noticeFor(path, { ours: o, theirs: t }, ours, read);
+    if (notice) notices.push(notice);
+  }
+  return { files, notices };
+}
