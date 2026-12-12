@@ -20,7 +20,9 @@ export function noticeHint(notice: ProposalNotice): HTMLElement {
 /** Das Feld mit dem Text aus dem Vorschlag zum Kopieren, oder nichts, wenn der Vorschlag den Abschnitt gelöscht hatte. */
 export function noticeCopy(notice: ProposalNotice, id: string): HTMLElement | undefined {
   if (notice.copy === undefined) return undefined;
-  const field = h('textarea', { id, readonly: true, rows: String(Math.min(8, notice.copy.split('\n').length + 1)) }) as HTMLTextAreaElement;
+  // Grob so hoch wie der Text auf dem Handy (etwa 30 Zeichen je Zeile), höchstens 8 Zeilen; mehr lässt sich scrollen.
+  const lines = notice.copy.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 30)), 0);
+  const field = h('textarea', { id, readonly: true, rows: String(Math.min(8, lines)) }) as HTMLTextAreaElement;
   field.value = notice.copy;
   return h('div', { class: 'proposal-copy' }, h('label', { for: id }, 'Text aus dem Vorschlag'), field);
 }
