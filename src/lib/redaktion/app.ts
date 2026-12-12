@@ -1,7 +1,8 @@
 /**
  * Oberfläche des Bearbeitungsbereichs /redaktion im Browser (SPT-02 Teil B, Issue #23): Anmeldung über GitHub,
  * Abschnitte bearbeiten und speichern, Bilder einfügen (#33), die Anmeldung zur Fahrt öffnen und schließen (#35),
- * Hinweise, wo die Fassung von der Seite den offenen Vorschlag ersetzt hat (#42). Die Regeln stehen in `editor.ts`,
+ * Hinweise, wo die Fassung von der Seite den offenen Vorschlag ersetzt hat (#42), Rückfrage vor dem Löschen und Anzeige
+ * beim Vorbereiten eines Fotos (#46). Die Regeln stehen in `editor.ts`,
  * `images.ts` und `registration.ts`, das Verkleinern der Bilder in `image-file.ts`, das Laden und Speichern in
  * `github.ts`, das Zusammenführen mit `main` in `proposal-merge.ts`.
  * Texte aus den Dateien kommen nur über `textContent` und `value` auf die Seite, nie als HTML (S18).
@@ -49,6 +50,10 @@ let tooManyImages: string[] = [];
 let imagesWithoutFile: string[] = [];
 /** Der Bereich „Anmeldung“ (#35) mit dem, was gerade in seinen Feldern steht. */
 let registration: RegistrationArea | undefined;
+/** Fotos, die gerade verkleinert werden (#46). Solange eins läuft, ist „Speichern“ ausgegraut. */
+const preparingImages = new Set<Promise<PreparedImage | undefined>>();
+/** Ob gerade gespeichert wird; dann bleibt „Speichern“ ausgegraut, auch wenn ein Foto fertig wird. */
+let saving = false;
 
 // Wortlaut aus der Klärung von #25 (Protokoll, Frage 6 und Ergänzungen der KI).
 const TOO_MANY_IMAGES = `Höchstens ${MAX_IMAGES_PER_SECTION} Bilder je Abschnitt.`;
@@ -56,6 +61,9 @@ const UNUSABLE_IMAGE = 'Dieses Bild lässt sich nicht verwenden. Erlaubt sind Fo
 const NO_PERSON = 'Auf diesem Bild ist keine Person zu erkennen.';
 // Wortlaut von Sebastian, Issue #33, Kommentar „Frage beim Umsetzen (06.12.2026)“.
 const IMAGE_WITHOUT_FILE = 'Ein Bild in diesem Text fehlt. Bitte die Zeile mit dem Bild löschen und das Foto mit „Bild“ neu einfügen.';
+// Wortlaut aus der Klärung von #46 (Akzeptanzkriterien 2 und 3).
+const PREPARING_IMAGE = 'Foto wird vorbereitet …';
+const DELETE_FINAL = 'Endgültig wird das erst beim Speichern.';
 
 function show(...children: (Node | string | false | undefined)[]) {
   root.replaceChildren(...children.filter((child): child is Node | string => Boolean(child)));
@@ -225,10 +233,59 @@ function placeImage(section: EditorSection, image: PreparedImage, description: s
   field.dispatchEvent(new Event('input'));
 }
 
+/** Graut „Speichern“ aus, solange gespeichert oder ein Foto vorbereitet wird (#46, S4), sonst nicht. */
+function refreshSaveButton() {
+  const button = document.getElementById('speichern') as HTMLButtonElement | null;
+  if (button) button.disabled = saving || preparingImages.size > 0;
+}
+
+/** Merkt sich ein Foto in Vorbereitung, bis es fertig oder gescheitert ist; so lange ist „Speichern“ ausgegraut. */
+function trackPreparation(preparation: Promise<PreparedImage | undefined>) {
+  preparingImages.add(preparation);
+  refreshSaveButton();
+  void preparation.finally(() => forgetPreparation(preparation));
+}
+
+function forgetPreparation(preparation?: Promise<PreparedImage | undefined>) {
+  if (preparation && preparingImages.delete(preparation)) refreshSaveButton();
+}
+
+/**
+ * Das Feld „Foto“ in „Bild einfügen“: Das Foto wird schon beim Wählen verkleinert, damit der Hinweis zu unbrauchbaren
+ * Dateien (S8) sofort erscheint. Solange das läuft, steht „Foto wird vorbereitet …“ darunter und „Speichern“ ist
+ * ausgegraut (#46, S4, S5). Wählt man ein anderes Foto, zählt nur noch das neue.
+ */
+function photoField(id: (part: string) => string) {
+  let prepared: Promise<PreparedImage | undefined> | undefined;
+  const file = h('input', { id: id('datei'), type: 'file', accept: 'image/jpeg,image/png,image/heic,image/heif,.jpg,.jpeg,.png,.heic,.heif' }) as HTMLInputElement;
+  const showLine = (part: string, attributes: Record<string, string>, text?: string) => {
+    document.getElementById(id(part))?.remove();
+    if (text) file.after(h('p', { id: id(part), ...attributes }, text));
+  };
+  const showProblem = (problem?: string) => showLine('problem', { role: 'alert', class: 'hint' }, problem);
+  const showPreparing = (preparing: boolean) => showLine('vorbereitung', { role: 'status', class: 'note' }, preparing ? PREPARING_IMAGE : undefined);
+  file.addEventListener('change', () => {
+    showProblem();
+    forgetPreparation(prepared);
+    const chosen = file.files?.[0];
+    // Scheitert das Lesen unterwegs, gilt das Foto als unbrauchbar, statt dass die Anzeige stehen bleibt.
+    const current = chosen ? prepareImage(chosen).catch(() => undefined) : undefined;
+    prepared = current;
+    showPreparing(Boolean(current));
+    if (!current) return;
+    trackPreparation(current);
+    void current.then((image) => {
+      if (prepared !== current) return;
+      showPreparing(false);
+      if (!image) showProblem(UNUSABLE_IMAGE);
+    });
+  });
+  return { file, prepared: () => prepared, showProblem, forget: () => forgetPreparation(prepared) };
+}
+
 /**
  * Öffnet unter den Knöpfen „Bild einfügen“: Foto, freiwillige Beschreibung (S2) und das Häkchen, ohne das nichts
- * eingefügt wird (S6). Das Foto wird schon beim Wählen verkleinert, damit der Hinweis zu unbrauchbaren Dateien (S8)
- * sofort erscheint. Hat der Abschnitt schon 3 Bilder, kommt stattdessen der Hinweis (S7).
+ * eingefügt wird (S6). Hat der Abschnitt schon 3 Bilder, kommt stattdessen der Hinweis (S7).
  */
 function openImagePanel(section: EditorSection) {
   const slot = document.getElementById(fieldId(section.key, 'bild'));
@@ -238,39 +295,30 @@ function openImagePanel(section: EditorSection) {
     return;
   }
   const id = (part: string) => fieldId(section.key, `bild-${part}`);
-  let prepared: Promise<PreparedImage | undefined> | undefined;
-  const file = h('input', { id: id('datei'), type: 'file', accept: 'image/jpeg,image/png,image/heic,image/heif,.jpg,.jpeg,.png,.heic,.heif' }) as HTMLInputElement;
+  const photo = photoField(id);
   const description = h('input', { id: id('beschreibung'), type: 'text' }) as HTMLInputElement;
   const confirmed = h('input', { id: id('ohne-personen'), type: 'checkbox', change: () => confirmed.checked && markField(confirmed, id('bestaetigen')) }) as HTMLInputElement;
-  const showFileProblem = (problem?: string) => {
-    document.getElementById(id('problem'))?.remove();
-    if (problem) file.after(h('p', { id: id('problem'), role: 'alert', class: 'hint' }, problem));
-  };
-  file.addEventListener('change', () => {
-    showFileProblem();
-    const chosen = file.files?.[0];
-    const current = chosen ? prepareImage(chosen) : undefined;
-    prepared = current;
-    void current?.then((image) => {
-      if (!image && prepared === current) showFileProblem(UNUSABLE_IMAGE);
-    });
-  });
   const insert = async () => {
     markField(confirmed, id('bestaetigen'), confirmed.checked ? undefined : 'Bitte bestätigen');
     if (!confirmed.checked) return;
-    if (!prepared) return showFileProblem('Bitte ein Foto wählen.');
+    const prepared = photo.prepared();
+    if (!prepared) return photo.showProblem('Bitte ein Foto wählen.');
     const image = await prepared;
-    if (!image) return showFileProblem(UNUSABLE_IMAGE);
+    if (!image) return photo.showProblem(UNUSABLE_IMAGE);
     slot.replaceChildren();
     placeImage(section, image, description.value);
+  };
+  const cancel = () => {
+    photo.forget();
+    slot.replaceChildren();
   };
   slot.replaceChildren(
     h(
       'fieldset',
       { class: 'image-panel' },
       h('legend', {}, 'Bild einfügen'),
-      h('label', { for: file.id }, 'Foto'),
-      file,
+      h('label', { for: photo.file.id }, 'Foto'),
+      photo.file,
       h('label', { for: description.id }, 'Beschreibung (freiwillig)'),
       description,
       h('label', { class: 'check' }, confirmed, NO_PERSON),
@@ -278,16 +326,26 @@ function openImagePanel(section: EditorSection) {
         'p',
         { class: 'actions' },
         h('button', { type: 'button', class: 'small', click: () => void insert() }, 'Einfügen'),
-        h('button', { type: 'button', class: 'secondary small', click: () => slot.replaceChildren() }, 'Abbrechen'),
+        h('button', { type: 'button', class: 'secondary small', click: cancel }, 'Abbrechen'),
       ),
     ),
   );
-  file.focus();
+  photo.file.focus();
 }
 
 function update(next: EditorSection[]) {
   sections = next;
   renderEditor();
+}
+
+/**
+ * Löscht einen Abschnitt erst nach Rückfrage (#46, S2, S3, S6): „Löschen“ steht neben „Nach unten“, und ein Fehlgriff
+ * ließe sich sonst nur durch Neuladen zurückholen, wobei alle anderen ungespeicherten Änderungen verloren gingen.
+ */
+function deleteAfterAsking(section: EditorSection) {
+  const title = section.title.trim();
+  const question = `${title ? `„${title}“` : 'Diesen Abschnitt'} löschen? ${DELETE_FINAL}`;
+  if (confirm(question)) update(removeSection(sections, section.key));
 }
 
 function cardActions(section: EditorSection) {
@@ -297,7 +355,7 @@ function cardActions(section: EditorSection) {
     { class: 'actions' },
     h('button', { type: 'button', class: 'secondary small', disabled: !canMove(sections, section.key, -1), click: () => update(moveSection(sections, section.key, -1)) }, 'Nach oben'),
     h('button', { type: 'button', class: 'secondary small', disabled: !canMove(sections, section.key, 1), click: () => update(moveSection(sections, section.key, 1)) }, 'Nach unten'),
-    h('button', { type: 'button', class: 'secondary small', click: () => update(removeSection(sections, section.key)) }, 'Löschen'),
+    h('button', { type: 'button', class: 'secondary small delete', click: () => deleteAfterAsking(section) }, 'Löschen'),
   );
 }
 
@@ -349,6 +407,8 @@ function detachedNotices(state: Loaded) {
 
 function renderEditor(message?: string) {
   if (!loaded) return;
+  // Neu gezeichnet ist jedes offene „Bild einfügen“ weg; ein Foto in Vorbereitung hält „Speichern“ nicht mehr auf.
+  preparingImages.clear();
   const registrationNotice = loaded.notices.find((notice) => notice.kind === 'registration');
   show(
     h('p', { class: 'account' }, `Angemeldet als ${loaded.login} `, logoutButton()),
@@ -360,7 +420,7 @@ function renderEditor(message?: string) {
     registrationNotice && noticeHint(registrationNotice),
     registration?.render(sections),
     registrationNotice && noticeCopy(registrationNotice, 'vorschlag-anmeldung'),
-    h('p', { class: 'actions' }, h('button', { type: 'button', id: 'speichern', click: save }, 'Speichern')),
+    h('p', { class: 'actions' }, h('button', { type: 'button', id: 'speichern', disabled: saving, click: save }, 'Speichern')),
     h('p', { role: 'status', id: 'meldung' }, message ?? ''),
     h('div', { role: 'alert', id: 'warnung' }),
   );
@@ -417,14 +477,15 @@ function readyToSave(): boolean {
 
 /**
  * Prüft die Pflichtfelder (S13, #35) und die Zahl der Bilder (#33, S7) und speichert Texte, Bilder und die Anmeldung
- * zusammen über einen Pull Request; bei veraltetem Stand ein Hinweis (S15).
+ * zusammen über einen Pull Request; bei veraltetem Stand ein Hinweis (S15). Während ein Foto vorbereitet wird, nicht
+ * (#46, S4): Sonst käme „Es gibt nichts zu speichern.“, obwohl gerade ein Foto eingefügt wird.
  */
 async function save() {
-  if (!loaded || !readyToSave()) return;
+  if (!loaded || saving || preparingImages.size > 0 || !readyToSave()) return;
   const plan = fullPlan(loaded);
   if (plan.writes.length === 0 && plan.deletes.length === 0) return setMessage('Es gibt nichts zu speichern.');
-  const button = document.getElementById('speichern') as HTMLButtonElement | null;
-  if (button) button.disabled = true;
+  saving = true;
+  refreshSaveButton();
   setMessage('Speichere …');
   try {
     const result = await saveChanges(createApi(sessionStorage.getItem(TOKEN_KEY) ?? ''), loaded.base, plan, loaded.login);
@@ -436,7 +497,8 @@ async function save() {
   } catch (error) {
     setMessage(saveFailedMessage(error));
   } finally {
-    if (button?.isConnected) button.disabled = false;
+    saving = false;
+    refreshSaveButton();
   }
 }
 

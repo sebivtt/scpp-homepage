@@ -75,20 +75,22 @@ import Base from '../layouts/Base.astro';
     font-weight: 600;
   }
   .redaktion .image-panel input[type='file'] {
+    min-height: 2.75rem;
     border: 0;
     padding-inline: 0;
   }
   .redaktion label.check {
     display: flex;
-    align-items: flex-start;
-    gap: var(--space-xs);
+    align-items: center;
+    gap: var(--space-s);
     font-weight: 400;
   }
+  /* Tippflächen auf dem iPhone mindestens 44 Pixel, wie Apple es empfiehlt (#46); das gilt auch für das Häkchen. */
   .redaktion input[type='checkbox'] {
     flex: none;
-    width: 1.25rem;
-    height: 1.25rem;
-    margin: 0.15rem 0 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: 0;
     accent-color: var(--color-link);
   }
   .redaktion [aria-invalid='true'] {
@@ -126,7 +128,12 @@ import Base from '../layouts/Base.astro';
   }
   .redaktion button,
   .redaktion .button {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
     padding: var(--space-xs) var(--space-s);
     border: 2px solid var(--color-link);
     border-radius: 4px;
@@ -143,6 +150,10 @@ import Base from '../layouts/Base.astro';
   .redaktion button.small {
     padding: 0.25rem var(--space-xs);
     font-size: 0.9rem;
+  }
+  /* „Löschen“ rückt von „Nach oben“ und „Nach unten“ ab, damit der Daumen nicht danebentippt (#46). */
+  .redaktion button.delete {
+    margin-inline-start: auto;
   }
   .redaktion button:disabled {
     opacity: 0.45;
