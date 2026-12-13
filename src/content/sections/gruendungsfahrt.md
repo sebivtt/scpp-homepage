@@ -9,4 +9,4 @@ Unsere erste Fahrt geht ins Zillertal, in unsere beiden Hausgebiete Mayrhofen un
 
 Mehr zu den Skigebieten: [Mayrhofen](https://www.mayrhofner-bergbahnen.com/) · [Zillertal Arena](https://www.zillertalarena.com/)
 
-Die Anmeldung für 2027 ist geschlossen; die für die nächste Fahrt öffnet hier. Melde dich gern!
+Die Anmeldung für 2027 ist geschlossen; die für die nächste Fahrt öffnet hier.
