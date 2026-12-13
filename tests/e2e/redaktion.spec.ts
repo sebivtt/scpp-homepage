@@ -55,6 +55,19 @@ test.describe('ohne Anmeldung', () => {
     await expect(page.getByRole('main')).toContainText('anna-beispiel');
   });
 
+  // #49: Kommt statt des Zugangs etwas anderes zurück (z. B. die Fehlerseite eines Zwischenservers mit Status 200),
+  // darf die Seite nicht bei „Lade …“ stehen bleiben.
+  test('kommt nach der Rückkehr von GitHub kein gültiger Zugang zurück, steht der Hinweis statt „Lade …“', async ({ page }) => {
+    await page.route('**/redaktion/token', (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Bad Gateway</h1>' }),
+    );
+    await page.addInitScript(() => sessionStorage.setItem('redaktion-state', 'zustand-beispiel-1234567890'));
+    await page.goto('/redaktion?code=code-beispiel&state=zustand-beispiel-1234567890');
+    await expect(page.getByRole('main')).toContainText('Die Anmeldung hat nicht geklappt. Bitte noch einmal versuchen.');
+    await expect(page.getByRole('link', { name: 'Anmelden mit GitHub' })).toBeVisible();
+    await expect(page).toHaveURL('/redaktion');
+  });
+
   test('passt die Rückkehr von GitHub nicht zur eigenen Anmeldung, wird niemand angemeldet', async ({ page }) => {
     let asked = false;
     await page.route('**/redaktion/token', (route) => {

@@ -2,6 +2,7 @@
 // Geprüft werden die Regeln hinter den Knöpfen und das Speichern über einen Pull Request, gegen ein nachgebautes
 // GitHub (tests/support/fake-github.ts). Wie die Seite das zeigt, prüfen die Rauchtests in tests/e2e/redaktion.spec.ts.
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import {
   addSection,
@@ -17,6 +18,7 @@ import {
 import { createApi, saveChanges, type GitHubApi, type EditorState } from '../../src/lib/redaktion/github.ts';
 import { loadAs } from '../support/load-state.ts';
 import { parseSectionFile, writeSectionFile } from '../../src/lib/redaktion/section-file.ts';
+import { lastSectionId } from '../../src/lib/sections.ts';
 import { createFakeGitHub, type FakeGitHub } from '../support/fake-github.ts';
 import { testSectionFiles } from '../support/site-copy.ts';
 
@@ -174,6 +176,25 @@ describe('Was beim Speichern in die Dateien kommt', () => {
     assert.equal(newSectionId('Bingo', []), 'bingo-2');
     assert.equal(newSectionId('???', []), 'abschnitt');
     assert.equal(newSectionId('Straße & Größe', []), 'strasse-groesse');
+    // Akzente fallen weg, Umlaute werden ausgeschrieben (#49, Punkt 3: gleiche Wirkung wie vorher).
+    assert.equal(newSectionId('Café Crème à la Mode', []), 'cafe-creme-a-la-mode');
+  });
+
+  // #49, Punkt 2: Die Kennung von Pisten-Bingo steht nur an einem Ort (`lastSectionId`). Stünde sie anderswo noch einmal
+  // als Text, verhielte sich diese Stelle nach einer Umbenennung anders als die übrigen (z. B. Knöpfe bei Pisten-Bingo).
+  // Ein Programm kann `lastSectionId` im Test nicht austauschen (Node ersetzt Module nur mit Zusatzschalter, und
+  // `app.ts` braucht einen Browser); deshalb sucht der Test die Kennung als Text in allen Programmdateien.
+  it('die Kennung von Pisten-Bingo steht nur in src/lib/sections.ts, alle anderen Stellen nutzen lastSectionId', () => {
+    const root = new URL('../../', import.meta.url);
+    const literal = new RegExp(`(['"])${lastSectionId}\\1`);
+    const files = ['src', 'scripts'].flatMap((dir) =>
+      readdirSync(new URL(dir, root), { recursive: true, encoding: 'utf8' })
+        .filter((name) => /\.(ts|astro|mjs|js)$/.test(name))
+        .map((name) => `${dir}/${name}`),
+    );
+    assert.ok(files.includes('src/lib/redaktion/app.ts'));
+    const offenders = files.filter((file) => file !== 'src/lib/sections.ts' && literal.test(readFileSync(new URL(file, root), 'utf8')));
+    assert.deepEqual(offenders, []);
   });
 });
 
