@@ -9,15 +9,15 @@ import contextlib
 import json
 import sys
 
-HINWEIS = "Claude Code hat das Gespräch zusammengefasst. Weiter nach `CLAUDE.md`, „Sessions“."
+NOTICE = "Claude Code hat das Gespräch zusammengefasst. Weiter nach `CLAUDE.md`, „Sessions“."
 
 
 def main():
     # Kaputte Eingabe darf nie eine Sitzung stören: dann keine Ausgabe, Exit 0.
     with contextlib.suppress(Exception):
-        daten = json.load(sys.stdin)
-        if isinstance(daten, dict) and daten.get("source") == "compact":
-            sys.stdout.write(HINWEIS + "\n")
+        data = json.load(sys.stdin)
+        if isinstance(data, dict) and data.get("source") == "compact":
+            sys.stdout.write(NOTICE + "\n")
 
 
 if __name__ == "__main__":

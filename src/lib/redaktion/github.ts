@@ -299,7 +299,7 @@ async function readState(api: GitHubApi, synced: { commitSha: string; mainConten
     commitSha,
     contentKey: keyOf(shas),
     mainContentKey: synced.mainContentKey ?? keyOf(shas),
-    pullRequest: pull && pullRequest ? { ...pullRequest, branch: pull.head.ref } : undefined,
+    pullRequest: pull ? { number: pull.number, url: pull.html_url, branch: pull.head.ref } : undefined,
   };
   return { base, files, images, pullRequest, registration, notices };
 }
