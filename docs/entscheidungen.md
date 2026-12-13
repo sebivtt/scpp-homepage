@@ -240,3 +240,10 @@ Geklärt am 07.12.2026 (Kurzform), Issue #47, Kommentar „Protokoll der Klärun
 1. **Abläufe, Tests, Skills, Hooks und Doku dürfen deutsche Dateinamen haben**, weil Sebastian sie und die Namen der Abläufe auf GitHub selbst sieht. Die übrigen Programmdateien und alle Namen im Code bleiben englisch (Ausnahmen in Nr. 3). Wortlaut der Regel: `CONTRIBUTING.md`, Abschnitt 1.
 2. **Nichts wird umbenannt.** Die deutschen Namen der Abläufe, Tests, Skills und Hooks (z. B. `.github/workflows/pruefungen.yml`, `tests/e2e/abschnitte.spec.ts`, `.claude/hooks/sperren.py`) entsprechen damit der Regel.
 3. **Ebenfalls ausgenommen:** die Dateien der Abschnitte in `src/content/sections/`, der Ordner `src/lib/redaktion/` und das Hilfsprogramm `scripts/vorschlag-pruefen.ts`. Sie waren bei der Klärung nicht bedacht (unabhängige Prüfung zu #47); Sebastian hat entschieden, sie in die Ausnahme aufzunehmen (Issue #47, Kommentar „Fachliche Frage während der Umsetzung (13.12.2026)“).
+
+## 2026-12-13 Feste Kennungen für alle Bausteine der Abläufe (#48)
+
+Geklärt am 07.12.2026 (Kurzform), Issue #48, Abschnitt „Offene Fragen“. Technisch entschieden von der KI. Wortlaut der Regel: `CONTRIBUTING.md`, Abschnitt 5.
+
+1. **Auch die Bausteine von GitHub selbst** (`actions/checkout`, `actions/setup-node`, `actions/upload-artifact`) sind über ihre feste Kennung festgelegt, nicht nur die Cloudflare-Aktion, die den Token bekommt. Grund: eine Regel ohne Ausnahme; niemand kann einen Baustein unbemerkt austauschen, auch nicht einen, der im selben Job vor der Cloudflare-Aktion läuft. Den Mehraufwand beim Aktualisieren trägt die KI.
+2. **Kein Ablauf sendet Nutzungsdaten an Astro oder Cloudflare.** Jeder Ablauf, der die Pakete installiert, schaltet das oben in der Datei für alle Jobs ab; `pruefungen.yml` braucht das selbst, weil die Angaben von „Veröffentlichen“ beim Aufruf dort nicht gelten.

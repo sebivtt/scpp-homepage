@@ -26,11 +26,11 @@ jobs:
     # Die Umgebung „preview“ enthält nur den Cloudflare-Schlüssel für Vorschauen, keine echten Angaben.
     environment: preview
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Die Zugangsdaten für GitHub bleiben nicht im Arbeitsordner liegen.
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -39,7 +39,7 @@ jobs:
         run: npm run build
       # Lädt eine neue Fassung hoch, ohne sie zu veröffentlichen; sie ist nur unter der Vorschau-Adresse zu sehen.
       - name: Vorschau hochladen
-        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3, über die Kennung festgelegt, weil die Aktion den Cloudflare-Token bekommt
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

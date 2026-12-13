@@ -35,6 +35,7 @@ Diese Regeln gelten für jede Änderung, egal ob von Menschen oder KI. Dieselbe 
 
 - **Neue Pakete nur mit Begründung im Pull Request:** Wofür, warum nicht selbst gelöst, wird es gepflegt, welche Lizenz? (Review)
 - Feste Fassungen in `package-lock.json`, nie von Hand bearbeitet. Pakete mit bekannten Sicherheitslücken blockieren die Übernahme, außer bei Pull Requests, die nur Abschnitte der Startseite, ihre Bilder und die Anmeldung zur Fahrt ändern (etwa Vorschläge aus `/redaktion`, #35); damit eine neue Lücke trotzdem auffällt, prüft GitHub `main` täglich und schickt Sebastian bei einer Lücke eine Mail (#41). (automatisch, `npm audit`)
+- **Bausteine der Abläufe auf GitHub** (`uses:` in `.github/workflows/`) sind immer über ihre feste Kennung festgelegt, nie nur über eine Versionsnummer, die ihr Herausgeber verschieben kann; das gilt auch für die Bausteine von GitHub selbst. Dahinter steht die Versionsnummer als Kommentar, z. B. `actions/checkout@<Kennung> # v7.0.1`. Ausgenommen sind nur Abläufe aus diesem Repo (`./…`). (automatisch, `tests/unit/ablaeufe.test.ts`, #48)
 
 ## 6. Pull Requests
 
