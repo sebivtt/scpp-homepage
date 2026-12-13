@@ -90,6 +90,8 @@ export function createApi(token: string, fetcher: typeof fetch = (input, init) =
         accept: 'application/vnd.github+json',
         authorization: `Bearer ${token}`,
         'x-github-api-version': '2022-11-28',
+        // GitHub lehnt Anfragen ohne User-Agent ab; das Programm bei Cloudflare setzt ihn nicht von selbst (#62).
+        'user-agent': 'scpp-homepage',
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
