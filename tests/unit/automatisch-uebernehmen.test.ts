@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { autoMerge, type ChecksRun } from '../../src/lib/redaktion/auto-merge.ts';
+import { autoMerge, checksRunFromEvent, type ChecksRun } from '../../src/lib/redaktion/auto-merge.ts';
 import { GitHubError, type GitHubApi } from '../../src/lib/redaktion/github.ts';
 
 const REPO = 'sebivtt/scpp-homepage';
@@ -370,10 +370,24 @@ describe('Ablauf „Automatisch übernehmen“ auf GitHub', () => {
     assert.doesNotMatch(autoWorkflow(), /concurrency:/);
   });
 
+  // #45, Punkt 6: Vorher prüfte der Test nur, dass zwei Wörter in scripts/auto-merge.ts stehen.
   it('gibt die Datei des Prüflaufs und seine Pull Requests an die Regel weiter (Befund 1)', () => {
-    const script = readFileSync(new URL('scripts/auto-merge.ts', root), 'utf8');
-    assert.ok(script.includes('run.path'));
-    assert.ok(script.includes('run.pull_requests'));
+    // Ausschnitt aus dem Ereignis, wie GitHub es dem Ablauf mitgibt; Felder, die die Regel nicht braucht, fallen weg.
+    const event = {
+      action: 'completed',
+      workflow_run: {
+        name: 'Prüfungen',
+        conclusion: 'success',
+        event: 'pull_request',
+        head_sha: SHA,
+        head_branch: 'redaktion/20270110093000',
+        head_repository: { full_name: REPO, private: false },
+        path: '.github/workflows/pruefungen.yml',
+        pull_requests: [{ number: 31, head: { ref: 'redaktion/20270110093000' }, base: { ref: 'main', sha: 'f0e1d2' } }],
+      },
+    };
+    assert.deepEqual(checksRunFromEvent(event), checksRun());
+    assert.equal(checksRunFromEvent({ workflow_run: { ...event.workflow_run, head_repository: null } }).headRepo, undefined);
   });
 
   it('#66, S1: „Veröffentlichen“ lässt sich vom Ablauf starten; wie es dann prüft, steht in betrieb.test.ts', () => {
