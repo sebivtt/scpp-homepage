@@ -1,7 +1,8 @@
 /**
  * Hinweise in /redaktion, wo beim Öffnen die Fassung von der Seite den offenen Vorschlag ersetzt hat (Issue #42,
  * S2–S4): über dem Abschnitt der Hinweis, darunter der Text aus dem Vorschlag zum Kopieren. Welche Hinweise es gibt,
- * entscheidet `proposal-merge.ts`. Dazu der Hinweis, wenn der Vorschlag wegen einer roten Prüfung nicht online geht (#60). Texte kommen nur als Text auf die Seite, nie als HTML (S18 aus #9).
+ * entscheidet `proposal-merge.ts`. Dazu der Hinweis, wenn der Vorschlag wegen einer roten Prüfung nicht online geht
+ * (#60). Texte kommen nur als Text auf die Seite, nie als HTML (S18 aus #9).
  */
 import { h } from './dom.ts';
 import type { ProposalNotice } from './proposal-merge.ts';
