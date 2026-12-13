@@ -21,8 +21,10 @@ const withoutComments = (text: string) =>
 const topLevelEnv = (text: string) => /^env:\n((?:[ \t]+.*\n?)+)/m.exec(withoutComments(text))?.[1] ?? '';
 
 describe('Abläufe senden keine Nutzungsdaten (#48)', () => {
-  // Wer die Pakete installiert, kann Astro oder Wrangler starten; beide senden sonst Nutzungsdaten.
-  const installing = workflows.filter(({ text }) => /\bnpm ci\b/.test(withoutComments(text)));
+  // Wer die Pakete installiert oder Astro bzw. Wrangler direkt startet; beide senden sonst Nutzungsdaten.
+  const installing = workflows.filter(({ text }) =>
+    /\bnpm (ci|install|i)\b|\bnpx (astro|wrangler)\b/.test(withoutComments(text)),
+  );
 
   it('erkennt die Abläufe, die bauen', () => {
     const names = installing.map(({ name }) => name);
