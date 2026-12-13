@@ -176,7 +176,9 @@ describe('Lauf S6 (#56): öffnet die Anmeldung, wie /redaktion es täte', () => 
     const build = buildCopy({}, { 'src/content/registration.json': readFileSync(join(dir, '..', 'registration.json'), 'utf8') });
     try {
       assert.equal(build.status, 0, build.output);
-      assert.ok(build.html.includes('Jetzt anmelden'));
+      // Der Knopf steht am Ende des ersten Abschnitts, also nach dessen Überschrift und vor der des zweiten.
+      const [first, button, second] = [testTitles[0], 'Jetzt anmelden', testTitles[1]].map((text) => build.html.indexOf(text));
+      assert.ok(first >= 0 && first < button && button < second, `Knopf an falscher Stelle: ${first}, ${button}, ${second}`);
     } finally {
       build.remove();
     }
