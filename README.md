@@ -40,7 +40,7 @@ Freiwillig: Ausprobieren geht einfacher über die Vorschau-Adresse jedes Pull Re
    ```bash
    npm run dev
    ```
-2. Die Adresse im Browser öffnen. Zu sehen ist oben das Logo im Sandton, darunter die Überschrift „Ski Club Piste&Prosecco“ und die Abschnitte „Über uns“, „Gründungsfahrt 2027: Zillertal“ und „Pisten-Bingo“ mit dem Link „Zum Pisten-Bingo“.
+2. Die Adresse im Browser öffnen. Zu sehen ist oben das Logo im Sandton, darunter die Überschrift „Ski Club Piste&Prosecco“ und die Abschnitte aus `src/content/sections/`.
 3. Zum Beenden im Terminal `ctrl` + `C` drücken.
 
 Lokal fehlt das Programm bei Cloudflare: Das Formular unter `/anmeldung` lässt sich dort ansehen, aber nicht abschicken. Ausprobieren über die Vorschau-Adresse.
@@ -48,6 +48,6 @@ Lokal fehlt das Programm bei Cloudflare: Das Formular unter `/anmeldung` lässt 
 **Tests lokal ausführen** (für die Entwicklung; GitHub macht das bei jedem Pull Request ohnehin)
 
 - `npm run check`, `npm run lint`: Typprüfung und Linter
-- `npm test`: Tests zur www-Umleitung, zu den Abläufen, zu den Abschnitten, zum Bearbeitungsbereich und zur Anmeldung zur Fahrt
+- `npm test`: alle Einzeltests unter `tests/unit/`
 - `npx playwright install webkit`, dann `npm run test:e2e`: Rauchtests mit WebKit in iPhone-Größe, auf einer Testseite mit erfundenen Abschnitten (#41)
 - `npm run build`: Bau mit den echten Abschnitten; zeigt, ob sie sich bauen lassen

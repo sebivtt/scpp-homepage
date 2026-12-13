@@ -1,10 +1,10 @@
 # Regeln für die Entwicklung
 
-Diese Regeln gelten für jede Änderung, egal ob von Menschen oder KI. Dieselbe schlanke Fassung wie in `sebivtt/bingo`, ohne die Teile zur Datenbank, vereinbart am 04.12.2026 (`docs/entscheidungen.md`). Was ein Programm prüfen kann, prüft GitHub bei jeder Änderung automatisch, sobald es Code gibt; die übrigen Regeln sind mit „(Review)“ markiert.
+Diese Regeln gelten für jede Änderung, egal ob von Menschen oder KI. Dieselbe schlanke Fassung wie in `sebivtt/bingo`, ohne die Teile zur Datenbank, vereinbart am 04.12.2026 (`docs/entscheidungen.md`). Was ein Programm prüfen kann, prüft GitHub bei jeder Änderung automatisch; die übrigen Regeln sind mit „(Review)“ markiert.
 
 ## 1. Sprache
 
-- **Code auf Englisch:** Namen von Variablen, Funktionen, Komponenten und Dateien. Ausnahme: Adressen der Seiten (z. B. `/impressum`) und Texte auf der Seite sind deutsch.
+- **Code auf Englisch:** Namen von Variablen, Funktionen, Komponenten und Dateien. Ausnahmen: Adressen der Seiten (z. B. `/impressum`) und Texte auf der Seite sind deutsch. Abläufe (`.github/workflows/`), Tests, Skills, Hooks und Doku dürfen deutsche Dateinamen haben, weil Sebastian sie auf GitHub sieht (#47); Programmdateien unter `src/` und alle Namen im Code bleiben englisch.
 - **Erklärungen auf Deutsch:** Kommentare, Dokumentation, Commit-Nachrichten, Pull Requests, Texte auf der Seite.
 - Fachbegriffe nach dem Glossar am Ende von `docs/anforderungen.md`. (Review)
 
@@ -39,7 +39,7 @@ Diese Regeln gelten für jede Änderung, egal ob von Menschen oder KI. Dieselbe 
 ## 6. Pull Requests
 
 - **Klein und thematisch:** ein Issue, ein Pull Request. (Review)
-- **Nur grüne Pull Requests werden übernommen.** Alle Prüfungen auf GitHub müssen für den letzten Stand grün sein. (automatisch, sobald Sebastian den Zweigschutz einrichtet; sonst Review)
+- **Nur grüne Pull Requests werden übernommen.** Alle Prüfungen auf GitHub müssen für den letzten Stand grün sein. (automatisch: Zweigschutz von `main`, `docs/betrieb.md`, Schritt B4)
 - Die Beschreibung folgt der Vorlage (`.github/pull_request_template.md`) und beginnt mit „Für Sebastian“: höchstens fünf Zeilen, was sich ändert, was er ansehen sollte und was offen ist. (Review)
 - **Neue Regeln und Entscheidungen** stehen in `docs/entscheidungen.md`, mit Datum. Änderungen an `docs/anforderungen.md` nur mit Sebastians Zustimmung. (Review)
 

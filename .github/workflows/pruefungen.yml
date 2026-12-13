@@ -44,7 +44,7 @@ jobs:
         run: npm run check
       - name: Linter
         run: npm run lint
-      - name: Tests (www-Umleitung, Abläufe)
+      - name: Einzeltests
         run: npm test
       # Die Rauchtests bauen eine Testseite mit erfundenen Abschnitten (#41). Ob die echten Abschnitte einen Bau
       # ergeben (Text vorhanden, Bilder da, höchstens drei je Abschnitt), prüft dieser Schritt.
