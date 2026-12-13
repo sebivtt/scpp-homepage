@@ -1,6 +1,6 @@
 /**
  * Laden und Speichern für /redaktion im Programm bei Cloudflare (#43). Der Browser schickt den Zugang aus der
- * Anmeldung mit; damit erfragt das Programm bei GitHub nur, wer angemeldet ist. Steht die Person auf der Liste
+ * Anmeldung mit; damit erfragt das Programm bei GitHub nur, wer angemeldet ist und ob der Zugang aus dieser Anmeldung stammt. Steht die Person auf der Liste
  * (`editors.ts`), lädt und speichert es mit dem Zugang der GitHub App (`app-token.ts`) nach denselben Regeln wie
  * bisher (`github.ts`): nur Abschnitte, ihre Bilder und die Anmeldung zur Fahrt, nur auf Zweige `redaktion/…`, nie in
  * `main`, und übernehmen kann es nicht. Geprüft wird bei jeder Anfrage, damit das Austragen aus der Liste ab dem
@@ -9,11 +9,12 @@
 import { appApi } from './app-token.ts';
 import type { ChangePlan } from './editor.ts';
 import { mayEdit } from './editors.ts';
-import { createApi, GitHubError, loadState, OutsideSectionsError, saveChanges, type Base } from './github.ts';
+import { GitHubError, loadState, OutsideSectionsError, saveChanges, type Base } from './github.ts';
 
 /** Was das Programm dafür bei Cloudflare braucht (`docs/betrieb.md`, Schritt D und „Eine Person freischalten“). */
 export interface EditorEnv {
   GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
   GITHUB_APP_PRIVATE_KEY?: string;
   REDAKTION_EDITORS?: string;
 }
@@ -42,14 +43,29 @@ function readSaveRequest(body: unknown): { base: Base; plan: ChangePlan } | unde
   return { base: body.base, plan: { writes, deletes } };
 }
 
-/** Wer hinter dem Zugang aus dem Browser steckt; `undefined`, wenn GitHub ihn nicht (mehr) annimmt, etwa nach 8 Stunden. */
-async function whoIs(token: string, fetcher: typeof fetch): Promise<string | undefined> {
-  try {
-    return (await createApi(token, fetcher)<{ login: string }>('GET', '/user')).login;
-  } catch (error) {
-    if (error instanceof GitHubError && error.status === 401) return undefined;
-    throw error;
-  }
+/**
+ * Wer hinter dem Zugang aus dem Browser steckt. GitHub wird gefragt, ob der Zugang aus der Anmeldung bei dieser App
+ * stammt und noch gilt; nur mit Client ID und geheimem Schlüssel der App geht das. So zählt ein anderer Zugang derselben
+ * Person nicht, etwa ein persönlicher Schlüssel ohne Ablaufdatum (unabhängige Prüfung zu #43, Befund 1). Ungültig,
+ * fremd oder abgelaufen (8 Stunden) ergibt `undefined`.
+ */
+async function whoIs(token: string, app: { id: string; secret: string }, fetcher: typeof fetch): Promise<string | undefined> {
+  const response = await fetcher(`https://api.github.com/applications/${app.id}/token`, {
+    method: 'POST',
+    headers: {
+      accept: 'application/vnd.github+json',
+      authorization: `Basic ${btoa(`${app.id}:${app.secret}`)}`,
+      'content-type': 'application/json',
+      'x-github-api-version': '2022-11-28',
+      'user-agent': 'scpp-homepage',
+    },
+    body: JSON.stringify({ access_token: token }),
+    cache: 'no-store',
+  });
+  if (response.status === 404 || response.status === 422) return undefined;
+  if (!response.ok) throw new GitHubError(response.status, `GitHub antwortet ${response.status} beim Prüfen des Zugangs.`);
+  const { user } = (await response.json()) as { user?: { login?: unknown } };
+  return typeof user?.login === 'string' ? user.login : undefined;
 }
 
 /** Lädt oder speichert für eine Person, die bearbeiten darf, mit dem Zugang der App. */
@@ -83,11 +99,11 @@ export function createEditorServer(fetcher: typeof fetch) {
 
 /** Erkennt die Person, prüft die Liste und die Einrichtung, dann lädt oder speichert es. */
 async function answer(request: Request, url: URL, env: EditorEnv, fetcher: typeof fetch): Promise<Response> {
+  const { GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, GITHUB_APP_PRIVATE_KEY } = env;
+  if (!GITHUB_CLIENT_ID || !GITHUB_CLIENT_SECRET || !GITHUB_APP_PRIVATE_KEY) return json(503, { error: 'Das Speichern ist noch nicht eingerichtet.' });
   const token = (request.headers.get('authorization') ?? '').replace(/^Bearer /, '');
-  const login = token ? await whoIs(token, fetcher) : undefined;
+  const login = token ? await whoIs(token, { id: GITHUB_CLIENT_ID, secret: GITHUB_CLIENT_SECRET }, fetcher) : undefined;
   if (!login) return json(401, { error: 'Die Anmeldung ist abgelaufen.' });
   if (!mayEdit(login, env.REDAKTION_EDITORS)) return json(403, { error: 'Nicht zum Bearbeiten freigeschaltet.', login });
-  const { GITHUB_CLIENT_ID, GITHUB_APP_PRIVATE_KEY } = env;
-  if (!GITHUB_CLIENT_ID || !GITHUB_APP_PRIVATE_KEY) return json(503, { error: 'Das Speichern ist noch nicht eingerichtet.' });
   return act(url.pathname, request, login, { GITHUB_CLIENT_ID, GITHUB_APP_PRIVATE_KEY }, fetcher);
 }
