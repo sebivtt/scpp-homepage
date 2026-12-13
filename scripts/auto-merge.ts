@@ -36,6 +36,6 @@ const result = await autoMerge(createApi(token), {
 // Hinweise in dieser Form zeigt GitHub oben in der Übersicht des Laufs an.
 process.stdout.write(
   result.status === 'merged'
-    ? `::notice::Pull Request Nr. ${result.number} übernommen; die Prüfungen auf main sind gestartet, danach wird veröffentlicht.\n`
+    ? `::notice::Pull Request Nr. ${result.number} übernommen; „Veröffentlichen“ ist gestartet, prüft main und veröffentlicht dann.\n`
     : `::notice::Nicht automatisch übernommen: ${result.reason}.\n`,
 );

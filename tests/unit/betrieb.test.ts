@@ -1,4 +1,5 @@
-// Betrieb (NFA-01, Issue #2): Vorschau je Pull Request, Veröffentlichen nach dem Übernehmen in main.
+// Betrieb (NFA-01, Issue #2): Vorschau je Pull Request, Veröffentlichen nach dem Übernehmen in main. Seit #66 startet
+// „Automatisch übernehmen“ das Veröffentlichen direkt; Szenarien S1–S7 aus #66, Kommentar „Szenarien (13.12.2026)“.
 // Die Abläufe laufen nur auf GitHub mit echten Schlüsseln; hier wird geprüft, was in den Dateien steht.
 // Vorbild: sebivtt/bingo, tests/unit/betrieb.test.ts (dort ohne Datenbank-Teile).
 import assert from 'node:assert/strict';
@@ -17,6 +18,9 @@ const withoutComments = (text: string) =>
 
 const preview = () => withoutComments(read('.github/workflows/vorschau.yml'));
 const publish = () => withoutComments(read('.github/workflows/veroeffentlichen.yml'));
+const checks = () => withoutComments(read('.github/workflows/pruefungen.yml'));
+/** Der Stand, den „Veröffentlichen“ baut: nach einem Push der der Prüfungen, nach ausdrücklichem Start der eigene (#66). */
+const CHECKED_SHA = '${{ github.event.workflow_run.head_sha || github.sha }}';
 
 /** Stelle von `needle` im Text; schlägt fehl, wenn sie fehlt, damit ein Reihenfolge-Vergleich nicht mit -1 rechnet. */
 function positionOf(text: string, needle: string) {
@@ -34,6 +38,9 @@ type WranglerConfig = {
   assets: { directory: string; binding: string; not_found_handling: string; run_worker_first: boolean };
   kv_namespaces?: { binding: string; id: string; preview_id?: string }[];
 };
+/** Die Jobs von „Veröffentlichen“: erst die eigenen Prüfungen, dann das Veröffentlichen (#66). */
+const checksJob = () => publish().slice(positionOf(publish(), '  pruefen:'), positionOf(publish(), '  veroeffentlichen:'));
+const deployJob = () => publish().slice(positionOf(publish(), '  veroeffentlichen:'));
 const wrangler = () => JSON.parse(withoutComments(read('wrangler.jsonc'))) as WranglerConfig;
 
 describe('Vorschau je Pull Request', () => {
@@ -73,8 +80,42 @@ describe('Veröffentlichen nach dem Übernehmen in main', () => {
     assert.ok(publish().includes("github.event.workflow_run.conclusion == 'success'"));
   });
 
-  it('baut genau den geprüften Stand', () => {
-    assert.ok(publish().includes('ref: ${{ github.event.workflow_run.head_sha }}'));
+  it('S2: nach einem von Hand übernommenen Pull Request wird genau einmal veröffentlicht (#66)', () => {
+    // Nach einem Push starten die Prüfungen von selbst, danach „Veröffentlichen“ über workflow_run. Die eigenen
+    // Prüfungen laufen nur, wenn „Veröffentlichen“ ausdrücklich gestartet wurde; „Prüfungen“ selbst lässt sich nicht
+    // mehr von Hand starten und löst damit auch kein zweites Veröffentlichen aus.
+    const deploy = deployJob();
+    assert.ok(deploy.includes("github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'"));
+    assert.doesNotMatch(publish(), /workflow_run\.event == 'workflow_dispatch'/);
+    assert.ok(checksJob().includes("if: github.event_name == 'workflow_dispatch'"));
+    assert.doesNotMatch(checks(), /workflow_dispatch:/);
+  });
+
+  it('S1, S3: lässt sich ausdrücklich starten (von „Automatisch übernehmen“ oder unter „Actions“) und prüft dann zuerst (#66)', () => {
+    assert.match(publish(), /^on:[\s\S]*?^\s+workflow_dispatch:/m);
+    // Dieselben Prüfungen wie bei jedem Pull Request, als Teil dieses Laufs.
+    assert.match(checks(), /^on:[\s\S]*?^\s+workflow_call:/m);
+    assert.ok(checksJob().includes('uses: ./.github/workflows/pruefungen.yml'));
+    assert.ok(positionOf(publish(), '  pruefen:') < positionOf(publish(), '  veroeffentlichen:'));
+  });
+
+  it('S3: von Hand nur für main, nie für einen anderen Zweig (#66)', () => {
+    assert.ok(deployJob().includes("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"));
+  });
+
+  it('S4: sind die eigenen Prüfungen nicht grün, wird nicht veröffentlicht (#66)', () => {
+    assert.match(deployJob(), /needs: pruefen\b/);
+    assert.ok(deployJob().includes("needs.pruefen.result == 'success'"));
+    assert.ok(deployJob().includes('!cancelled()'), 'nach Push läuft der Job, obwohl die eigenen Prüfungen übersprungen sind');
+  });
+
+  it('S6, S7: vergleicht vor dem Veröffentlichen genau den geprüften Stand mit dem neuesten von main (#66)', () => {
+    const check = deployJob().slice(positionOf(deployJob(), 'name: Ist das noch der neueste Stand von main?'));
+    assert.ok(check.includes(`CHECKED_SHA: ${CHECKED_SHA}`));
+  });
+
+  it('baut genau den geprüften Stand: nach einem Push den der Prüfungen, sonst den eigenen (#66)', () => {
+    assert.ok(publish().includes(`ref: ${CHECKED_SHA}`));
   });
 
   it('nutzt die echte Umgebung, nie die Vorschau-Umgebung', () => {
@@ -106,6 +147,11 @@ describe('Veröffentlichen nach dem Übernehmen in main', () => {
 
   it('veröffentlicht nie zwei Fassungen gleichzeitig', () => {
     assert.match(publish(), /concurrency:\s*\n\s+group: production\s*\n\s+cancel-in-progress: false/);
+  });
+
+  it('S6: die eigenen Prüfungen warten nicht auf eine laufende Veröffentlichung (#66)', () => {
+    assert.match(deployJob(), /concurrency:\s*\n\s+group: production/);
+    assert.doesNotMatch(publish().slice(0, positionOf(publish(), 'jobs:')), /concurrency:/);
   });
 });
 
