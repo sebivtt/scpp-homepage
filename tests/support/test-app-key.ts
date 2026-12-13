@@ -7,6 +7,8 @@ const pair = generateKeyPairSync('rsa', { modulusLength: 2048 });
 
 /** Client ID der erfundenen App; GitHub erlaubt sie als Absender der Anmeldung der App. */
 export const TEST_APP_CLIENT_ID = 'Iv1.testapp';
+/** Geheimer Schlüssel (Client Secret) der erfundenen App; damit fragt das Programm GitHub, ob ein Zugang von ihr stammt. */
+export const TEST_APP_CLIENT_SECRET = 'geheim-beispiel';
 /** Öffentlicher Schlüssel, mit dem das nachgebaute GitHub die Anmeldung der App prüft. */
 export const testAppPublicKey = pair.publicKey;
 /** Der private Schlüssel so, wie GitHub ihn als Datei `.pem` herausgibt (Form „RSA PRIVATE KEY“). */

@@ -11,7 +11,7 @@ import type { Base } from '../../src/lib/redaktion/github.ts';
 import { createWorker } from '../../src/worker.ts';
 import { createFakeGitHub, type FakeGitHub } from '../support/fake-github.ts';
 import { testSectionFiles } from '../support/site-copy.ts';
-import { TEST_APP_CLIENT_ID, TEST_APP_PRIVATE_KEY, TEST_APP_PRIVATE_KEY_PKCS8 } from '../support/test-app-key.ts';
+import { TEST_APP_CLIENT_ID, TEST_APP_CLIENT_SECRET, TEST_APP_PRIVATE_KEY, TEST_APP_PRIVATE_KEY_PKCS8 } from '../support/test-app-key.ts';
 
 const ORIGIN = 'https://scpisteundprosecco.de';
 const APP_WRITER = 'scpp-redaktion[bot]';
@@ -31,7 +31,7 @@ function settings(editors?: string, privateKey = TEST_APP_PRIVATE_KEY) {
   return {
     ASSETS: { fetch: async () => new Response('Seite') },
     GITHUB_CLIENT_ID: TEST_APP_CLIENT_ID,
-    GITHUB_CLIENT_SECRET: 'geheim-beispiel',
+    GITHUB_CLIENT_SECRET: TEST_APP_CLIENT_SECRET,
     GITHUB_APP_PRIVATE_KEY: privateKey,
     ...(editors === undefined ? {} : { REDAKTION_EDITORS: editors }),
   };
@@ -239,6 +239,16 @@ describe('Speichern ohne Schreibrecht über das Programm bei Cloudflare (#43)', 
     const state = await loaded(await load('token-anna', env));
     fake.expireToken('token-anna');
     assert.equal((await save('token-anna', env, state.base, changeFirstText(state))).status, 401);
+    assert.deepEqual(fake.writes, []);
+  });
+
+  it('S4: Ein Zugang, der nicht aus der Anmeldung bei /redaktion stammt, speichert nichts, auch wenn er zu Anna gehört (Prüfung, Befund 1)', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    const { load, save } = program(fake);
+    const env = settings('anna-beispiel');
+    const anna = await loaded(await load('token-anna', env));
+    assert.equal((await load('token-anna-fremd', env)).status, 401);
+    assert.equal((await save('token-anna-fremd', env, anna.base, changeFirstText(anna))).status, 401);
     assert.deepEqual(fake.writes, []);
   });
 

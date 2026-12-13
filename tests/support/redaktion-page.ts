@@ -4,7 +4,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { createWorker } from '../../src/worker.ts';
 import type { FakeGitHub } from './fake-github.ts';
 import { testSectionFiles, testTitles } from './site-copy.ts';
-import { TEST_APP_CLIENT_ID, TEST_APP_PRIVATE_KEY } from './test-app-key.ts';
+import { TEST_APP_CLIENT_ID, TEST_APP_CLIENT_SECRET, TEST_APP_PRIVATE_KEY } from './test-app-key.ts';
 
 /**
  * Dateien im nachgebauten GitHub: die erfundenen Abschnitte mit ihren Bildern (#41), die geschlossene Anmeldung (#35)
@@ -29,7 +29,7 @@ export async function routeGitHub(page: Page, fake: FakeGitHub, editors = TEST_E
   const settings = {
     ASSETS: { fetch: async () => new Response('', { status: 404 }) },
     GITHUB_CLIENT_ID: TEST_APP_CLIENT_ID,
-    GITHUB_CLIENT_SECRET: 'geheim-beispiel',
+    GITHUB_CLIENT_SECRET: TEST_APP_CLIENT_SECRET,
     GITHUB_APP_PRIVATE_KEY: TEST_APP_PRIVATE_KEY,
     REDAKTION_EDITORS: editors,
   };

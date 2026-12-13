@@ -8,7 +8,7 @@
 // Commits können wie bei Git zwei Vorgänger haben; so lässt sich nachstellen, dass der Bearbeitungsbereich den Stand
 // von `main` in den offenen Vorschlag holt (#42).
 import { createHash, verify } from 'node:crypto';
-import { TEST_APP_CLIENT_ID, testAppPublicKey } from './test-app-key.ts';
+import { TEST_APP_CLIENT_ID, TEST_APP_CLIENT_SECRET, testAppPublicKey } from './test-app-key.ts';
 
 export const REPO = 'sebivtt/scpp-homepage';
 const SECTIONS = 'src/content/sections/';
@@ -22,6 +22,14 @@ export const USERS: Record<string, { login: string; push: boolean }> = {
   'token-ben': { login: 'ben-beispiel', push: true },
   'token-carla': { login: 'carla-beispiel', push: false },
   'token-sebastian': { login: 'sebivtt', push: true },
+};
+
+/**
+ * Zugänge, die nicht aus der Anmeldung bei `/redaktion` stammen, etwa ein persönlicher Schlüssel von Anna oder der Zugang
+ * einer anderen App. GitHub nennt dazu die Person, die App kennt sie aber nicht (unabhängige Prüfung zu #43, Befund 1).
+ */
+const FOREIGN_TOKENS: Record<string, { login: string; push: boolean }> = {
+  'token-anna-fremd': { login: 'anna-beispiel', push: false },
 };
 
 /** Zugang, den GitHub der App für dieses Repo ausstellt (#43); er gehört keiner Person. */
@@ -267,7 +275,7 @@ export function createFakeGitHub(
   }
 
   /** Wem ein Zugang gehört: der App, einer erfundenen Person oder, abgelaufen oder unbekannt, niemandem. */
-  const userFor = (token: string) => (token === APP_TOKEN ? APP_USER : expired.has(token) ? undefined : USERS[token]);
+  const userFor = (token: string) => (token === APP_TOKEN ? APP_USER : expired.has(token) ? undefined : (USERS[token] ?? FOREIGN_TOKENS[token]));
 
   /** Beantwortet eine Anfrage an `https://api.github.com` wie GitHub, soweit nachgebaut. */
   async function handle(request: Request): Promise<Response> {
@@ -303,6 +311,7 @@ export function createFakeGitHub(
    * holen. Beides nur mit einer gültigen, mit dem Schlüssel der App unterschriebenen Anmeldung; sonst `undefined`.
    */
   async function appLogin(request: Request, url: URL, token: string): Promise<Response | undefined> {
+    if (request.method === 'POST' && url.pathname === `/applications/${TEST_APP_CLIENT_ID}/token`) return checkToken(request);
     const installation = request.method === 'GET' && url.pathname === `/repos/${REPO}/installation`;
     const tokenRequest = request.method === 'POST' && url.pathname === `/app/installations/${INSTALLATION_ID}/access_tokens`;
     if (!installation && !tokenRequest) return undefined;
@@ -310,6 +319,18 @@ export function createFakeGitHub(
     if (installation) return json(200, { id: INSTALLATION_ID });
     appTokenRequests.push(await request.json());
     return json(201, { token: APP_TOKEN, expires_at: new Date(Date.now() + 3_600_000).toISOString() });
+  }
+
+  /**
+   * Prüft wie GitHub, ob ein Zugang aus der Anmeldung bei der App stammt und noch gilt; nur mit Client ID und geheimem
+   * Schlüssel der App (#43, Befund 1). Unbekannte, fremde und abgelaufene Zugänge ergeben 404.
+   */
+  async function checkToken(request: Request): Promise<Response> {
+    const expected = `Basic ${Buffer.from(`${TEST_APP_CLIENT_ID}:${TEST_APP_CLIENT_SECRET}`).toString('base64')}`;
+    if (request.headers.get('authorization') !== expected) return json(401, { message: 'Bad credentials' });
+    const { access_token: token } = (await request.json()) as { access_token?: string };
+    const user = token && !expired.has(token) ? USERS[token] : undefined;
+    return user ? json(200, { token, user: { login: user.login } }) : json(404, { message: 'Not Found' });
   }
 
   /** Dateien auf einem Zweig (Pfad → Inhalt). */
