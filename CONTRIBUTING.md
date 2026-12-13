@@ -26,6 +26,7 @@ Diese Regeln gelten für jede Änderung, egal ob von Menschen oder KI. Dieselbe 
 ## 4. Datenschutz
 
 - **Nichts von fremden Servern:** Schriften, Bilder, Symbole und Skripte kommen mit der Seite. Keine Cookies, keine Besucherzählung, keine eingebetteten Dienste (Karten, Videos, Formulare anderer Anbieter) ohne Klärung im Issue und Abschnitt in der Datenschutzseite. (automatisch: ein Rauchtest meldet jede Anfrage an eine fremde Adresse)
+- **Keine Skripte oder Stile direkt in der Seite** (`<script>` mit Inhalt, `style="…"`, `onclick="…"`), keine Verbindungen außer zur eigenen Seite: Die Sicherheitsangaben (`src/lib/security-headers.ts`, #50) lassen den Browser sonst blockieren. Wer etwas davon braucht, ändert die Angaben im selben Pull Request und begründet es. (automatisch: Rauchtests in `tests/e2e/sicherheitsangaben.spec.ts` melden alles, was der Browser verweigert)
 - **Keine Personendaten im Repo.** Name und Anschrift für Impressum und Datenschutz kommen beim Bauen aus den Einstellungen bei GitHub; ins Repo kommen nur erkennbar erfundene Werte (`.env.example`). (Review)
 - **Keine Schlüssel im Code.** Zugangsdaten stehen in `.env`-Dateien, die `.gitignore` heraushält, oder in den Einstellungen bei GitHub. (Review)
 - Keine echten Fotos von Personen ohne deren Einwilligung; geklärt wird das im Issue. (Review)

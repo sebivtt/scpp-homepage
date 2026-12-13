@@ -4,9 +4,11 @@
 // und speichert dort mit dem Zugang der GitHub App für alle auf der Liste (#43, src/lib/redaktion/editor-server.ts) und
 // nimmt die Anmeldung zur Fahrt mit Mail-Bestätigung (#34, src/lib/registration/handler.ts).
 // Alles andere liefern die gebauten Dateien aus. So steht beides im Repo statt als Einstellung bei Cloudflare.
+// Jede Antwort bekommt die Sicherheitsangaben der Seite (#50, src/lib/security-headers.ts).
 
 import { createEditorServer, type EditorEnv } from './lib/redaktion/editor-server.ts';
 import { createRegistration, type RegistrationEnv, type RegistrationOptions } from './lib/registration/handler.ts';
+import { withSecurityHeaders } from './lib/security-headers.ts';
 
 /**
  * Was Cloudflare dem Programm mitgibt: die gebauten Dateien als `ASSETS` (wrangler.jsonc), Speicher und Schlüssel für
@@ -72,24 +74,29 @@ async function exchangeCode(request: Request, url: URL, env: Env): Promise<Respo
 export function createWorker(options: WorkerOptions = {}) {
   const handleRegistration = createRegistration(options);
   const handleEditor = createEditorServer(options.editorFetch ?? ((input, init) => fetch(input, init)));
+  /**
+   * Leitet www dauerhaft auf die verschlüsselte Hauptadresse um, übernimmt Anmeldung, Laden und Speichern für
+   * /redaktion (#23, #43) und die Anmeldung zur Fahrt (#34); sonst die Seite.
+   */
+  async function answer(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.hostname.startsWith(WWW_PREFIX)) {
+      url.hostname = url.hostname.slice(WWW_PREFIX.length);
+      // Immer https, auch wenn jemand http://www… eintippt (NFA-01), unabhängig von Einstellungen bei Cloudflare.
+      url.protocol = 'https:';
+      return Response.redirect(url.toString(), 301);
+    }
+    if (url.pathname === '/redaktion/anmelden' && request.method === 'GET') return startLogin(url, env);
+    if (url.pathname === '/redaktion/token' && request.method === 'POST') return exchangeCode(request, url, env);
+    const editor = await handleEditor(request, url, env);
+    if (editor) return editor;
+    return (await handleRegistration(request, url, env)) ?? env.ASSETS.fetch(request);
+  }
+
   return {
-    /**
-     * Leitet www dauerhaft auf die verschlüsselte Hauptadresse um, übernimmt Anmeldung, Laden und Speichern für
-     * /redaktion (#23, #43) und die Anmeldung zur Fahrt (#34); sonst die Seite.
-     */
+    /** Antwortet wie `answer`, immer mit den Sicherheitsangaben (#50). */
     async fetch(request: Request, env: Env): Promise<Response> {
-      const url = new URL(request.url);
-      if (url.hostname.startsWith(WWW_PREFIX)) {
-        url.hostname = url.hostname.slice(WWW_PREFIX.length);
-        // Immer https, auch wenn jemand http://www… eintippt (NFA-01), unabhängig von Einstellungen bei Cloudflare.
-        url.protocol = 'https:';
-        return Response.redirect(url.toString(), 301);
-      }
-      if (url.pathname === '/redaktion/anmelden' && request.method === 'GET') return startLogin(url, env);
-      if (url.pathname === '/redaktion/token' && request.method === 'POST') return exchangeCode(request, url, env);
-      const editor = await handleEditor(request, url, env);
-      if (editor) return editor;
-      return (await handleRegistration(request, url, env)) ?? env.ASSETS.fetch(request);
+      return withSecurityHeaders(await answer(request, env));
     },
   };
 }
