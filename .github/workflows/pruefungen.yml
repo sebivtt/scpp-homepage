@@ -66,9 +66,10 @@ jobs:
           name: playwright-report
           path: playwright-report/
 
-  # Szenarien S1–S5 aus #41: Was unter /redaktion geändert werden darf, darf keinen Test rot machen. Je Szenario werden
-  # die echten Abschnitte so geändert (tests/support/content-scenarios.ts), danach laufen Bau und alle Tests. Nur bei
-  # Pull Requests, die mehr als Abschnitte ändern: Vorschläge aus /redaktion ändern keine Tests und warten so nicht länger.
+  # Szenarien S1–S5 aus #41 und S6 aus #56: Was unter /redaktion geändert werden darf, darf keinen Test rot machen. Je
+  # Szenario werden die echten Abschnitte (S1–S5) oder die Anmeldung zur Fahrt (S6, src/content/registration.json) so
+  # geändert (tests/support/content-scenarios.ts), danach laufen Bau und alle Tests. Nur bei Pull Requests, die mehr als
+  # Abschnitte ändern: Vorschläge aus /redaktion ändern keine Tests und warten so nicht länger.
   inhalte-frei:
     name: Inhalte frei änderbar (${{ matrix.szenario }})
     needs: pruefen
@@ -77,7 +78,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        szenario: [S1, S2, S3, S4, S5]
+        szenario: [S1, S2, S3, S4, S5, S6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,7 +88,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Abschnitte ändern wie unter /redaktion
+      - name: Inhalte ändern wie unter /redaktion
         run: node tests/support/content-scenarios.ts ${{ matrix.szenario }} src/content/sections
       - name: Bau mit den geänderten Inhalten
         run: npm run build

@@ -247,3 +247,11 @@ Geklärt am 07.12.2026 (Kurzform), Issue #48, Abschnitt „Offene Fragen“. Tec
 
 1. **Auch die Bausteine von GitHub selbst** (`actions/checkout`, `actions/setup-node`, `actions/upload-artifact`) sind über ihre feste Kennung festgelegt, nicht nur die Cloudflare-Aktion, die den Token bekommt. Grund: eine Regel ohne Ausnahme; niemand kann einen Baustein unbemerkt austauschen, auch nicht einen, der im selben Job vor der Cloudflare-Aktion läuft. Den Mehraufwand beim Aktualisieren trägt die KI.
 2. **Kein Ablauf sendet Nutzungsdaten an Astro oder Cloudflare.** Jeder Ablauf, der die Pakete installiert, schaltet das oben in der Datei für alle Jobs ab; `pruefungen.yml` braucht das selbst, weil die Angaben von „Veröffentlichen“ beim Aufruf dort nicht gelten.
+
+## 2026-12-13 Lauf „Inhalte frei änderbar (S6)“ öffnet die Anmeldung (#56)
+
+Geklärt am 13.12.2026 (Kurzform), Issue #56, Kommentar „Protokoll der Klärung (13.12.2026)“. **Ergänzt Nr. 3 des Eintrags zu #41** (Job „inhalte-frei“ mit S1–S5); der Rest gilt weiter. Anlass: Seit #35 geht ein Vorschlag, der nur die Anmeldung öffnet, nach grünen Prüfungen von selbst online; ein Test, der „Anmeldung geschlossen“ festschreibt, fiele sonst erst an diesem Vorschlag auf.
+
+1. **Ein eigener, sechster Lauf S6** neben S1–S5, nicht in einen bestehenden eingebaut (Frage 2 der Klärung): Bei Rot ist gleich klar, dass es um die Anmeldung geht. Er läuft gleichzeitig mit den anderen und wie sie nur bei Pull Requests, die mehr als Abschnitte ändern. Die Nummer zählt die Läufe des Jobs weiter; S6 und S7 aus #41 (Paketprüfung) sind etwas anderes.
+2. **S6 öffnet die Anmeldung mit den Regeln von `/redaktion`** (`planRegistration`, `tests/support/content-scenarios.ts`): erfundene „Fahrt 2028“, Anmeldeschluss 60 Tage nach dem Tag des Laufs (bei jedem Lauf neu, damit er nie abläuft), Knopf am ersten Abschnitt der Startseite. Technisch entschieden von der KI.
+3. **Grenze:** Die Rauchtests bauen eine eigene Testseite mit geschlossener Anmeldung (`tests/support/site-copy.ts`). S6 fängt deshalb vor allem den Bau mit den echten Inhalten und Tests ab, die die echte Datei lesen.

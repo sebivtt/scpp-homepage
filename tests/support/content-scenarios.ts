@@ -1,18 +1,24 @@
 // Spielt die Änderungen aus #41, Szenarien S1–S5 („Szenarien (07.12.2026)“) an einem Ordner mit Abschnitten nach,
-// so wie /redaktion sie speichern würde. Auf GitHub läuft danach im Job „inhalte-frei“ (pruefungen.yml) die ganze
-// Prüfung; bleibt sie grün, schreibt kein Test mehr den Inhalt fest. Die Änderungen richten sich nach dem, was gerade
-// im Ordner steht, damit das auch nach künftigen Änderungen unter /redaktion funktioniert.
+// so wie /redaktion sie speichern würde. S6 (#56) öffnet dazu die Anmeldung zur Fahrt in `registration.json` neben
+// dem Ordner, wie es der Bereich „Anmeldung“ in /redaktion täte (#35). Auf GitHub läuft danach im Job „inhalte-frei“
+// (pruefungen.yml) die ganze Prüfung; bleibt sie grün, schreibt kein Test mehr den Inhalt fest. Die Änderungen richten
+// sich nach dem, was gerade im Ordner steht, damit das auch nach künftigen Änderungen unter /redaktion funktioniert.
+// Grenze von S6: Die Rauchtests bauen eine eigene Testseite mit geschlossener Anmeldung (site-copy.ts); S6 fängt vor
+// allem den Bau mit den echten Inhalten und Tests ab, die die echte Datei lesen.
 //
 // Aufruf (ändert die Dateien im angegebenen Ordner, deshalb nur in einer Kopie des Repos, z. B. auf GitHub):
-//   node tests/support/content-scenarios.ts S1 src/content/sections
+//   node tests/support/content-scenarios.ts S1 src/content/sections   (S6 ändert src/content/registration.json)
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { planRegistration } from '../../src/lib/redaktion/registration.ts';
 import { parseSectionFile, writeSectionFile, type SectionContent } from '../../src/lib/redaktion/section-file.ts';
 import { IMAGE_DIR, MAX_IMAGES_PER_SECTION, sectionImageNames } from '../../src/lib/section-images.ts';
 import { lastSectionId } from '../../src/lib/sections.ts';
 import { testPng } from './site-copy.ts';
 
-export const SCENARIOS = ['S1', 'S2', 'S3', 'S4', 'S5'] as const;
+/** S1–S5 ändern Abschnitte (#41), S6 die Anmeldung (#56). */
+export const SECTION_SCENARIOS = ['S1', 'S2', 'S3', 'S4', 'S5'] as const;
+export const SCENARIOS = [...SECTION_SCENARIOS, 'S6'] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
 interface Section extends SectionContent {
@@ -35,9 +41,12 @@ function readSections(dir: string): Section[] {
 
 const save = (dir: string, section: Section) => writeFileSync(join(dir, `${section.id}.md`), writeSectionFile(section, section.original));
 
+/** Die Einstellungen der Anmeldung liegen neben dem Ordner der Abschnitte, wie `src/content/registration.json`. */
+const registrationPath = (dir: string) => join(dir, '..', 'registration.json');
+
 /** Der Abschnitt, an dem die Anmeldung hängt, falls sie offen ist; ihn zu löschen hielte den Bau auf (#34). */
 function registrationSection(dir: string): string | undefined {
-  const path = join(dir, '..', 'registration.json');
+  const path = registrationPath(dir);
   if (!existsSync(path)) return undefined;
   const settings = JSON.parse(readFileSync(path, 'utf8')) as { open?: boolean; section?: string };
   return settings.open ? settings.section : undefined;
@@ -99,11 +108,34 @@ function addPhoto(dir: string) {
   save(dir, { ...target, body: `${target.body}\n\n![Blick vom Gipfel](bilder/${name})` });
 }
 
-const apply: Record<Scenario, (dir: string) => void> = { S1: changeWord, S2: addSection, S3: renameTitle, S4: moveAndDelete, S5: addPhoto };
+const DAY = 24 * 60 * 60 * 1000;
 
-/** Ändert die Abschnitte im Ordner `dir` wie im Szenario beschrieben. */
-export function applyContentScenario(scenario: Scenario, dir: string) {
-  apply[scenario](dir);
+/**
+ * S6 (#56): die Anmeldung für die erfundene „Fahrt 2028“ öffnen, Knopf am ersten Abschnitt der Startseite,
+ * Anmeldeschluss 60 Tage nach `now`, damit er bei keinem Lauf abgelaufen ist. Geschrieben wird mit denselben Regeln
+ * wie in /redaktion (`planRegistration`), also auch in derselben Form.
+ */
+function openRegistration(dir: string, now: Date) {
+  const sections = readSections(dir).map((section) => ({ key: section.id, id: section.id, title: section.title, body: section.body }));
+  const deadline = new Date(now.getTime() + 60 * DAY).toISOString().slice(0, 10);
+  const path = registrationPath(dir);
+  const original = existsSync(path) ? readFileSync(path, 'utf8') : undefined;
+  const registration = { open: true, trip: 'Fahrt 2028', deadline, section: sections[0].key };
+  for (const { content } of planRegistration(registration, sections, [], original).writes) writeFileSync(path, content);
+}
+
+const apply: Record<Scenario, (dir: string, now: Date) => void> = {
+  S1: changeWord,
+  S2: addSection,
+  S3: renameTitle,
+  S4: moveAndDelete,
+  S5: addPhoto,
+  S6: openRegistration,
+};
+
+/** Ändert die Abschnitte im Ordner `dir` (bei S6 die Anmeldung daneben) wie im Szenario beschrieben. */
+export function applyContentScenario(scenario: Scenario, dir: string, now = new Date()) {
+  apply[scenario](dir, now);
 }
 
 if (process.argv[1] === import.meta.filename) {
