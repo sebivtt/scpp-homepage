@@ -53,16 +53,23 @@ async function appJwt(clientId: string, privateKey: string, now: number): Promis
   return `${header}.${payload}.${base64url(new Uint8Array(signature))}`;
 }
 
+/** Rechte, die ein Zugang der App verlangt (Namen wie in der Doku von GitHub). */
+export type AppPermissions = Record<string, 'read' | 'write'>;
+
+/** Zum Laden und Speichern: nur Inhalte und Pull Requests (#43). */
+const CONTENT_PERMISSIONS: AppPermissions = { contents: 'write', pull_requests: 'write' };
+
 /**
- * Holt einen Zugang der App für dieses Repo und gibt die Schnittstelle von GitHub damit zurück. Verlangt werden nur
- * Inhalte und Pull Requests; Abläufe (`.github/workflows/`) und Einstellungen darf der Zugang nicht ändern.
+ * Holt einen Zugang der App für dieses Repo und gibt die Schnittstelle von GitHub damit zurück. Ohne `permissions`
+ * verlangt er nur Inhalte und Pull Requests; Abläufe (`.github/workflows/`) und Einstellungen darf er nicht ändern. Hat
+ * die App ein verlangtes Recht nicht, lehnt GitHub den Zugang ab (`GitHubError`).
  */
-export async function appApi(clientId: string, privateKey: string, fetcher: typeof fetch): Promise<GitHubApi> {
+export async function appApi(clientId: string, privateKey: string, fetcher: typeof fetch, permissions = CONTENT_PERMISSIONS): Promise<GitHubApi> {
   const asApp = createApi(await appJwt(clientId, privateKey, Math.floor(Date.now() / 1000)), fetcher);
   const installation = await asApp<{ id: number }>('GET', `/repos/${REPO}/installation`);
   const { token } = await asApp<{ token: string }>('POST', `/app/installations/${installation.id}/access_tokens`, {
     repositories: [REPO.slice(REPO.indexOf('/') + 1)],
-    permissions: { contents: 'write', pull_requests: 'write' },
+    permissions,
   });
   return createApi(token, fetcher);
 }

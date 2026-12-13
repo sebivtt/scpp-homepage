@@ -2,7 +2,8 @@
  * Oberfläche des Bearbeitungsbereichs /redaktion im Browser (SPT-02 Teil B, Issue #23): Anmeldung über GitHub,
  * Abschnitte bearbeiten und speichern, Bilder einfügen (#33), die Anmeldung zur Fahrt öffnen und schließen (#35),
  * Hinweise, wo die Fassung von der Seite den offenen Vorschlag ersetzt hat (#42), Rückfrage vor dem Löschen und Anzeige
- * beim Vorbereiten eines Fotos (#46). Die Regeln stehen in `editor.ts`,
+ * beim Vorbereiten eines Fotos (#46) und ganz oben der Hinweis, wenn der offene Vorschlag wegen einer roten Prüfung nicht
+ * online geht (#60; verschwindet erst mit dem Neuladen nach erfolgreichem Speichern). Die Regeln stehen in `editor.ts`,
  * `images.ts` und `registration.ts`, das Verkleinern der Bilder in `image-file.ts`, das Laden und Speichern in
  * `github.ts`, das Zusammenführen mit `main` in `proposal-merge.ts`. Laden und Speichern laufen seit #43 über das
  * Programm bei Cloudflare (`editor-client.ts`), das auch prüft, wer bearbeiten darf.
@@ -31,7 +32,7 @@ import { prepareImage, type PreparedImage } from './image-file.ts';
 import { h, markField } from './dom.ts';
 import { symbolButton, type ButtonSymbol } from './icons.ts';
 import { insertImage, newImageName } from './images.ts';
-import { detachedNotice, noticeCopy, noticeHint } from './proposal-notices.ts';
+import { checksFailedNotice, detachedNotice, noticeCopy, noticeHint } from './proposal-notices.ts';
 import { registrationArea, type RegistrationArea } from './registration-area.ts';
 import { planRegistration, registrationFromFile } from './registration.ts';
 import { MAX_IMAGES_PER_SECTION, sectionImageNames } from '../section-images.ts';
@@ -428,6 +429,7 @@ function renderEditor(message?: string) {
   preparingImages.clear();
   const registrationNotice = loaded.notices.find((notice) => notice.kind === 'registration');
   show(
+    loaded.checksFailed === true && checksFailedNotice(),
     h('p', { class: 'account' }, `Angemeldet als ${loaded.login} `, logoutButton()),
     pendingNote(),
     h('p', { class: 'note' }, `Gestaltung im Text: **fett**, _kursiv_, [Linktext](https://…). Zeilen mit „- “ am Anfang werden zur Aufzählung, eine leere Zeile beginnt einen neuen Absatz. „Bild“ fügt ein Foto ohne erkennbare Personen ein, höchstens ${MAX_IMAGES_PER_SECTION} je Abschnitt; nimmst du es aus dem Text, wird es beim Speichern gelöscht.`),
