@@ -1,5 +1,5 @@
 // Hosting bei Cloudflare (Issue #2). Wo was läuft und warum: docs/betrieb.md.
-// Die Seite ist eine Sammlung von Dateien (Ordner dist nach `npm run build`); davor sitzt src/worker.ts für die www-Umleitung, die Anmeldung in /redaktion und die Anmeldung zur Fahrt.
+// Die Seite ist eine Sammlung von Dateien (Ordner dist nach `npm run build`); davor sitzt src/worker.ts; seine Aufgaben stehen in docs/betrieb.md, „Wo was läuft“.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "scpp-homepage",
