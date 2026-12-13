@@ -15,6 +15,7 @@ export const repoFiles = (): Record<string, string | Uint8Array> => ({
   'src/content/registration.json': '{\n  "open": false\n}\n',
   'src/pages/impressum.astro': '<h1>Impressum</h1>',
 });
+/** Überschriften der erfundenen Abschnitte in der Reihenfolge der Startseite, wie `/redaktion` sie nach dem Laden zeigt. */
 export const startTitles = testTitles;
 
 /** Wer in den Rauchtests auf der Liste der Mitpflegenden steht (#43); Carla nicht, Sebastian muss nicht. */
@@ -57,11 +58,16 @@ export async function openAs(page: Page, fake: FakeGitHub, token: string, editor
   return routing;
 }
 
+/** Alle Abschnitte in der Liste „Abschnitte“, wie die Seite sie über die Barrierefreiheit beschreibt (nicht über CSS-Klassen). */
 export const cards = (page: Page) => page.getByRole('list', { name: 'Abschnitte' }).getByRole('listitem');
+/** Der Abschnitt an Stelle `index` (ab 0) in der Liste. */
 export const card = (page: Page, index: number) => cards(page).nth(index);
+/** Das Feld „Überschrift“ eines Abschnitts. */
 export const titleField = (item: Locator) => item.getByLabel('Überschrift');
+/** Das Feld „Text“ eines Abschnitts; `exact`, damit nicht auch „Alternativtext“ o. Ä. passt. */
 export const textField = (item: Locator) => item.getByLabel('Text', { exact: true });
 
+/** Prüft, dass genau diese Überschriften in dieser Reihenfolge in der Liste stehen. */
 export async function expectTitles(page: Page, titles: string[]) {
   await expect(cards(page)).toHaveCount(titles.length);
   for (const [index, title] of titles.entries()) await expect(titleField(card(page, index))).toHaveValue(title);
@@ -73,8 +79,13 @@ export async function deleteSection(item: Locator) {
   await item.getByRole('button', { name: 'Löschen' }).click();
 }
 
+/** Klickt „Speichern“; ob es geklappt hat, prüft der Test danach selbst (Meldung oder `savedFiles`). */
 export async function save(page: Page) {
   await page.getByRole('button', { name: 'Speichern' }).click();
 }
 
+/**
+ * Die Dateien auf dem Zweig des ersten offenen Pull Requests im nachgebauten GitHub, also das, was gespeichert wurde.
+ * Ohne offenen Pull Request ein Zweig, den es nicht gibt, damit der Test dann sichtbar fehlschlägt.
+ */
 export const savedFiles = (fake: FakeGitHub) => fake.filesOn(fake.openPulls()[0]?.head.ref ?? 'kein-pull-request');

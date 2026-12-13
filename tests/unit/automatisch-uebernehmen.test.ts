@@ -7,9 +7,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { autoMerge, checksRunFromEvent, type ChecksRun } from '../../src/lib/redaktion/auto-merge.ts';
-import { GitHubError, type GitHubApi } from '../../src/lib/redaktion/github.ts';
+import { GitHubError, REPO, type GitHubApi } from '../../src/lib/redaktion/github.ts';
 
-const REPO = 'sebivtt/scpp-homepage';
 const SHA = 'a1b2c3';
 
 interface PullFile {

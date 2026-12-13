@@ -35,6 +35,7 @@ import { detachedNotice, noticeCopy, noticeHint } from './proposal-notices.ts';
 import { registrationArea, type RegistrationArea } from './registration-area.ts';
 import { planRegistration, registrationFromFile } from './registration.ts';
 import { MAX_IMAGES_PER_SECTION, sectionImageNames } from '../section-images.ts';
+import { lastSectionId } from '../sections.ts';
 
 const TOKEN_KEY = 'redaktion-token';
 /** Fehlen bei Cloudflare die Angaben der GitHub App (`docs/betrieb.md`, Schritt D), beim Anmelden wie beim Laden (#43). */
@@ -123,9 +124,12 @@ async function finishLogin(params: URLSearchParams): Promise<string | undefined>
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ code: params.get('code') }),
   }).catch(() => undefined);
-  const answer = response?.ok ? ((await response.json()) as { token?: string }) : {};
-  if (answer.token) sessionStorage.setItem(TOKEN_KEY, answer.token);
-  return answer.token;
+  // Ohne gültigen Inhalt (z. B. die Fehlerseite eines Zwischenservers mit Status 200) gilt die Anmeldung als gescheitert,
+  // statt bei „Lade …“ stehen zu bleiben (#49).
+  const answer = (response?.ok ? await response.json().catch(() => undefined) : undefined) as { token?: unknown } | null | undefined;
+  const token = typeof answer?.token === 'string' && answer.token ? answer.token : undefined;
+  if (token) sessionStorage.setItem(TOKEN_KEY, token);
+  return token;
 }
 
 /** Lädt den Stand von GitHub und zeigt ihn an; `message` erscheint danach als Meldung (z. B. „Gespeichert“). */
@@ -362,7 +366,7 @@ function deleteAfterAsking(section: EditorSection) {
 }
 
 function cardActions(section: EditorSection) {
-  if (section.id === 'bingo') return h('p', { class: 'note' }, 'Steht immer als letzter Abschnitt.');
+  if (section.id === lastSectionId) return h('p', { class: 'note' }, 'Steht immer als letzter Abschnitt.');
   return h(
     'p',
     { class: 'actions' },

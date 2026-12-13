@@ -8,9 +8,9 @@
 // Commits können wie bei Git zwei Vorgänger haben; so lässt sich nachstellen, dass der Bearbeitungsbereich den Stand
 // von `main` in den offenen Vorschlag holt (#42).
 import { createHash, verify } from 'node:crypto';
+import { REPO } from '../../src/lib/redaktion/github.ts';
 import { TEST_APP_CLIENT_ID, TEST_APP_CLIENT_SECRET, testAppPublicKey } from './test-app-key.ts';
 
-export const REPO = 'sebivtt/scpp-homepage';
 const SECTIONS = 'src/content/sections/';
 const REGISTRATION = 'src/content/registration.json';
 
