@@ -67,6 +67,11 @@ export interface EditorState {
   pullRequest?: PullRequestInfo;
   registration?: string;
   notices: ProposalNotice[];
+  /**
+   * Ob der neueste Stand des offenen Pull Requests wegen einer roten Prüfung nicht online geht (#60). Setzt erst das
+   * Programm bei Cloudflare (`editor-server.ts`), weil es dafür einen eigenen Zugang braucht.
+   */
+  checksFailed?: boolean;
 }
 
 /** Ergebnis des Speicherns. */
@@ -252,6 +257,23 @@ export async function checkProposal(api: GitHubApi): Promise<string[]> {
   if (!pull) return [];
   const plan = await planSync(api, await branchSha(api, pull.head.ref));
   return plan.merged?.overlaps ?? [];
+}
+
+/** Ergebnisse einer Prüfung, die als bestanden gelten oder nichts aufhalten; alles andere hält den Vorschlag auf. */
+const PASSING = new Set(['success', 'neutral', 'skipped']);
+
+/**
+ * Ob am Stand `commitSha` mindestens eine Prüfung rot ist und keine mehr läuft (#60, Nr. 5). GitHub nennt ohne
+ * `filter=all` je Prüfung nur ihren neuesten Lauf; ein erneut gestarteter, grüner Lauf ersetzt also einen roten (S6).
+ * Braucht einen Zugang mit dem Recht „Checks: Read-only“.
+ */
+export async function checksFailed(api: GitHubApi, commitSha: string): Promise<boolean> {
+  const { check_runs: runs } = await api<{ check_runs: { status: string; conclusion: string | null }[] }>(
+    'GET',
+    `/repos/${REPO}/commits/${commitSha}/check-runs?filter=latest&per_page=100`,
+  );
+  if (runs.some((run) => run.status !== 'completed')) return false;
+  return runs.some((run) => !PASSING.has(run.conclusion ?? ''));
 }
 
 /**

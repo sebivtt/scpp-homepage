@@ -9,7 +9,7 @@
 import { appApi } from './app-token.ts';
 import type { ChangePlan } from './editor.ts';
 import { mayEdit } from './editors.ts';
-import { GitHubError, loadState, OutsideSectionsError, saveChanges, type Base } from './github.ts';
+import { checksFailed, GitHubError, loadState, OutsideSectionsError, saveChanges, type Base, type EditorState } from './github.ts';
 
 /** Was das Programm dafür bei Cloudflare braucht (`docs/betrieb.md`, Schritt D und „Eine Person freischalten“). */
 export interface EditorEnv {
@@ -68,10 +68,30 @@ async function whoIs(token: string, app: { id: string; secret: string }, fetcher
   return typeof user?.login === 'string' ? user.login : undefined;
 }
 
+type AppEnv = Required<Pick<EditorEnv, 'GITHUB_CLIENT_ID' | 'GITHUB_APP_PRIVATE_KEY'>>;
+
+/**
+ * Ob der geladene offene Pull Request wegen einer roten Prüfung nicht online geht (#60). Dafür holt das Programm einen
+ * eigenen Zugang, der nur Prüfergebnisse lesen darf; so bleibt der Zugang zum Speichern, wie er war. Hat die App das
+ * Recht „Checks“ nicht, oder antwortet GitHub nicht, ist das Ergebnis `false`: Ein fehlender Hinweis darf Laden und
+ * Bearbeiten nie aufhalten (S7).
+ */
+async function proposalChecksFailed(state: EditorState, env: AppEnv, fetcher: typeof fetch): Promise<boolean> {
+  if (!state.pullRequest) return false;
+  try {
+    const api = await appApi(env.GITHUB_CLIENT_ID, env.GITHUB_APP_PRIVATE_KEY, fetcher, { checks: 'read' });
+    return await checksFailed(api, state.base.commitSha);
+  } catch {
+    // Absichtlich ohne Meldung: Der Hinweis ist eine Zugabe; ohne ihn geht alles wie vor #60 (S7).
+    return false;
+  }
+}
+
 /** Lädt oder speichert für eine Person, die bearbeiten darf, mit dem Zugang der App. */
-async function act(path: string, request: Request, login: string, env: Required<Pick<EditorEnv, 'GITHUB_CLIENT_ID' | 'GITHUB_APP_PRIVATE_KEY'>>, fetcher: typeof fetch) {
+async function act(path: string, request: Request, login: string, env: AppEnv, fetcher: typeof fetch) {
   if (path === '/redaktion/laden') {
-    return json(200, await loadState(await appApi(env.GITHUB_CLIENT_ID, env.GITHUB_APP_PRIVATE_KEY, fetcher), login));
+    const state = await loadState(await appApi(env.GITHUB_CLIENT_ID, env.GITHUB_APP_PRIVATE_KEY, fetcher), login);
+    return json(200, { ...state, checksFailed: await proposalChecksFailed(state, env, fetcher) });
   }
   const save = readSaveRequest(await request.json().catch(() => undefined));
   if (!save) return json(400, { error: 'Die Anfrage zum Speichern ist unvollständig.' });
