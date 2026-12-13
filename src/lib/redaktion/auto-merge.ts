@@ -21,6 +21,35 @@ export interface ChecksRun {
   pullRequests: { number: number; base: string }[];
 }
 
+/** Der Teil des Ereignisses, das GitHub dem Ablauf „Automatisch übernehmen“ mitgibt, den die Regel braucht. */
+export interface WorkflowRunEvent {
+  workflow_run: {
+    conclusion: string | null;
+    event: string;
+    head_sha: string;
+    head_branch: string;
+    head_repository: { full_name: string } | null;
+    path: string;
+    pull_requests: { number: number; base: { ref: string } }[];
+  };
+}
+
+/**
+ * Liest aus dem Ereignis von GitHub den fertigen Prüflauf. Die Datei des Ablaufs und die Pull Requests müssen mit,
+ * sonst könnte die Regel einen anderen Ablauf für die Prüfungen halten (unabhängige Prüfung zu #24, Befund 1; #45).
+ */
+export function checksRunFromEvent({ workflow_run: run }: WorkflowRunEvent): ChecksRun {
+  return {
+    conclusion: run.conclusion,
+    event: run.event,
+    headSha: run.head_sha,
+    headBranch: run.head_branch,
+    headRepo: run.head_repository?.full_name,
+    workflowPath: run.path,
+    pullRequests: run.pull_requests.map((pull) => ({ number: pull.number, base: pull.base.ref })),
+  };
+}
+
 /** Die Prüfungen, nach denen übernommen werden darf. */
 const CHECKS_WORKFLOW = '.github/workflows/pruefungen.yml';
 
