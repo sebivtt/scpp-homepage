@@ -3,6 +3,7 @@
 // (tests/support/content-scenarios.ts) und lässt danach Bau, Tests und Rauchtests laufen; bleibt alles grün, schreibt
 // kein Test den Inhalt fest. Hier wird geprüft, dass die Änderungen tun, was die Szenarien sagen, und dass der Job sie
 // ausführt. S6, S7: Die Paketprüfung hält nur Pull Requests auf, die mehr als Abschnitte ändern; dazu täglich auf main.
+// Lauf „S6“ des Jobs (Issue #56, nicht zu verwechseln mit S6 aus #41): öffnet die Anmeldung wie /redaktion (#35).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,7 +13,7 @@ import { after, describe, it } from 'node:test';
 import { parseSectionFile } from '../../src/lib/redaktion/section-file.ts';
 import { sectionImageNames } from '../../src/lib/section-images.ts';
 import { orderSections } from '../../src/lib/sections.ts';
-import { applyContentScenario, SCENARIOS } from '../support/content-scenarios.ts';
+import { applyContentScenario, SCENARIOS, SECTION_SCENARIOS } from '../support/content-scenarios.ts';
 import { buildCopy, testSectionFiles, testTitles } from '../support/site-copy.ts';
 
 const root = new URL('../../', import.meta.url);
@@ -118,7 +119,7 @@ describe('S1–S5: die Änderungen aus /redaktion, wie der Job „inhalte-frei�
 
   it('nach allen fünf Änderungen lässt sich die Seite bauen, mit dem neuen Foto', () => {
     const dir = sectionsFolder();
-    for (const scenario of SCENARIOS) applyContentScenario(scenario, dir);
+    for (const scenario of SECTION_SCENARIOS) applyContentScenario(scenario, dir);
     const files = Object.fromEntries(
       (readdirSync(dir, { recursive: true }) as string[]).filter((name) => name.includes('.')).map((name) => [name, readFileSync(join(dir, name))]),
     );
@@ -133,13 +134,63 @@ describe('S1–S5: die Änderungen aus /redaktion, wie der Job „inhalte-frei�
   });
 });
 
-describe('S1–S5: der Job „inhalte-frei“ in den Prüfungen', () => {
+describe('Lauf S6 (#56): öffnet die Anmeldung, wie /redaktion es täte', () => {
+  const now = new Date('2027-11-20T23:30:00Z');
+  /** Alle Dateien neben und unter dem Ordner der Abschnitte, also wie `src/content`. */
+  const contentSnapshot = (dir: string) => snapshot(join(dir, '..'));
+
+  it('ändert genau src/content/registration.json, sonst nichts', () => {
+    const dir = sectionsFolder();
+    const files = contentSnapshot(dir);
+    applyContentScenario('S6', dir, now);
+    const changed = Object.keys(contentSnapshot(dir)).filter((name) => contentSnapshot(dir)[name] !== files[name]);
+    assert.deepEqual(changed, ['registration.json']);
+  });
+
+  it('schreibt „Fahrt 2028“, Anmeldeschluss 60 Tage nach dem Lauftag und den ersten Abschnitt, im Format von /redaktion', () => {
+    const dir = sectionsFolder();
+    applyContentScenario('S6', dir, now);
+    const written = readFileSync(join(dir, '..', 'registration.json'), 'utf8');
+    const expected = { open: true, trip: 'Fahrt 2028', deadline: '2028-01-19', section: sectionsIn(dir)[0].id };
+    assert.equal(written, `${JSON.stringify(expected, null, 2)}\n`);
+  });
+
+  it('nimmt Fahrt, Anmeldeschluss und Abschnitt aus einer früher geschlossenen Anmeldung nicht mit', () => {
+    const dir = sectionsFolder({ open: false, trip: 'Alte Fahrt', deadline: '2020-01-01', section: 'gibt-es-nicht' });
+    applyContentScenario('S6', dir, now);
+    const written = JSON.parse(readFileSync(join(dir, '..', 'registration.json'), 'utf8'));
+    assert.deepEqual(written, { open: true, trip: 'Fahrt 2028', deadline: '2028-01-19', section: sectionsIn(dir)[0].id });
+  });
+
+  it('ohne Zeitangabe zählt der Tag des Laufs, damit der Anmeldeschluss nie in der Vergangenheit liegt', () => {
+    const dir = sectionsFolder();
+    applyContentScenario('S6', dir);
+    const { deadline } = JSON.parse(readFileSync(join(dir, '..', 'registration.json'), 'utf8'));
+    const days = (Date.parse(deadline) - Date.parse(new Date().toISOString().slice(0, 10))) / 86_400_000;
+    assert.ok(days >= 59 && days <= 61, `Anmeldeschluss ${deadline} liegt ${days} Tage entfernt`);
+  });
+
+  it('danach lässt sich die Seite bauen, mit Knopf „Jetzt anmelden“ am ersten Abschnitt', () => {
+    const dir = sectionsFolder();
+    applyContentScenario('S6', dir);
+    const build = buildCopy({}, { 'src/content/registration.json': readFileSync(join(dir, '..', 'registration.json'), 'utf8') });
+    try {
+      assert.equal(build.status, 0, build.output);
+      assert.ok(build.html.includes('Jetzt anmelden'));
+    } finally {
+      build.remove();
+    }
+  });
+});
+
+describe('S1–S6: der Job „inhalte-frei“ in den Prüfungen', () => {
   const checks = () => workflow('pruefungen.yml');
   const job = () => checks().slice(checks().indexOf('  inhalte-frei:'));
 
-  it('läuft je Szenario S1–S5 einmal und bricht bei einem roten nicht die anderen ab', () => {
+  it('läuft je Szenario S1–S6 einmal und bricht bei einem roten nicht die anderen ab', () => {
     assert.ok(checks().includes('  inhalte-frei:'), 'Job „inhalte-frei“ fehlt');
-    assert.match(job(), /szenario: \[S1, S2, S3, S4, S5\]/);
+    assert.deepEqual([...SCENARIOS], ['S1', 'S2', 'S3', 'S4', 'S5', 'S6']);
+    assert.match(job(), /szenario: \[S1, S2, S3, S4, S5, S6\]/);
     assert.match(job(), /fail-fast: false/);
   });
 
