@@ -232,3 +232,11 @@ Geklärt am 13.12.2026 (Kurzform); Szenarien S1–S7 in #66, Kommentar „Szenar
 3. **Nach einem Push auf `main` bleibt alles wie bisher:** Die Prüfungen laufen von selbst, danach veröffentlicht „Veröffentlichen“ genau einmal.
 4. **Gegen Wettläufe** prüft der Lauf weiter direkt vor dem Veröffentlichen, ob sein Stand noch der neueste von `main` ist, und überspringt sonst (S6, S7). Nur das Veröffentlichen selbst wartet auf ein laufendes; die Prüfungen zweier Läufe laufen nebeneinander.
 5. **Nicht gewählt:** den privaten Schlüssel der GitHub App zusätzlich bei GitHub hinterlegen, damit die Übernahme wie ein Push wirkt. Der Schlüssel läge dann an einem zweiten Ort, entgegen dem Eintrag zu #43, und Sebastian bräuchte einen Handgriff.
+
+## 2026-12-13 Deutsche Dateinamen außerhalb des Programms (#47)
+
+Geklärt am 07.12.2026 (Kurzform), Issue #47, Kommentar „Protokoll der Klärung (07.12.2026)“, Frage 2. **Ergänzt die Sprachregel aus `CONTRIBUTING.md`, Abschnitt 1** („Arbeitsweise“, 04.12.2026), die bisher englische Namen auch für alle Dateien verlangte.
+
+1. **Abläufe, Tests, Skills, Hooks und Doku dürfen deutsche Dateinamen haben**, weil Sebastian sie und die Namen der Abläufe auf GitHub selbst sieht. Die übrigen Programmdateien und alle Namen im Code bleiben englisch (Ausnahmen in Nr. 3). Wortlaut der Regel: `CONTRIBUTING.md`, Abschnitt 1.
+2. **Nichts wird umbenannt.** Die deutschen Namen der Abläufe, Tests, Skills und Hooks (z. B. `.github/workflows/pruefungen.yml`, `tests/e2e/abschnitte.spec.ts`, `.claude/hooks/sperren.py`) entsprechen damit der Regel.
+3. **Ebenfalls ausgenommen:** die Dateien der Abschnitte in `src/content/sections/`, der Ordner `src/lib/redaktion/` und das Hilfsprogramm `scripts/vorschlag-pruefen.ts`. Sie waren bei der Klärung nicht bedacht (unabhängige Prüfung zu #47); Sebastian hat entschieden, sie in die Ausnahme aufzunehmen (Issue #47, Kommentar „Fachliche Frage während der Umsetzung (13.12.2026)“).
