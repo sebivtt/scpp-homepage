@@ -62,6 +62,8 @@ describe('Anmeldung für /redaktion', () => {
     const sent: { url: string; body: string }[] = [];
     globalThis.fetch = async (input, init) => {
       sent.push({ url: String(input), body: String(init?.body ?? '') });
+      // Wie das echte GitHub: ohne User-Agent 403 (#62, unabhängige Prüfung, Befund 1).
+      if (!new Headers(init?.headers).get('user-agent')) return new Response('Please make sure your request has a User-Agent header', { status: 403 });
       return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } });
     };
     try {
