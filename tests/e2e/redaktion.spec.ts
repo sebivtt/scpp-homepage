@@ -94,7 +94,8 @@ test.describe('angemeldet', () => {
     await expect(page.getByRole('main')).toContainText('Dein GitHub-Konto „carla-beispiel“ ist nicht zum Bearbeiten freigeschaltet.');
     await expect(page.getByRole('textbox')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Speichern' })).toHaveCount(0);
-    expect(fake.requests.filter((request) => !request.startsWith('GET'))).toEqual([]);
+    // Seit #43 fragt das Programm GitHub per POST, ob der Zugang aus der Anmeldung stammt; geschrieben wird nichts.
+    expect(fake.writes).toEqual([]);
   });
 
   test('Anna legt „Nächste Fahrt 2028“ mit Aufzählung, Link und fettem Datum an zweiter Stelle an (S4)', async ({ page }) => {
