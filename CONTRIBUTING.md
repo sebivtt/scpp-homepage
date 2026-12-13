@@ -4,7 +4,7 @@ Diese Regeln gelten für jede Änderung, egal ob von Menschen oder KI. Dieselbe 
 
 ## 1. Sprache
 
-- **Code auf Englisch:** Namen von Variablen, Funktionen, Komponenten und Dateien. Ausnahmen: Adressen der Seiten (z. B. `/impressum`) und Texte auf der Seite sind deutsch. Abläufe (`.github/workflows/`), Tests, Skills, Hooks und Doku dürfen deutsche Dateinamen haben, weil Sebastian sie auf GitHub sieht (#47); Programmdateien unter `src/` und alle Namen im Code bleiben englisch.
+- **Code auf Englisch:** Namen von Variablen, Funktionen, Komponenten und Dateien. Ausnahmen: Adressen der Seiten (z. B. `/impressum`) und Texte auf der Seite sind deutsch. Abläufe (`.github/workflows/`), Tests, Skills, Hooks und Doku dürfen deutsche Dateinamen haben, weil Sebastian sie auf GitHub sieht (#47); ebenso die Abschnitte in `src/content/sections/`, der Ordner `src/lib/redaktion/` und `scripts/vorschlag-pruefen.ts`. Alle anderen Programmdateien unter `src/` und `scripts/` und alle Namen im Code bleiben englisch.
 - **Erklärungen auf Deutsch:** Kommentare, Dokumentation, Commit-Nachrichten, Pull Requests, Texte auf der Seite.
 - Fachbegriffe nach dem Glossar am Ende von `docs/anforderungen.md`. (Review)
 
