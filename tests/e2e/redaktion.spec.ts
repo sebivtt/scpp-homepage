@@ -335,9 +335,12 @@ test.describe('Hinweise beim Laden, Speichern und Verlassen', () => {
     const dialogs: string[] = [];
     page.on('dialog', (dialog) => {
       dialogs.push(dialog.type());
-      void dialog.dismiss();
+      void dialog.accept();
     });
+    // `close` wartet nicht, bis die Seite zu ist; erst danach steht fest, ob nachgefragt wurde (unabhängige Prüfung, Befund 1).
+    const closed = page.waitForEvent('close');
     await page.close({ runBeforeUnload: true });
+    await closed;
     expect(dialogs).toEqual([]);
   });
 
