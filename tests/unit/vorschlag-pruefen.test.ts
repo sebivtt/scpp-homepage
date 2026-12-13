@@ -6,8 +6,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { moveSection, planChanges, sectionsFromFiles } from '../../src/lib/redaktion/editor.ts';
-import { checkProposal, createApi, loadState, saveChanges } from '../../src/lib/redaktion/github.ts';
+import { checkProposal, createApi, saveChanges } from '../../src/lib/redaktion/github.ts';
 import { createFakeGitHub, type FakeGitHub } from '../support/fake-github.ts';
+import { loadAs } from '../support/load-state.ts';
 import { sectionFile, testSectionFiles } from '../support/site-copy.ts';
 
 const root = join(import.meta.dirname, '..', '..');
@@ -20,8 +21,7 @@ const api = (fake: FakeGitHub, token: string) => createApi(token, (input, init) 
 /** Anna speichert eine Änderung an „Willkommen“; der Vorschlag bleibt offen. */
 async function annaProposal(fake: FakeGitHub) {
   const anna = api(fake, 'token-anna');
-  const state = await loadState(anna);
-  assert.ok(state.access);
+  const state = await loadAs(anna);
   const list = sectionsFromFiles(state.files);
   list[0].body = 'Annas Text.';
   assert.equal((await saveChanges(anna, state.base, planChanges(list, state.files), state.login)).status, 'saved');
@@ -50,8 +50,7 @@ describe('Bescheid, wenn der offene Vorschlag nicht mehr passt (#42, S5)', () =>
   it('Befund 2 der Prüfung: Anna sortiert um, online ändert sich eine Überschrift: Git sähe einen Konflikt, also meldet die Prüfung den Abschnitt', async () => {
     const fake = createFakeGitHub(repoFiles());
     const anna = api(fake, 'token-anna');
-    const state = await loadState(anna);
-    assert.ok(state.access);
+    const state = await loadAs(anna);
     const list = sectionsFromFiles(state.files);
     const moved = moveSection(list, list[1].key, -1);
     assert.equal((await saveChanges(anna, state.base, planChanges(moved, state.files), state.login)).status, 'saved');

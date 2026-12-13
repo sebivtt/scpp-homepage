@@ -12,7 +12,8 @@ import {
   sectionsWithMissingImages,
   type SectionFileEntry,
 } from '../../src/lib/redaktion/editor.ts';
-import { createApi, isSectionImagePath, isSectionPath, loadState, saveChanges } from '../../src/lib/redaktion/github.ts';
+import { createApi, isSectionImagePath, isSectionPath, saveChanges } from '../../src/lib/redaktion/github.ts';
+import { loadAs } from '../support/load-state.ts';
 import { insertImage, newImageName, scaledSize, uploadKind } from '../../src/lib/redaktion/images.ts';
 import { sectionImageNames } from '../../src/lib/section-images.ts';
 import { createFakeGitHub, type FakeGitHub } from '../support/fake-github.ts';
@@ -188,8 +189,7 @@ describe('Speichern mit Bildern über GitHub', () => {
   });
 
   it('nach dem Laden kennt der Bearbeitungsbereich die vorhandenen Bilder', async () => {
-    const state = await loadState(api(createFakeGitHub(repo()), 'token-anna'));
-    assert.ok(state.access);
+    const state = await loadAs(api(createFakeGitHub(repo()), 'token-anna'));
     assert.deepEqual([...state.images].sort(), existing);
     assert.deepEqual(state.files.map(({ id }) => id).sort(), ['bergtour', 'bingo']);
   });
@@ -197,8 +197,7 @@ describe('Speichern mit Bildern über GitHub', () => {
   it('Text und Bild kommen zusammen in einen einzigen Schritt (Commit) des Vorschlags (S1, S15)', async () => {
     const fake = createFakeGitHub(repo());
     const github = api(fake, 'token-anna');
-    const state = await loadState(github);
-    assert.ok(state.access);
+    const state = await loadAs(github);
     const list = sectionsFromFiles(state.files);
     list[0].body += '\n\n![Neu](bilder/neu.png)';
     const plan = planChanges(list, state.files, { existing: state.images, pending: new Map([['neu.png', base64(png)]]) });
@@ -213,8 +212,7 @@ describe('Speichern mit Bildern über GitHub', () => {
   it('bricht das Hochladen des Bildes ab, ist nichts gespeichert: kein Vorschlag, kein Zweig (S15)', async () => {
     const fake = createFakeGitHub(repo());
     const github = api(fake, 'token-anna');
-    const state = await loadState(github);
-    assert.ok(state.access);
+    const state = await loadAs(github);
     const list = sectionsFromFiles(state.files);
     list[0].body += '\n\n![Neu](bilder/neu.png)';
     const plan = planChanges(list, state.files, { existing: state.images, pending: new Map([['neu.png', base64(png)]]) });
@@ -231,8 +229,7 @@ describe('Speichern mit Bildern über GitHub', () => {
   it('ein entferntes Bild und ein gelöschter Abschnitt löschen ihre Dateien im Vorschlag (S4, S5)', async () => {
     const fake = createFakeGitHub(repo());
     const github = api(fake, 'token-anna');
-    const state = await loadState(github);
-    assert.ok(state.access);
+    const state = await loadAs(github);
     const list = sectionsFromFiles(state.files);
     const plan = planChanges(removeSection(list, list[0].key), state.files, { existing: state.images, pending: new Map() });
     assert.equal((await saveChanges(github, state.base, plan, state.login)).status, 'saved');
@@ -245,8 +242,7 @@ describe('Speichern mit Bildern über GitHub', () => {
   it('der Vorschlag mit Texten und Bildern erfüllt die Regel der automatischen Übernahme (S14)', async () => {
     const fake = createFakeGitHub(repo());
     const github = api(fake, 'token-anna');
-    const state = await loadState(github);
-    assert.ok(state.access);
+    const state = await loadAs(github);
     const list = sectionsFromFiles(state.files);
     list[0].body = `${list[0].body.replace('![](bilder/huette.png)', '')}\n\n![Neu](bilder/${newImageName('jpg', state.images)})`;
     const name = sectionImageNames(list[0].body).at(-1) ?? '';
@@ -261,8 +257,7 @@ describe('Speichern mit Bildern über GitHub', () => {
   it('Bilddateien gehen nur in den Bilder-Ordner, Texte nur in Abschnitts-Dateien', async () => {
     const fake = createFakeGitHub(repo());
     const github = api(fake, 'token-anna');
-    const state = await loadState(github);
-    assert.ok(state.access);
+    const state = await loadAs(github);
     const wrong = [
       { path: `${dir}/bilder/x.svg`, content: 'QUJD', encoding: 'base64' as const },
       { path: `${dir}/bilder/../../pages/x.png`, content: 'QUJD', encoding: 'base64' as const },

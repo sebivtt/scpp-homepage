@@ -14,7 +14,8 @@ import {
   sectionsFromFiles,
   type EditorSection,
 } from '../../src/lib/redaktion/editor.ts';
-import { createApi, loadState, saveChanges, type GitHubApi, type LoadedState } from '../../src/lib/redaktion/github.ts';
+import { createApi, saveChanges, type GitHubApi, type EditorState } from '../../src/lib/redaktion/github.ts';
+import { loadAs } from '../support/load-state.ts';
 import { parseSectionFile, writeSectionFile } from '../../src/lib/redaktion/section-file.ts';
 import { createFakeGitHub, type FakeGitHub } from '../support/fake-github.ts';
 import { testSectionFiles } from '../support/site-copy.ts';
@@ -179,23 +180,15 @@ describe('Was beim Speichern in die Dateien kommt', () => {
 describe('Anmelden und Speichern über GitHub', () => {
   it('Anna sieht nach der Anmeldung alle Abschnitte des aktuellen Stands (S2)', async () => {
     const fake = createFakeGitHub(repoFiles());
-    const state = await loadState(api(fake, 'token-anna'));
-    assert.ok(state.access);
+    const state = await loadAs(api(fake, 'token-anna'));
     assert.equal(state.login, 'anna-beispiel');
     assert.deepEqual(titles(sectionsFromFiles(state.files)), ['Willkommen', 'Testfahrt 2099', 'Testspiel']);
     assert.equal(state.pullRequest, undefined);
   });
 
-  it('Carla ohne Schreibrecht bekommt keinen Zugriff und sieht keine Texte (S9)', async () => {
-    const fake = createFakeGitHub(repoFiles());
-    const state = await loadState(api(fake, 'token-carla'));
-    assert.deepEqual(state, { access: false, login: 'carla-beispiel' });
-  });
-
   it('Carla kann auch auf Umwegen nichts speichern (S9)', async () => {
     const fake = createFakeGitHub(repoFiles());
-    const anna = await loadState(api(fake, 'token-anna'));
-    assert.ok(anna.access);
+    const anna = await loadAs(api(fake, 'token-anna'));
     const plan = { writes: [{ path: 'src/content/sections/willkommen.md', content: 'x' }], deletes: [] };
     await assert.rejects(saveChanges(api(fake, 'token-carla'), anna.base, plan, 'carla-beispiel'));
     assert.deepEqual(fake.openPulls(), []);
@@ -205,8 +198,7 @@ describe('Anmelden und Speichern über GitHub', () => {
   it('Speichern legt einen Pull Request an; die echte Seite (main) bleibt unverändert (Beispiel aus #23)', async () => {
     const fake = createFakeGitHub(repoFiles());
     const github = api(fake, 'token-anna');
-    const state = await loadState(github);
-    assert.ok(state.access);
+    const state = await loadAs(github);
     const list = sectionsFromFiles(state.files);
     list[0].body = 'Neuer Text über uns.';
     const result = await saveChanges(github, state.base, planChanges(list, state.files), state.login);
@@ -223,8 +215,7 @@ describe('Anmelden und Speichern über GitHub', () => {
   it('ändert nur Abschnitts-Dateien, nie Impressum, Datenschutz oder Code (S11)', async () => {
     const fake = createFakeGitHub(repoFiles());
     const github = api(fake, 'token-anna');
-    const state = await loadState(github);
-    assert.ok(state.access);
+    const state = await loadAs(github);
     assert.ok(state.files.every(({ id }) => !/impressum|datenschutz/.test(id)));
     const plan = { writes: [{ path: 'src/pages/impressum.astro', content: 'gefälscht' }], deletes: [] };
     await assert.rejects(saveChanges(github, state.base, plan, state.login), /Abschnitt/);
@@ -234,13 +225,11 @@ describe('Anmelden und Speichern über GitHub', () => {
   it('weitere Änderungen kommen in denselben offenen Pull Request und bauen auf ihm auf', async () => {
     const fake = createFakeGitHub(repoFiles());
     const github = api(fake, 'token-anna');
-    let state = await loadState(github);
-    assert.ok(state.access);
+    let state = await loadAs(github);
     let list = sectionsFromFiles(state.files);
     list[0].body = 'Erste Änderung.';
     await saveChanges(github, state.base, planChanges(list, state.files), state.login);
-    state = await loadState(github);
-    assert.ok(state.access);
+    state = await loadAs(github);
     assert.equal(state.pullRequest?.number, fake.openPulls()[0].number);
     list = sectionsFromFiles(state.files);
     assert.equal(list[0].body, 'Erste Änderung.');
@@ -257,9 +246,8 @@ describe('Anmelden und Speichern über GitHub', () => {
     const fake = createFakeGitHub(repoFiles());
     const anna = api(fake, 'token-anna');
     const dirk = api(fake, 'token-dirk');
-    const annaState = await loadState(anna);
-    const dirkState = await loadState(dirk);
-    assert.ok(annaState.access && dirkState.access);
+    const annaState = await loadAs(anna);
+    const dirkState = await loadAs(dirk);
     const annaList = sectionsFromFiles(annaState.files);
     annaList[0].body = 'Annas Text.';
     assert.equal((await saveChanges(anna, annaState.base, planChanges(annaList, annaState.files), 'anna-beispiel')).status, 'saved');
@@ -275,14 +263,12 @@ describe('Anmelden und Speichern über GitHub', () => {
     const fake = createFakeGitHub(repoFiles());
     const anna = api(fake, 'token-anna');
     const dirk = api(fake, 'token-dirk');
-    const first = await loadState(anna);
-    assert.ok(first.access);
+    const first = await loadAs(anna);
     const list = sectionsFromFiles(first.files);
     list[0].body = 'Erste Änderung.';
     await saveChanges(anna, first.base, planChanges(list, first.files), 'anna-beispiel');
-    const annaState = await loadState(anna);
-    const dirkState = await loadState(dirk);
-    assert.ok(annaState.access && dirkState.access);
+    const annaState = await loadAs(anna);
+    const dirkState = await loadAs(dirk);
     const annaList = sectionsFromFiles(annaState.files);
     annaList[1].body = 'Annas zweite Änderung.';
     assert.equal((await saveChanges(anna, annaState.base, planChanges(annaList, annaState.files), 'anna-beispiel')).status, 'saved');
@@ -295,16 +281,14 @@ describe('Anmelden und Speichern über GitHub', () => {
   it('ändert sich auf main ein Abschnitt, gibt es den Hinweis; Änderungen an anderen Dateien stören nicht (S15)', async () => {
     const fake = createFakeGitHub(repoFiles());
     const anna = api(fake, 'token-anna');
-    const state = await loadState(anna);
-    assert.ok(state.access);
+    const state = await loadAs(anna);
     const list = sectionsFromFiles(state.files);
     list[0].body = 'Annas Text.';
     fake.changeMain('src/pages/impressum.astro', '<h1>Impressum neu</h1>');
     assert.equal((await saveChanges(anna, state.base, planChanges(list, state.files), 'anna-beispiel')).status, 'saved');
     const fresh = createFakeGitHub(repoFiles());
     const github = api(fresh, 'token-anna');
-    const freshState = await loadState(github);
-    assert.ok(freshState.access);
+    const freshState = await loadAs(github);
     fresh.changeMain('src/content/sections/willkommen.md', '---\ntitle: Willkommen\nposition: 10\n---\n\nSebastians Text.\n');
     const freshList = sectionsFromFiles(freshState.files);
     freshList[0].body = 'Annas Text.';
@@ -316,15 +300,13 @@ describe('Anmelden und Speichern über GitHub', () => {
     const fake = createFakeGitHub(repoFiles(), { lagPullHeads: true });
     const github = api(fake, 'token-anna');
     for (const text of ['Erste Änderung.', 'Zweite Änderung.', 'Dritte Änderung.']) {
-      const state = await loadState(github);
-      assert.ok(state.access);
+      const state = await loadAs(github);
       const list = sectionsFromFiles(state.files);
       assert.notEqual(list[0].body, text);
       list[0].body = text;
       assert.equal((await saveChanges(github, state.base, planChanges(list, state.files), state.login)).status, 'saved');
     }
-    const state = await loadState(github);
-    assert.ok(state.access);
+    const state = await loadAs(github);
     assert.equal(sectionsFromFiles(state.files)[0].body, 'Dritte Änderung.');
     assert.equal(fake.openPulls().length, 1);
   });
@@ -335,8 +317,7 @@ describe('Anmelden und Speichern über GitHub', () => {
     delete files['src/content/sections/willkommen.md'];
     const fake = createFakeGitHub(files);
     const github = api(fake, 'token-anna');
-    const state = await loadState(github);
-    assert.ok(state.access);
+    const state = await loadAs(github);
     const list = sectionsFromFiles(state.files);
     const moved = moveSection(list, keyOf(list, 'Testfahrt 2099'), -1);
     assert.equal((await saveChanges(github, state.base, planChanges(moved, state.files), state.login)).status, 'saved');
@@ -346,8 +327,7 @@ describe('Anmelden und Speichern über GitHub', () => {
   it('Pfade außerhalb des Ordners der Abschnitte werden auch mit Tricks abgelehnt (S11)', async () => {
     const fake = createFakeGitHub(repoFiles());
     const github = api(fake, 'token-anna');
-    const state = await loadState(github);
-    assert.ok(state.access);
+    const state = await loadAs(github);
     for (const path of ['src/content/sections/../../pages/impressum.md', 'src/content/sections/a/b.md', 'src/content/sections/..md']) {
       await assert.rejects(saveChanges(github, state.base, { writes: [{ path, content: 'x' }], deletes: [] }, state.login), /Abschnitt/);
     }
@@ -367,9 +347,8 @@ describe('Speichern nach der automatischen Übernahme (#29)', () => {
   afterEach(() => mock.timers.reset());
 
   /** Lädt, ändert den Abschnitt an Stelle `index` und speichert; gibt den Stand vor dem Speichern und das Ergebnis. */
-  async function edit(github: GitHubApi, index: number, text: string, state?: LoadedState) {
-    const loaded = state ?? (await loadState(github));
-    assert.ok(loaded.access);
+  async function edit(github: GitHubApi, index: number, text: string, state?: EditorState) {
+    const loaded = state ?? (await loadAs(github));
     const list = sectionsFromFiles(loaded.files);
     list[index].body = text;
     mock.timers.tick(5000);
@@ -380,8 +359,8 @@ describe('Speichern nach der automatischen Übernahme (#29)', () => {
   async function annaWithOpenPull(fake: FakeGitHub) {
     const anna = api(fake, 'token-anna');
     assert.equal((await edit(anna, 0, 'Erste Änderung.')).status, 'saved');
-    const state = await loadState(anna);
-    assert.ok(state.access && state.pullRequest);
+    const state = await loadAs(anna);
+    assert.ok(state.pullRequest);
     return { anna, state, first: state.pullRequest.number };
   }
 
@@ -463,7 +442,7 @@ describe('Speichern nach der automatischen Übernahme (#29)', () => {
     const fake = createFakeGitHub(repoFiles());
     const { first } = await annaWithOpenPull(fake);
     const dirk = api(fake, 'token-dirk');
-    const dirkState = await loadState(dirk);
+    const dirkState = await loadAs(dirk);
     fake.mergePull(first);
     assert.equal((await edit(dirk, 1, 'Dirks Änderung.', dirkState)).status, 'saved');
     const files = fake.filesOn(fake.openPulls()[0].head.ref);

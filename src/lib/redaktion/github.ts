@@ -9,7 +9,9 @@
  * (#35) gehören wie die Abschnitte zum Inhalt: Sie werden mitgeladen, mitgespeichert und beim Vergleich mitgezählt.
  * Hat sich der Inhalt von `main` geändert, seit der offene Pull Request seinen Stand bekommen hat, holt das Laden ihn
  * hinein und speichert gleich (#42); widerspricht er dem Pull Request, gilt die Fassung von `main`, mit Hinweis.
- * Warum so: `docs/entscheidungen.md`, Einträge zu #23, #29, #33, #35 und #42.
+ * Seit #43 laufen Laden und Speichern im Programm bei Cloudflare mit dem Zugang der GitHub App
+ * (`editor-server.ts`); wer bearbeiten darf, entscheidet dort die Liste, nicht das Schreibrecht im Repo.
+ * Warum so: `docs/entscheidungen.md`, Einträge zu #23, #29, #33, #35, #42 und #43.
  */
 import { IMAGE_DIR, isImageFileName } from '../section-images.ts';
 import { SECTIONS_DIR, type ChangePlan, type SectionFileEntry } from './editor.ts';
@@ -33,7 +35,7 @@ export class GitHubError extends Error {
   }
 }
 
-/** Eine Anfrage an die Schnittstelle von GitHub mit dem Zugang der angemeldeten Person. */
+/** Eine Anfrage an die Schnittstelle von GitHub mit einem Zugang (seit #43 der der GitHub App). */
 export type GitHubApi = <T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT', path: string, body?: unknown) => Promise<T>;
 
 /** Wovon der geladene Stand stammt: von `main` oder vom offenen Pull Request des Bearbeitungsbereichs. */
@@ -53,22 +55,19 @@ export interface PullRequestInfo {
 }
 
 /**
- * Ergebnis des Ladens: ohne Schreibrecht nur der Kontoname (S9), sonst Stand, Dateien, Namen der Bilddateien (#33),
- * der Inhalt von `src/content/registration.json` (#35; fehlt die Datei, `undefined`) und die Hinweise, wo beim
- * Laden die Fassung von `main` den offenen Pull Request ersetzt hat (#42).
+ * Ergebnis des Ladens: wer angemeldet ist, Stand, Dateien, Namen der Bilddateien (#33), der Inhalt von
+ * `src/content/registration.json` (#35; fehlt die Datei, `undefined`) und die Hinweise, wo beim Laden die Fassung
+ * von `main` den offenen Pull Request ersetzt hat (#42).
  */
-export type LoadedState =
-  | { access: false; login: string }
-  | {
-      access: true;
-      login: string;
-      base: Base;
-      files: SectionFileEntry[];
-      images: string[];
-      pullRequest?: PullRequestInfo;
-      registration?: string;
-      notices: ProposalNotice[];
-    };
+export interface EditorState {
+  login: string;
+  base: Base;
+  files: SectionFileEntry[];
+  images: string[];
+  pullRequest?: PullRequestInfo;
+  registration?: string;
+  notices: ProposalNotice[];
+}
 
 /** Ergebnis des Speicherns. */
 export type SaveResult = { status: 'saved'; pullRequest: PullRequestInfo } | { status: 'conflict' };
@@ -274,17 +273,14 @@ async function readSections(api: GitHubApi, treeSha: string): Promise<{ files: S
 }
 
 /**
- * Lädt nach der Anmeldung den Stand zum Bearbeiten (S2): ohne Schreibrecht im Repo nichts (S9), sonst die Abschnitte
- * des offenen Pull Requests des Bearbeitungsbereichs, mit dem neuen Inhalt von `main` darin (#42), oder, ohne einen
- * solchen, die von `main`.
+ * Lädt nach der Anmeldung den Stand zum Bearbeiten (S2): die Abschnitte des offenen Pull Requests des
+ * Bearbeitungsbereichs, mit dem neuen Inhalt von `main` darin (#42), oder, ohne einen solchen, die von `main`. Ob
+ * `login` bearbeiten darf, hat vorher das Programm bei Cloudflare geprüft (#43); `login` erscheint nur im Verlauf.
  */
-export async function loadState(api: GitHubApi): Promise<LoadedState> {
-  const { login } = await api<{ login: string }>('GET', '/user');
-  const repo = await api<{ permissions?: { push?: boolean } }>('GET', `/repos/${REPO}`);
-  if (!repo.permissions?.push) return { access: false, login };
+export async function loadState(api: GitHubApi, login: string): Promise<EditorState> {
   const pull = await openEditorPull(api);
   const synced = pull ? await syncedHead(api, pull.head.ref, login) : { commitSha: await mainSha(api), notices: [] };
-  return { access: true, login, ...(await readState(api, synced, pull)) };
+  return { login, ...(await readState(api, synced, pull)) };
 }
 
 /**
@@ -333,11 +329,11 @@ async function parentAfterMerge(api: GitHubApi, base: Base): Promise<string | un
   return mainIfContent(api, base.contentKey);
 }
 
-/** Worauf die neue Änderung aufbaut, und ob sie in den offenen Pull Request aus `base` kommt. */
-interface Target {
-  parent: string;
-  intoOpenPull: boolean;
-}
+/**
+ * Worauf die neue Änderung aufbaut, und mit `branch` der Zweig des offenen Pull Requests, in den sie kommt. Den Zweig
+ * nennt GitHub, nie der Browser: Sonst könnte eine manipulierte Anfrage einen anderen Zweig nennen (#43, S4).
+ */
+type Target = { parent: string; branch?: undefined } | { parent: string; branch: string };
 
 /**
  * Ob seit dem Laden jemand anderes gespeichert oder Inhalte auf `main` geändert hat (`undefined`, S15); sonst, worauf
@@ -354,14 +350,14 @@ async function currentTarget(api: GitHubApi, base: Base): Promise<Target | undef
     });
     if (head === undefined) {
       const parent = await parentAfterMerge(api, base);
-      return parent ? { parent, intoOpenPull: false } : undefined;
+      return parent ? { parent } : undefined;
     }
     if (head !== base.commitSha || (await contentKey(api, await mainSha(api))) !== base.mainContentKey) return undefined;
-    return { parent: base.commitSha, intoOpenPull: true };
+    return { parent: head, branch: pull.head.ref };
   }
   if (pull) return undefined;
   const parent = base.pullRequest ? await parentAfterMerge(api, base) : await mainIfContent(api, base.contentKey);
-  return parent ? { parent, intoOpenPull: false } : undefined;
+  return parent ? { parent } : undefined;
 }
 
 /**
@@ -397,6 +393,9 @@ export function pathsOutsideSections(paths: string[]): string[] {
 /** Ob ein Text an diesen Pfad geschrieben werden darf: in eine Abschnitts-Datei oder die Datei der Anmeldung (#35). */
 const isTextPath = (path: string) => isSectionPath(path) || path === REGISTRATION_PATH;
 
+/** Eine Änderung außerhalb dessen, was der Bearbeitungsbereich ändern darf; das Programm antwortet darauf mit 400 (#43). */
+export class OutsideSectionsError extends Error {}
+
 /**
  * Lässt nur Abschnitts-Dateien (`isSectionPath`), ihre Bilder (`isSectionImagePath`, #33) und die Datei der Anmeldung
  * (#35) zu: Texte nur in Abschnitts-Dateien und der Anmeldung, Bilder nur im Bilder-Ordner. Die Anmeldung lässt sich
@@ -409,7 +408,7 @@ function assertOnlySections(plan: ChangePlan) {
     ...plan.deletes.filter((path) => !isSectionPath(path) && !isSectionImagePath(path)),
   ];
   if (outside.length > 0) {
-    throw new Error(`Der Bearbeitungsbereich ändert nur Abschnitte, ihre Bilder und die Anmeldung, nicht ${outside.join(', ')}.`);
+    throw new OutsideSectionsError(`Der Bearbeitungsbereich ändert nur Abschnitte, ihre Bilder und die Anmeldung, nicht ${outside.join(', ')}.`);
   }
 }
 
@@ -490,17 +489,18 @@ async function retryAfterMerge(api: GitHubApi, base: Base, plan: ChangePlan, log
  * Speichert die Änderungen: auf dem offenen Pull Request des Bearbeitungsbereichs oder in einem neuen, auch wenn der
  * vorige vor oder während des Speicherns übernommen wurde (#29). Hat seit dem Laden jemand anderes gespeichert oder
  * Abschnitte geändert, oder wurde der Pull Request ohne Übernahme geschlossen, wird nichts geschrieben und `conflict`
- * gemeldet (S15).
+ * gemeldet (S15). `base` kommt aus dem Browser; geschrieben wird trotzdem nur auf Stände und Zweige, die GitHub selbst
+ * nennt, und nur Inhalte (#43, S4); ein Plan mit anderen Dateien wirft `OutsideSectionsError`.
  */
 export async function saveChanges(api: GitHubApi, base: Base, plan: ChangePlan, login: string): Promise<SaveResult> {
   assertOnlySections(plan);
   const target = await currentTarget(api, base);
   if (!target) return { status: 'conflict' };
-  if (!target.intoOpenPull || !base.pullRequest) return saveAsNewPull(api, target.parent, plan, login);
+  if (!target.branch || !base.pullRequest) return saveAsNewPull(api, target.parent, plan, login);
   const commitSha = await createCommit(api, target.parent, plan, login);
   try {
     // Ohne „force“ lehnt GitHub ab, wenn der Zweig inzwischen weiter ist; so geht nichts verloren.
-    await api('PATCH', `/repos/${REPO}/git/refs/heads/${base.pullRequest.branch}`, { sha: commitSha, force: false });
+    await api('PATCH', `/repos/${REPO}/git/refs/heads/${target.branch}`, { sha: commitSha, force: false });
   } catch (error) {
     if (!isConflict(error)) throw error;
     // Jemand war schneller (S15), oder der Zweig ist nach der Übernahme schon gelöscht (#29, S2).

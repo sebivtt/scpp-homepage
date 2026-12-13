@@ -1,11 +1,14 @@
 // Nachgebautes GitHub für die Tests des Bearbeitungsbereichs (SPT-02 Teil B, Issue #23). Es kennt nur die Teile der
 // Schnittstelle, die `/redaktion` braucht, und hält Dateien, Zweige und Pull Requests im Speicher. So lassen sich die
 // Szenarien ohne echtes GitHub-Konto prüfen; Unit-Tests rufen `handle` direkt auf, die Rauchtests über `page.route`.
-// Alle Personen sind erfunden (Anna, Dirk, Erika: freigeschaltet; Carla: GitHub-Konto ohne Schreibrecht).
+// Alle Personen sind erfunden (Anna, Dirk, Erika, Ben: mit Schreibrecht; Carla: GitHub-Konto ohne Schreibrecht);
+// `sebivtt` steht für Sebastian, dem das Repo gehört. Seit #43 schreibt nur noch die GitHub App (Zugang `APP_TOKEN`);
+// das Programm bei Cloudflare holt ihn sich mit dem erfundenen Schlüssel aus `test-app-key.ts`.
 // Bilddateien (#33) liegen als Text `binary:<Base64>` in den Dateien; `imageOn` gibt sie als Bytes zurück.
 // Commits können wie bei Git zwei Vorgänger haben; so lässt sich nachstellen, dass der Bearbeitungsbereich den Stand
 // von `main` in den offenen Vorschlag holt (#42).
-import { createHash } from 'node:crypto';
+import { createHash, verify } from 'node:crypto';
+import { TEST_APP_CLIENT_ID, TEST_APP_CLIENT_SECRET, testAppPublicKey } from './test-app-key.ts';
 
 export const REPO = 'sebivtt/scpp-homepage';
 const SECTIONS = 'src/content/sections/';
@@ -18,7 +21,31 @@ export const USERS: Record<string, { login: string; push: boolean }> = {
   'token-erika': { login: 'erika-beispiel', push: true },
   'token-ben': { login: 'ben-beispiel', push: true },
   'token-carla': { login: 'carla-beispiel', push: false },
+  'token-sebastian': { login: 'sebivtt', push: true },
 };
+
+/**
+ * Zugänge, die nicht aus der Anmeldung bei `/redaktion` stammen, etwa ein persönlicher Schlüssel von Anna oder der Zugang
+ * einer anderen App. GitHub nennt dazu die Person, die App kennt sie aber nicht (unabhängige Prüfung zu #43, Befund 1).
+ */
+const FOREIGN_TOKENS: Record<string, { login: string; push: boolean }> = {
+  'token-anna-fremd': { login: 'anna-beispiel', push: false },
+};
+
+/** Zugang, den GitHub der App für dieses Repo ausstellt (#43); er gehört keiner Person. */
+export const APP_TOKEN = 'ghs-app-beispiel';
+const APP_USER = { login: 'scpp-redaktion[bot]', push: true };
+const INSTALLATION_ID = 4711;
+
+/** Ob `jwt` eine gültige Anmeldung der erfundenen App ist: richtig unterschrieben, richtige App, höchstens 10 Minuten gültig. */
+function isAppJwt(jwt: string, now = Date.now() / 1000) {
+  const [header, payload, signature] = jwt.split('.');
+  if (!header || !payload || !signature) return false;
+  if (!verify('RSA-SHA256', Buffer.from(`${header}.${payload}`), testAppPublicKey, Buffer.from(signature, 'base64url'))) return false;
+  const claims = JSON.parse(Buffer.from(payload, 'base64url').toString()) as { iss?: unknown; iat?: number; exp?: number };
+  const { alg } = JSON.parse(Buffer.from(header, 'base64url').toString()) as { alg?: string };
+  return alg === 'RS256' && claims.iss === TEST_APP_CLIENT_ID && Number(claims.exp) > now && Number(claims.exp) - Number(claims.iat) <= 600;
+}
 
 interface Commit {
   sha: string;
@@ -72,6 +99,10 @@ export function createFakeGitHub(
   const pulls: Pull[] = [];
   /** Jede Anfrage als „METHODE pfad“, damit Tests sehen, was der Bearbeitungsbereich tut. */
   const requests: string[] = [];
+  /** Jede schreibende Anfrage als „Konto METHODE pfad“: So sehen Tests, mit wessen Zugang geschrieben wurde (#43). */
+  const writes: string[] = [];
+  /** Was das Programm beim Ausstellen des Zugangs der App verlangt hat (Repos und Rechte, #43). */
+  const appTokenRequests: unknown[] = [];
   /** Läuft vor jeder Anfrage; so lässt sich etwas genau zwischen zwei Schritten des Speicherns einschieben (#29, S2). */
   let beforeRequest: ((request: string) => void) | undefined;
 
@@ -243,6 +274,9 @@ export function createFakeGitHub(
     };
   }
 
+  /** Wem ein Zugang gehört: der App, einer erfundenen Person oder, abgelaufen oder unbekannt, niemandem. */
+  const userFor = (token: string) => (token === APP_TOKEN ? APP_USER : expired.has(token) ? undefined : (USERS[token] ?? FOREIGN_TOKENS[token]));
+
   /** Beantwortet eine Anfrage an `https://api.github.com` wie GitHub, soweit nachgebaut. */
   async function handle(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -250,15 +284,53 @@ export function createFakeGitHub(
     requests.push(`${request.method} ${url.pathname}`);
     beforeRequest?.(`${request.method} ${url.pathname}`);
     const token = (request.headers.get('authorization') ?? '').replace(/^Bearer /, '');
-    const user = expired.has(token) ? undefined : USERS[token];
+    const app = await appLogin(request, url, token);
+    if (app) return app;
+    const user = userFor(token);
     if (!user) return json(401, { message: 'Bad credentials' });
-    const body = request.method === 'GET' ? {} : ((await request.json()) as Record<string, unknown>);
-    if (request.method !== 'GET' && !user.push) return json(404, { message: 'Not Found' });
+    // Wie beim echten GitHub: Der Zugang einer App gehört keiner Person, nach ihr fragen geht nicht.
+    if (user === APP_USER && url.pathname === '/user') return json(403, { message: 'Resource not accessible by integration' });
+    return answerFor(request, url, user);
+  }
+
+  /** Beantwortet eine Anfrage einer bekannten Person oder der App über die nachgebauten Wege. */
+  async function answerFor(request: Request, url: URL, user: { login: string; push: boolean }): Promise<Response> {
+    const writing = request.method !== 'GET';
+    const body = writing ? ((await request.json()) as Record<string, unknown>) : {};
+    if (writing) writes.push(`${user.login} ${request.method} ${url.pathname}`);
+    if (writing && !user.push) return json(404, { message: 'Not Found' });
     for (const [method, pattern, answer] of routes) {
       const match = url.pathname.match(pattern);
       if (method === request.method && match) return answer(match, body, user, url);
     }
     return json(404, { message: `Nicht nachgebaut: ${request.method} ${url.pathname}` });
+  }
+
+  /**
+   * Die zwei Schritte, mit denen sich die App anmeldet (#43): Installation im Repo finden, dann einen Zugang dafür
+   * holen. Beides nur mit einer gültigen, mit dem Schlüssel der App unterschriebenen Anmeldung; sonst `undefined`.
+   */
+  async function appLogin(request: Request, url: URL, token: string): Promise<Response | undefined> {
+    if (request.method === 'POST' && url.pathname === `/applications/${TEST_APP_CLIENT_ID}/token`) return checkToken(request);
+    const installation = request.method === 'GET' && url.pathname === `/repos/${REPO}/installation`;
+    const tokenRequest = request.method === 'POST' && url.pathname === `/app/installations/${INSTALLATION_ID}/access_tokens`;
+    if (!installation && !tokenRequest) return undefined;
+    if (!isAppJwt(token)) return json(401, { message: 'A JSON web token could not be decoded' });
+    if (installation) return json(200, { id: INSTALLATION_ID });
+    appTokenRequests.push(await request.json());
+    return json(201, { token: APP_TOKEN, expires_at: new Date(Date.now() + 3_600_000).toISOString() });
+  }
+
+  /**
+   * Prüft wie GitHub, ob ein Zugang aus der Anmeldung bei der App stammt und noch gilt; nur mit Client ID und geheimem
+   * Schlüssel der App (#43, Befund 1). Unbekannte, fremde und abgelaufene Zugänge ergeben 404.
+   */
+  async function checkToken(request: Request): Promise<Response> {
+    const expected = `Basic ${Buffer.from(`${TEST_APP_CLIENT_ID}:${TEST_APP_CLIENT_SECRET}`).toString('base64')}`;
+    if (request.headers.get('authorization') !== expected) return json(401, { message: 'Bad credentials' });
+    const { access_token: token } = (await request.json()) as { access_token?: string };
+    const user = token && !expired.has(token) ? USERS[token] : undefined;
+    return user ? json(200, { token, user: { login: user.login } }) : json(404, { message: 'Not Found' });
   }
 
   /** Dateien auf einem Zweig (Pfad → Inhalt). */
@@ -328,8 +400,12 @@ export function createFakeGitHub(
       beforeRequest = hook;
     },
     requests,
+    writes,
+    appTokenRequests,
     openPulls: () => pulls.filter((pull) => pull.state === 'open').map(pullJson),
     pullBody: (number: number) => pulls.find((pull) => pull.number === number)?.body ?? '',
+    /** Die Nachricht des letzten Schritts (Commit) auf einem Zweig. */
+    lastMessage: (branch: string) => commits.get(refs.get(branch) ?? '')?.message ?? '',
     branches: () => [...refs.keys()],
     /** Der Zugang läuft ab (nach 8 Stunden beim echten GitHub): Ab jetzt antwortet GitHub darauf mit 401. */
     expireToken: (token: string) => expired.add(token),

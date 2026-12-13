@@ -65,10 +65,16 @@ jobs:
           IMPRINT_ADDRESS: ${{ vars.IMPRINT_ADDRESS }}
           IMPRINT_EMAIL: ${{ vars.IMPRINT_EMAIL }}
         run: npm run build
+      # Die Liste der Mitpflegenden für /redaktion (#43) steht als Variable in „production“ und kommt als Einstellung
+      # ins Programm bei Cloudflare; Vorschauen bekommen sie nie. Ist sie leer, bräche die Aktion ab; „-“ ist kein
+      # GitHub-Name und zählt nicht (src/lib/redaktion/editors.ts).
       - name: Seite veröffentlichen
         if: steps.current.outputs.latest == 'true'
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3, über die Kennung festgelegt, weil die Aktion den Cloudflare-Token bekommt
+        env:
+          REDAKTION_EDITORS: ${{ vars.REDAKTION_EDITORS || '-' }}
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
+          vars: REDAKTION_EDITORS

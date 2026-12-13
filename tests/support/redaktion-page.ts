@@ -1,8 +1,10 @@
-// Hilfen für die Rauchtests des Bearbeitungsbereichs /redaktion (#23, #33): nachgebautes GitHub im Browser,
+// Hilfen für die Rauchtests des Bearbeitungsbereichs /redaktion (#23, #33, #43): nachgebautes GitHub hinter dem Programm bei Cloudflare,
 // Anmelden und die Felder der Abschnitte. Genutzt von tests/e2e/redaktion.spec.ts und redaktion-bilder.spec.ts.
 import { expect, type Locator, type Page } from '@playwright/test';
+import { createWorker } from '../../src/worker.ts';
 import type { FakeGitHub } from './fake-github.ts';
 import { testSectionFiles, testTitles } from './site-copy.ts';
+import { TEST_APP_CLIENT_ID, TEST_APP_CLIENT_SECRET, TEST_APP_PRIVATE_KEY } from './test-app-key.ts';
 
 /**
  * Dateien im nachgebauten GitHub: die erfundenen Abschnitte mit ihren Bildern (#41), die geschlossene Anmeldung (#35)
@@ -15,22 +17,44 @@ export const repoFiles = (): Record<string, string | Uint8Array> => ({
 });
 export const startTitles = testTitles;
 
-/** Leitet die Anfragen des Browsers an GitHub zum nachgebauten GitHub um. */
-export async function routeGitHub(page: Page, fake: FakeGitHub) {
-  await page.route('https://api.github.com/**', async (route) => {
+/** Wer in den Rauchtests auf der Liste der Mitpflegenden steht (#43); Carla nicht, Sebastian muss nicht. */
+export const TEST_EDITORS = 'anna-beispiel, dirk-beispiel, erika-beispiel, ben-beispiel';
+
+/**
+ * Leitet Laden und Speichern des Browsers an das echte Programm bei Cloudflare (`src/worker.ts`, #43) weiter, das
+ * hier im Test läuft und GitHub nur als nachgebautes erreicht. Mit `setEditors` ändert ein Test die Liste, wie nach
+ * dem nächsten Veröffentlichen (S5).
+ */
+export async function routeGitHub(page: Page, fake: FakeGitHub, editors = TEST_EDITORS) {
+  const settings = {
+    ASSETS: { fetch: async () => new Response('', { status: 404 }) },
+    GITHUB_CLIENT_ID: TEST_APP_CLIENT_ID,
+    GITHUB_CLIENT_SECRET: TEST_APP_CLIENT_SECRET,
+    GITHUB_APP_PRIVATE_KEY: TEST_APP_PRIVATE_KEY,
+    REDAKTION_EDITORS: editors,
+  };
+  const worker = createWorker({ editorFetch: (input, init) => fake.handle(new Request(input, init)) });
+  await page.route(/\/redaktion\/(laden|speichern)$/, async (route) => {
     const request = route.request();
-    const response = await fake.handle(
-      new Request(request.url(), { method: request.method(), headers: request.headers(), body: request.postData() ?? undefined }),
+    const response = await worker.fetch(
+      new Request(request.url(), { method: request.method(), headers: await request.allHeaders(), body: request.postData() ?? undefined }),
+      settings as unknown as Parameters<typeof worker.fetch>[1],
     );
     await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
   });
+  return {
+    setEditors: (list: string) => {
+      settings.REDAKTION_EDITORS = list;
+    },
+  };
 }
 
 /** Öffnet /redaktion als angemeldete Person: Der Zugang liegt schon im Browser, wie nach der Anmeldung bei GitHub. */
-export async function openAs(page: Page, fake: FakeGitHub, token: string) {
-  await routeGitHub(page, fake);
+export async function openAs(page: Page, fake: FakeGitHub, token: string, editors = TEST_EDITORS) {
+  const routing = await routeGitHub(page, fake, editors);
   await page.addInitScript((value) => sessionStorage.setItem('redaktion-token', value), token);
   await page.goto('/redaktion');
+  return routing;
 }
 
 export const cards = (page: Page) => page.getByRole('list', { name: 'Abschnitte' }).getByRole('listitem');

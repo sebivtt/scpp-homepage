@@ -96,6 +96,14 @@ describe('Veröffentlichen nach dem Übernehmen in main', () => {
     assert.ok(build.includes("IMPRINT_REQUIRED: 'true'"));
   });
 
+  it('gibt die Liste der Mitpflegenden aus der Umgebung production an das Programm bei Cloudflare, auch wenn sie leer ist (#43, S5)', () => {
+    const deploy = publish().slice(positionOf(publish(), 'name: Seite veröffentlichen'));
+    // Ohne Platzhalter bräche wrangler-action bei leerer Liste ab; „-“ ist kein GitHub-Name und zählt nicht.
+    assert.ok(deploy.includes(`REDAKTION_EDITORS: ${'${{'} vars.REDAKTION_EDITORS || '-' }}`));
+    assert.match(deploy, /vars: \|?\s*REDAKTION_EDITORS/);
+    assert.doesNotMatch(preview(), /REDAKTION_EDITORS/);
+  });
+
   it('veröffentlicht nie zwei Fassungen gleichzeitig', () => {
     assert.match(publish(), /concurrency:\s*\n\s+group: production\s*\n\s+cancel-in-progress: false/);
   });
