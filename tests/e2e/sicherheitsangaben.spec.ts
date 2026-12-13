@@ -25,7 +25,9 @@ function recordForeign(page: Page, baseURL: string | undefined) {
 }
 
 test.describe('S1: alles funktioniert wie vorher', () => {
-  for (const path of ['/', '/impressum', '/datenschutz', '/redaktion']) {
+  // Dazu die Anmeldung zur Fahrt mit ihrem Formular und ihren Ergebnisseiten (unabhängige Prüfung, Befund 1).
+  const pages = ['/', '/impressum', '/datenschutz', '/redaktion', '/anmeldung', '/anmeldung/fast-geschafft', '/anmeldung/danke', '/anmeldung/abgelaufen', '/anmeldung/fehler', '/anmeldung/zu-viele'];
+  for (const path of pages) {
     test(`${path} schickt die Sicherheitsangaben, und der Browser verweigert nichts`, async ({ page, baseURL }) => {
       const blocked = await recordBlocked(page);
       const foreign = recordForeign(page, baseURL);
