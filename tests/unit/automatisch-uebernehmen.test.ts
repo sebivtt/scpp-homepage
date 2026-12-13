@@ -54,7 +54,7 @@ function fakeGitHub(options: FakeOptions = {}) {
       merged = true;
       return { merged: true };
     }],
-    ['POST', `/repos/${REPO}/actions/workflows/pruefungen.yml/dispatches`, () => undefined],
+    ['POST', `/repos/${REPO}/actions/workflows/veroeffentlichen.yml/dispatches`, () => undefined],
   ];
   const api: GitHubApi = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
     calls.push(`${method} ${path}`);
@@ -90,7 +90,7 @@ describe('Textänderungen aus /redaktion gehen ohne Zutun online (S3–S7)', () 
     assert.deepEqual(result, { status: 'merged', number: 31 });
     assert.deepEqual(github.writes(), [
       `PUT /repos/${REPO}/pulls/31/merge`,
-      `POST /repos/${REPO}/actions/workflows/pruefungen.yml/dispatches`,
+      `POST /repos/${REPO}/actions/workflows/veroeffentlichen.yml/dispatches`,
     ]);
   });
 
@@ -101,7 +101,7 @@ describe('Textänderungen aus /redaktion gehen ohne Zutun online (S3–S7)', () 
     assert.equal((github.bodies[mergeIndex] as { sha: string }).sha, SHA);
   });
 
-  it('startet danach die Prüfungen auf main, nach denen veröffentlicht wird', async () => {
+  it('#66, S1: startet danach „Veröffentlichen“ für main, das zuerst prüft', async () => {
     const github = fakeGitHub();
     await autoMerge(github.api, checksRun());
     const dispatchIndex = github.calls.findIndex((call) => call.includes('/dispatches'));
@@ -360,7 +360,7 @@ describe('Ablauf „Automatisch übernehmen“ auf GitHub', () => {
     assert.doesNotMatch(autoWorkflow(), /environment:|secrets\.|IMPRINT_/);
   });
 
-  it('darf übernehmen und die Prüfungen auf main starten, sonst nichts', () => {
+  it('darf übernehmen und „Veröffentlichen“ starten, sonst nichts', () => {
     assert.match(autoWorkflow(), /permissions:\s*\n\s+contents: write\s*\n\s+pull-requests: write\s*\n\s+actions: write\s*\n/);
   });
 
@@ -376,13 +376,7 @@ describe('Ablauf „Automatisch übernehmen“ auf GitHub', () => {
     assert.ok(script.includes('run.pull_requests'));
   });
 
-  it('die Prüfungen auf main lassen sich vom Ablauf starten, und danach wird veröffentlicht', () => {
-    assert.match(workflow('pruefungen.yml'), /^on:[\s\S]*?^\s+workflow_dispatch:/m);
-    const publish = workflow('veroeffentlichen.yml');
-    assert.ok(publish.includes("github.event.workflow_run.conclusion == 'success'"));
-    assert.ok(
-      publish.includes("(github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')"),
-    );
-    assert.ok(publish.includes('branches: [main]'));
+  it('#66, S1: „Veröffentlichen“ lässt sich vom Ablauf starten; wie es dann prüft, steht in betrieb.test.ts', () => {
+    assert.match(workflow('veroeffentlichen.yml'), /^on:[\s\S]*?^\s+workflow_dispatch:/m);
   });
 });
