@@ -93,8 +93,10 @@ async function pullProblem(api: GitHubApi, pull: PullJson | undefined, run: Chec
 
 /**
  * Übernimmt den Pull Request eines grünen Prüflaufs, wenn er aus `/redaktion` kommt und nur Abschnitte, ihre Bilder
- * und die Anmeldung zur Fahrt (#35) ändert, und startet danach die Prüfungen auf `main`; nach denen veröffentlicht der Ablauf „Veröffentlichen“. Das Starten ist
- * nötig, weil GitHub nach einer Übernahme durch einen Ablauf von selbst keine weiteren Abläufe startet.
+ * und die Anmeldung zur Fahrt (#35) ändert, und startet danach den Ablauf „Veröffentlichen“ für `main`; der prüft
+ * genau diesen Stand zuerst und veröffentlicht nur bei Grün (#66). Das Starten ist nötig, weil GitHub nach einer
+ * Übernahme durch einen Ablauf von selbst keine weiteren Abläufe startet, auch nicht nach Prüfungen, die ein Ablauf
+ * gestartet hat; nur ausdrücklich gestartete Abläufe sind davon ausgenommen.
  * Übernommen wird genau der geprüfte Stand; ist der Zweig inzwischen weiter, lehnt GitHub ab, und der Lauf für den
  * neuen Stand entscheidet. Andere Ablehnungen (z. B. durch den Zweigschutz) werfen, damit der Lauf rot endet.
  */
@@ -114,6 +116,6 @@ export async function autoMerge(api: GitHubApi, run: ChecksRun): Promise<AutoMer
     if (error instanceof GitHubError && error.status === 409) return skipped(`Pull Request Nr. ${pull.number} hat inzwischen einen neueren Stand`);
     throw error;
   }
-  await api('POST', `/repos/${REPO}/actions/workflows/pruefungen.yml/dispatches`, { ref: 'main' });
+  await api('POST', `/repos/${REPO}/actions/workflows/veroeffentlichen.yml/dispatches`, { ref: 'main' });
   return { status: 'merged', number: pull.number };
 }

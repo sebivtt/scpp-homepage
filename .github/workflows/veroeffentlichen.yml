@@ -1,5 +1,14 @@
 # Veröffentlichen nach dem Übernehmen in main (Issue #2, docs/betrieb.md): erst wenn die Prüfungen
 # für genau diesen Stand grün sind, unter https://scpisteundprosecco.de.
+#
+# Zwei Wege (#66):
+# - Nach einem Push auf main (Sebastian übernimmt einen Pull Request) laufen die Prüfungen von selbst; danach startet
+#   dieser Ablauf über „workflow_run“ und veröffentlicht genau den geprüften Stand.
+# - Ausdrücklich gestartet („workflow_dispatch“): von „Automatisch übernehmen“ nach einer Übernahme aus /redaktion
+#   oder von Hand unter „Actions“ → „Veröffentlichen“ → „Run workflow“. Dann prüft dieser Ablauf zuerst selbst (Job
+#   „pruefen“, dieselbe Datei pruefungen.yml) und veröffentlicht nur bei Grün. Grund: Prüfungen, die ein Ablauf mit
+#   seinem eigenen Zugang gestartet hat, lösen danach keine weiteren Abläufe aus; nur das ausdrückliche Starten ist
+#   davon ausgenommen (docs/entscheidungen.md, Eintrag zu #66).
 name: Veröffentlichen
 
 on:
@@ -7,6 +16,7 @@ on:
     workflows: [Prüfungen]
     types: [completed]
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,30 +26,43 @@ env:
   WRANGLER_SEND_METRICS: false
   ASTRO_TELEMETRY_DISABLED: 1
 
-# Immer nur eine Veröffentlichung zugleich, und eine angefangene läuft zu Ende.
-concurrency:
-  group: production
-  cancel-in-progress: false
-
 jobs:
+  # Nur nach ausdrücklichem Start: dieselben Prüfungen wie bei jedem Pull Request, für genau diesen Stand von main.
+  # Nach einem Push sind sie schon gelaufen; dann wird dieser Job übersprungen.
+  pruefen:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/pruefungen.yml
+
   veroeffentlichen:
-    # Nur nach einem Push auf main oder nach Prüfungen, die „Automatisch übernehmen“ für main gestartet hat (#24),
-    # nicht nach Prüfungen eines Pull Requests, der zufällig von „main“ heißt.
-    if: github.event.workflow_run.conclusion == 'success' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
+    needs: pruefen
+    # Nach einem Push auf main: nur nach grünen Prüfungen dieses Pushs, nicht nach Prüfungen eines Pull Requests, der
+    # zufällig von „main“ heißt. Nach ausdrücklichem Start: nur für main und nur, wenn „pruefen“ grün ist (S4).
+    # „!cancelled()“ ist nötig, weil der Job sonst nach einem übersprungenen „pruefen“ ebenfalls übersprungen würde.
+    if: >-
+      !cancelled() && (
+        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') ||
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.pruefen.result == 'success')
+      )
+    # Immer nur eine Veröffentlichung zugleich, und eine angefangene läuft zu Ende. Nur für diesen Job, damit die
+    # Prüfungen eines zweiten Laufs nicht auf eine laufende Veröffentlichung warten (S6).
+    concurrency:
+      group: production
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     # Die Umgebung „production“ enthält den Schlüssel, der die echte Adresse ändern darf; GitHub gibt sie nur an main heraus.
     environment: production
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
       # Enden die Prüfungen zweier Übernahmen in anderer Reihenfolge, oder startet jemand einen alten Lauf neu,
+      # oder übernimmt Sebastian kurz nach einer automatischen Übernahme einen Pull Request (S6, S7),
       # darf der ältere Stand den neueren nicht überschreiben. Dann endet der Lauf ohne Fehler und ohne Änderung.
       - name: Ist das noch der neueste Stand von main?
         id: current
         env:
-          CHECKED_SHA: ${{ github.event.workflow_run.head_sha }}
+          CHECKED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           latest_sha="$(git ls-remote origin refs/heads/main | cut -f1)"
           if [ "$latest_sha" = "$CHECKED_SHA" ]; then
