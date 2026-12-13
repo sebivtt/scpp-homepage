@@ -283,6 +283,93 @@ test.describe('angemeldet', () => {
   });
 });
 
+// #45, Punkt 4: Hinweise im Bearbeitungsbereich, die bis dahin kein Test zeigte.
+test.describe('Hinweise beim Laden, Speichern und Verlassen', () => {
+  test('ist die Anmeldung schon beim Laden abgelaufen, steht das da und „Anmelden mit GitHub“ erscheint', async ({ page }) => {
+    const fake = createFakeGitHub(repoFiles());
+    fake.expireToken('token-anna');
+    await openAs(page, fake, 'token-anna');
+    await expect(page.getByRole('alert')).toHaveText('Die Anmeldung ist abgelaufen. Bitte neu anmelden.');
+    await expect(page.getByRole('link', { name: 'Anmelden mit GitHub' })).toBeVisible();
+    await expect(page.getByRole('textbox')).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.getItem('redaktion-token'))).toBeNull();
+  });
+
+  test('scheitert das Laden, steht ein Hinweis mit „Neu laden“ da; danach erscheinen die Abschnitte', async ({ page }) => {
+    const fake = createFakeGitHub(repoFiles());
+    fake.setBeforeRequest(() => {
+      throw new Error('Verbindung abgebrochen');
+    });
+    await openAs(page, fake, 'token-anna');
+    await expect(page.getByRole('alert')).toHaveText('Die Abschnitte ließen sich nicht laden. Bitte gleich noch einmal versuchen.');
+    await expect(page.getByRole('textbox')).toHaveCount(0);
+    fake.setBeforeRequest(undefined);
+    await page.getByRole('button', { name: 'Neu laden' }).click();
+    await expectTitles(page, startTitles);
+  });
+
+  test('„Speichern“ ist ausgegraut, solange gespeichert wird, und geht danach wieder', async ({ page }) => {
+    const fake = createFakeGitHub(repoFiles());
+    await openAs(page, fake, 'token-anna');
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/redaktion\/speichern$/, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await textField(card(page, 0)).fill('Annas neuer Text.');
+    const button = page.getByRole('button', { name: 'Speichern' });
+    await button.click();
+    await expect(page.getByRole('status')).toHaveText('Speichere …');
+    await expect(button).toBeDisabled();
+    release();
+    await expect(page.getByRole('status')).toContainText('Gespeichert');
+    await expect(button).toBeEnabled();
+    expect(fake.openPulls()).toHaveLength(1);
+  });
+
+  test('ohne Änderungen lässt sich die Seite ohne Nachfrage verlassen', async ({ page }) => {
+    const fake = createFakeGitHub(repoFiles());
+    await openAs(page, fake, 'token-anna');
+    await expectTitles(page, startTitles);
+    const dialogs: string[] = [];
+    page.on('dialog', (dialog) => {
+      dialogs.push(dialog.type());
+      void dialog.dismiss();
+    });
+    await page.close({ runBeforeUnload: true });
+    expect(dialogs).toEqual([]);
+  });
+
+  test('mit ungespeicherten Änderungen fragt der Browser vor dem Verlassen nach', async ({ page }) => {
+    const fake = createFakeGitHub(repoFiles());
+    await openAs(page, fake, 'token-anna');
+    await textField(card(page, 0)).click();
+    await textField(card(page, 0)).pressSequentially('!');
+    const dialog = page.waitForEvent('dialog');
+    await page.close({ runBeforeUnload: true });
+    const asked = await dialog;
+    expect(asked.type()).toBe('beforeunload');
+    await asked.accept();
+  });
+
+  test('Abmelden mit ungespeicherten Änderungen und „OK“: abgemeldet, nichts gespeichert', async ({ page }) => {
+    const fake = createFakeGitHub(repoFiles());
+    await openAs(page, fake, 'token-anna');
+    await textField(card(page, 0)).fill('Annas Text, der verworfen wird.');
+    let asked = '';
+    page.once('dialog', (dialog) => {
+      asked = dialog.message();
+      void dialog.accept();
+    });
+    await page.getByRole('button', { name: 'Abmelden' }).click();
+    await expect(page.getByRole('link', { name: 'Anmelden mit GitHub' })).toBeVisible();
+    expect(asked).toContain('noch nicht gespeichert');
+    expect(await page.evaluate(() => sessionStorage.getItem('redaktion-token'))).toBeNull();
+    expect(fake.openPulls()).toEqual([]);
+  });
+});
+
 test('Die Datenschutzerklärung erklärt den Bearbeitungsbereich (NFA-03, Frage 8 der Klärung)', async ({ page }) => {
   await page.goto('/datenschutz');
   const site = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Vereinsseite' }) });

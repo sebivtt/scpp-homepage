@@ -3,6 +3,7 @@
 // Abschnitts-Datei, weil genau der Bau entscheidet, was online geht. Die echten Inhalte kommen nicht vor (#41).
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
+import { writeSectionFile } from '../../src/lib/redaktion/section-file.ts';
 import { buildCopy, testTitles } from '../support/site-copy.ts';
 
 const copies: (() => void)[] = [];
@@ -115,5 +116,27 @@ describe('Abschnitte der Startseite aus Textdateien', () => {
     assert.match(main, /&lt;b&gt;Code&lt;\/b&gt;/);
     // Adressen ohne Klammern werden weiter automatisch zu Links.
     assert.match(main, /<a href="http:\/\/www\.example\.org">www\.example\.org<\/a>/);
+  });
+
+  // #45, Punkt 1: Die Regel für Link-Verweise in src/lib/plain-markdown.ts hatte keinen Test.
+  it('ein Link-Verweis wie „[Text][1]“ mit „[1]: javascript:…“ wird kein gefährlicher Link; sichere Verweise wirken', () => {
+    const text = ['Erst [Falle][1], dann [Ziel][2].', '', '[1]: javascript:alert(1)', '[2]: https://example.org/ziel'].join('\n');
+    const { status, output, html } = buildWith({ 'verweise.md': `---\ntitle: Verweise\nposition: 50\n---\n\n${text}\n` });
+    assert.equal(status, 0, output);
+    const section = html.slice(html.indexOf('>Verweise</h2>'), html.indexOf(`>${testTitles.at(-1)}</h2>`));
+    assert.doesNotMatch(section, /javascript:/i);
+    assert.match(section, /<a href="https:\/\/example\.org\/ziel">Ziel<\/a>/);
+    assert.match(section, /Falle/);
+  });
+
+  // #45, Punkt 2: Der Bearbeitungsbereich setzt Wörter, die YAML als „leer“ oder Ja/Nein liest, in Anführungszeichen.
+  it('Überschriften wie „Null“, „True“ oder „no“ aus dem Bearbeitungsbereich erscheinen als Text', () => {
+    const titles = ['Null', 'True', 'no'];
+    const files = Object.fromEntries(
+      titles.map((title, index) => [`wort-${index}.md`, writeSectionFile({ title, position: 50 + index, body: 'Ein Satz.' })]),
+    );
+    const { status, output, html } = buildWith(files);
+    assert.equal(status, 0, output);
+    assert.deepEqual(headings(html).slice(2, 5), titles);
   });
 });

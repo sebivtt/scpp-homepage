@@ -63,6 +63,16 @@ async function chooseImage(item: Locator, upload: Upload, options: { description
 
 const insert = (item: Locator) => imagePanel(item).getByRole('button', { name: 'Einfügen' }).click();
 
+/**
+ * Tippt auf „Einfügen“ und wartet, bis das Foto im Text steht: Es wird erst noch im Browser verkleinert, und wer
+ * vorher speichert, speichert ohne Bild (#45). Für Fälle, in denen nichts eingefügt werden soll, gilt `insert`.
+ */
+async function insertPhoto(item: Locator) {
+  const before = (await imageNamesIn(textField(item))).length;
+  await insert(item);
+  await expect.poll(async () => (await imageNamesIn(textField(item))).length).toBe(before + 1);
+}
+
 /** Die Namen der Bilder im Text eines Feldes, in der Reihenfolge im Text. */
 async function imageNamesIn(field: Locator) {
   return [...(await field.inputValue()).matchAll(/\]\(bilder\/([^)]+)\)/g)].map((match) => match[1]);
@@ -99,7 +109,7 @@ test.describe('Bilder einfügen', () => {
     const firstParagraph = (await field.inputValue()).split('\n\n')[0];
     await openImagePanel(tour, firstParagraph);
     await chooseImage(tour, { name: 'panorama.jpg', mimeType: 'image/jpeg', buffer: await jpegPhoto(page, 3000, 2000) }, { description: 'Bergpanorama' });
-    await insert(tour);
+    await insertPhoto(tour);
     await expect(imagePanel(tour)).toHaveCount(0);
     const [name] = await imageNamesIn(field);
     expect(name).toMatch(/^bild-[0-9-]+-[a-z0-9]{4}\.jpg$/);
@@ -118,7 +128,7 @@ test.describe('Bilder einfügen', () => {
     const first = card(page, 0);
     await openImagePanel(first);
     await chooseImage(first, { name: 'berg.png', mimeType: 'image/png', buffer: testPng(1200, 800) });
-    await insert(first);
+    await insertPhoto(first);
     await expect(textField(first)).toHaveValue(/\n\n!\[\]\(bilder\/bild-[^)]+\.png\)$/);
     await save(page);
     await expect(page.getByRole('status')).toContainText('Gespeichert');
@@ -134,7 +144,7 @@ test.describe('Bilder einfügen', () => {
     const first = card(page, 0);
     await openImagePanel(first);
     await chooseImage(first, { name: 'IMG_0001.HEIC', mimeType: 'image/heic', buffer: await jpegPhoto(page, 4032, 3024) });
-    await insert(first);
+    await insertPhoto(first);
     await save(page);
     await expect(page.getByRole('status')).toContainText('Gespeichert');
     const [name] = await imageNamesIn(textField(card(page, 0)));
@@ -150,7 +160,7 @@ test.describe('Bilder einfügen', () => {
     const first = card(page, 0);
     await openImagePanel(first);
     await chooseImage(first, { name: 'skizze.png', mimeType: 'image/png', buffer: pngWithExif(800, 500) });
-    await insert(first);
+    await insertPhoto(first);
     await save(page);
     await expect(page.getByRole('status')).toContainText('Gespeichert');
     const [name] = await imageNamesIn(textField(card(page, 0)));
@@ -173,8 +183,21 @@ test.describe('Bilder einfügen', () => {
     await expect(imagePanel(first).getByText('Bitte bestätigen')).toBeVisible();
     await expect(textField(first)).toHaveValue(before);
     await checkbox.check();
-    await insert(first);
+    await insertPhoto(first);
     expect(await imageNamesIn(textField(first))).toHaveLength(1);
+  });
+
+  // #45, Punkt 4: Der Hinweis ohne gewähltes Foto hatte keinen Test.
+  test('ohne gewähltes Foto steht „Bitte ein Foto wählen.“ und nichts wird eingefügt', async ({ page }) => {
+    const fake = createFakeGitHub(repoFiles());
+    await openAs(page, fake, 'token-anna');
+    const first = card(page, 0);
+    const before = await textField(first).inputValue();
+    await openImagePanel(first);
+    await imagePanel(first).getByLabel(CONFIRM).check();
+    await insert(first);
+    await expect(imagePanel(first).getByRole('alert')).toHaveText('Bitte ein Foto wählen.');
+    await expect(textField(first)).toHaveValue(before);
   });
 
   for (const [what, upload] of [
@@ -266,7 +289,7 @@ test.describe('Bilder einfügen', () => {
     const first = card(page, 0);
     await openImagePanel(first);
     await chooseImage(first, { name: 'berg.png', mimeType: 'image/png', buffer: testPng(400, 300) });
-    await insert(first);
+    await insertPhoto(first);
     // Seit #43 speichert das Programm bei Cloudflare; die Verbindung zu GitHub reißt dort mitten im Speichern ab.
     fake.setBeforeRequest((request) => {
       if (request.startsWith('POST') && request.endsWith('/git/refs')) throw new Error('Verbindung abgebrochen');

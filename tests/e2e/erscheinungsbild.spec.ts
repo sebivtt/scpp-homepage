@@ -3,8 +3,11 @@
 // eigenen Seite, Logo im Kopf, Symbol im Browser-Tab, Kontrast nach WCAG AA und kein seitliches Wischen.
 import { expect, test, type Page } from '@playwright/test';
 import { contrastProblems } from '../support/contrast.ts';
+import { createFakeGitHub } from '../support/fake-github.ts';
+import { card, openAs, repoFiles, save, titleField } from '../support/redaktion-page.ts';
 
-const pages = ['/', '/impressum', '/datenschutz', '/anmeldung', '/gibt-es-nicht'];
+// /redaktion seit #45 (Punkt 3), wie docs/erscheinungsbild.md es für jede Seite verlangt; hier ohne Anmeldung.
+const pages = ['/', '/impressum', '/datenschutz', '/anmeldung', '/redaktion', '/gibt-es-nicht'];
 const subpages = pages.filter((path) => path !== '/');
 
 /** Erwartete Farben je Darstellung, wie im Issue #4 unter „Beispiel“ festgelegt. */
@@ -42,6 +45,15 @@ for (const scheme of schemes) {
         expect(overflow).toBeLessThanOrEqual(0);
       });
     }
+
+    // #45, Punkt 3: angemeldet, mit markiertem Pflichtfeld und Meldung (nachgebautes GitHub wie in redaktion.spec.ts).
+    test('/redaktion angemeldet: alle Texte erfüllen Kontrast nach WCAG AA, auch Hinweise', async ({ page }) => {
+      await openAs(page, createFakeGitHub(repoFiles()), 'token-anna');
+      await titleField(card(page, 0)).fill('');
+      await save(page);
+      await expect(titleField(card(page, 0))).toHaveAttribute('aria-invalid', 'true');
+      expect(await contrastProblems(page)).toEqual([]);
+    });
   });
 }
 
