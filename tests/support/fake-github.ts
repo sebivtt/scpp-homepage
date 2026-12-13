@@ -6,7 +6,8 @@
 // das Programm bei Cloudflare holt ihn sich mit dem erfundenen Schlüssel aus `test-app-key.ts`.
 // Bilddateien (#33) liegen als Text `binary:<Base64>` in den Dateien; `imageOn` gibt sie als Bytes zurück.
 // Commits können wie bei Git zwei Vorgänger haben; so lässt sich nachstellen, dass der Bearbeitungsbereich den Stand
-// von `main` in den offenen Vorschlag holt (#42).
+// von `main` in den offenen Vorschlag holt (#42). Prüfergebnisse (Check Runs) lassen sich an einen Stand hängen; lesen
+// darf sie nur ein Zugang der App mit dem Recht „Checks: Read-only“ (#60).
 import { createHash, verify } from 'node:crypto';
 import { REPO } from '../../src/lib/redaktion/github.ts';
 import { TEST_APP_CLIENT_ID, TEST_APP_CLIENT_SECRET, testAppPublicKey } from './test-app-key.ts';
@@ -34,6 +35,8 @@ const FOREIGN_TOKENS: Record<string, { login: string; push: boolean }> = {
 
 /** Zugang, den GitHub der App für dieses Repo ausstellt (#43); er gehört keiner Person. */
 export const APP_TOKEN = 'ghs-app-beispiel';
+/** Rechte, die Sebastian der App gegeben hat (`docs/betrieb.md`, Schritt D1); ohne `checks` wie vor #60. */
+export const APP_PERMISSIONS: Record<string, 'read' | 'write'> = { contents: 'write', pull_requests: 'write', checks: 'read', metadata: 'read' };
 const APP_USER = { login: 'scpp-redaktion[bot]', push: true };
 const INSTALLATION_ID = 4711;
 
@@ -53,6 +56,13 @@ interface Commit {
   parents: string[];
   files: Map<string, string>;
   message: string;
+}
+
+/** Ein Prüfergebnis an einem Stand, wie GitHub es nennt (#60). */
+export interface CheckRun {
+  name: string;
+  status: 'queued' | 'in_progress' | 'completed';
+  conclusion?: 'success' | 'failure' | 'neutral' | 'cancelled' | 'skipped' | 'timed_out' | 'action_required' | 'startup_failure';
 }
 
 interface Pull {
@@ -84,12 +94,20 @@ function json(status: number, body: unknown) {
  * Liste der Pull Requests den Stand eines Zweigs noch einen Schritt zu alt, wie das echte GitHub kurz nach einem
  * Push (unabhängige Prüfung zu #23, Befund 5). Mit `refuseWorkflowUpdates` lehnt GitHub das Weiterschieben eines Zweigs ab,
  * wenn sich dabei Dateien unter `.github/workflows/` ändern; so verhält es sich beim Zugang einer GitHub App ohne das
- * Recht „Workflows“ (unabhängige Prüfung zu #42, Befund 3).
+ * Recht „Workflows“ (unabhängige Prüfung zu #42, Befund 3). `appPermissions` sind die Rechte der App; verlangt das
+ * Programm mehr, lehnt GitHub den Zugang mit 422 ab (#60, S7).
  */
 export function createFakeGitHub(
   initialFiles: Record<string, string | Uint8Array>,
-  options: { lagPullHeads?: boolean; refuseWorkflowUpdates?: boolean } = {},
+  options: { lagPullHeads?: boolean; refuseWorkflowUpdates?: boolean; appPermissions?: Record<string, 'read' | 'write'> } = {},
 ) {
+  const granted = options.appPermissions ?? APP_PERMISSIONS;
+  /** Zugänge der App und ihre Rechte: einer zum Laden und Speichern, einer nur für Prüfergebnisse (#60). */
+  const appTokens = new Map<string, Record<string, string>>();
+  /** Prüfergebnisse je Stand, ältere zuerst; ein neuer Lauf derselben Prüfung kommt hinten dazu (#60, S6). */
+  const checkRuns = new Map<string, CheckRun[]>();
+  /** Antwortet GitHub auf die Frage nach Prüfergebnissen nicht, z. B. wegen einer Störung (#60, S7)? */
+  let checkRunsDown = false;
   const commits = new Map<string, Commit>();
   const trees = new Map<string, Map<string, string>>();
   const blobs = new Map<string, string>();
@@ -241,6 +259,13 @@ export function createFakeGitHub(
       refs.set(m[1], String(body.sha));
       return json(200, { ref: `refs/heads/${m[1]}`, object: { sha: body.sha } });
     }],
+    // Prüfergebnisse eines Stands; wie bei GitHub ohne `filter=all` nur das neueste je Prüfung (#60, S6).
+    ['GET', /^\/repos\/[^/]+\/[^/]+\/commits\/([0-9a-f]+)\/check-runs$/, (m, _b, _u, url) => {
+      const runs = checkRuns.get(m[1]) ?? [];
+      const latest = url.searchParams.get('filter') === 'all' ? runs : runs.filter((run, index) => !runs.slice(index + 1).some((later) => later.name === run.name));
+      const shown = latest.slice(0, Number(url.searchParams.get('per_page') ?? 30));
+      return json(200, { total_count: latest.length, check_runs: shown.map((run) => ({ ...run, conclusion: run.conclusion ?? null, head_sha: m[1] })) });
+    }],
     ['POST', /^\/repos\/[^/]+\/[^/]+\/pulls$/, (_m, body, user) => {
       if (!refs.has(String(body.head))) return json(422, { message: 'head not found' });
       const pull: Pull = {
@@ -275,7 +300,22 @@ export function createFakeGitHub(
   }
 
   /** Wem ein Zugang gehört: der App, einer erfundenen Person oder, abgelaufen oder unbekannt, niemandem. */
-  const userFor = (token: string) => (token === APP_TOKEN ? APP_USER : expired.has(token) ? undefined : (USERS[token] ?? FOREIGN_TOKENS[token]));
+  const userFor = (token: string) => (appTokens.has(token) ? APP_USER : expired.has(token) ? undefined : (USERS[token] ?? FOREIGN_TOKENS[token]));
+
+  /**
+   * Was ein Zugang der App mit seinen Rechten nicht darf, als Antwort wie bei GitHub (403); sonst `undefined`.
+   * Prüfergebnisse nur mit `checks`, alles andere nur mit Inhalten oder Pull Requests (#60).
+   */
+  function refusedForApp(request: Request, url: URL, token: string): Response | undefined {
+    const rights = appTokens.get(token);
+    if (!rights) return undefined;
+    const refused = json(403, { message: 'Resource not accessible by integration' });
+    if (url.pathname.endsWith('/check-runs')) {
+      if (checkRunsDown) return json(502, { message: 'Server Error' });
+      return rights.checks ? undefined : refused;
+    }
+    return rights.contents || rights.pull_requests ? undefined : refused;
+  }
 
   /** Beantwortet eine Anfrage an `https://api.github.com` wie GitHub, soweit nachgebaut. */
   async function handle(request: Request): Promise<Response> {
@@ -295,7 +335,7 @@ export function createFakeGitHub(
     if (!user) return json(401, { message: 'Bad credentials' });
     // Wie beim echten GitHub: Der Zugang einer App gehört keiner Person, nach ihr fragen geht nicht.
     if (user === APP_USER && url.pathname === '/user') return json(403, { message: 'Resource not accessible by integration' });
-    return answerFor(request, url, user);
+    return refusedForApp(request, url, token) ?? answerFor(request, url, user);
   }
 
   /** Beantwortet eine Anfrage einer bekannten Person oder der App über die nachgebauten Wege. */
@@ -322,8 +362,15 @@ export function createFakeGitHub(
     if (!installation && !tokenRequest) return undefined;
     if (!isAppJwt(token)) return json(401, { message: 'A JSON web token could not be decoded' });
     if (installation) return json(200, { id: INSTALLATION_ID });
-    appTokenRequests.push(await request.json());
-    return json(201, { token: APP_TOKEN, expires_at: new Date(Date.now() + 3_600_000).toISOString() });
+    const asked = (await request.json()) as { permissions?: Record<string, string> };
+    appTokenRequests.push(asked);
+    const wanted = asked.permissions ?? granted;
+    const allowed = Object.entries(wanted).every(([name, level]) => granted[name] === 'write' || (granted[name] === 'read' && level === 'read'));
+    if (!allowed) return json(422, { message: 'The permissions requested are not granted to this installation.' });
+    // Der erste Zugang heißt wie bisher; jeder weitere bekommt eine Nummer, damit seine Rechte unterscheidbar sind.
+    const issued = appTokens.size === 0 ? APP_TOKEN : `${APP_TOKEN}-${appTokens.size}`;
+    appTokens.set(issued, wanted);
+    return json(201, { token: issued, expires_at: new Date(Date.now() + 3_600_000).toISOString() });
   }
 
   /**
@@ -392,8 +439,20 @@ export function createFakeGitHub(
     return stored?.startsWith(BINARY) ? Buffer.from(stored.slice(BINARY.length), 'base64') : undefined;
   }
 
+  /** Hängt ein Prüfergebnis an den aktuellen Stand eines Zweigs, wie es ein Lauf der Prüfungen täte (#60). */
+  function addCheckRun(branch: string, run: CheckRun) {
+    const head = refs.get(branch);
+    if (!head) throw new Error(`Zweig ${branch} gibt es nicht`);
+    checkRuns.set(head, [...(checkRuns.get(head) ?? []), run]);
+  }
+
   return {
     handle,
+    addCheckRun,
+    /** Ab jetzt antwortet GitHub auf die Frage nach Prüfergebnissen mit einem Fehler (`true`) oder wieder normal (#60, S7). */
+    setCheckRunsDown: (down: boolean) => {
+      checkRunsDown = down;
+    },
     filesOn,
     imageOn,
     mergePull,
