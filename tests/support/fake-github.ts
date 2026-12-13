@@ -283,6 +283,11 @@ export function createFakeGitHub(
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     requests.push(`${request.method} ${url.pathname}`);
     beforeRequest?.(`${request.method} ${url.pathname}`);
+    // Wie beim echten GitHub: Ohne Header `user-agent` lehnt es jede Anfrage ab. Browser und Node setzen ihn beim
+    // Abschicken selbst, das Programm bei Cloudflare nicht (#62); hier kommt die Anfrage ohne diesen Zusatz an.
+    if (!request.headers.get('user-agent')) {
+      return json(403, { message: 'Request forbidden by administrative rules. Please make sure your request has a User-Agent header' });
+    }
     const token = (request.headers.get('authorization') ?? '').replace(/^Bearer /, '');
     const app = await appLogin(request, url, token);
     if (app) return app;

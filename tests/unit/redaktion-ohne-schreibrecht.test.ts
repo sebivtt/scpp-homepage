@@ -102,6 +102,22 @@ describe('Speichern ohne Schreibrecht über das Programm bei Cloudflare (#43)', 
     assert.deepEqual(fake.appTokenRequests[0], { repositories: ['scpp-homepage'], permissions: { contents: 'write', pull_requests: 'write' } });
   });
 
+  it('jede Anfrage an GitHub schickt einen User-Agent mit, sonst lehnt GitHub sie ab (#62)', async () => {
+    const fake = createFakeGitHub(repoFiles());
+    // Das nachgebaute GitHub verhält sich wie das echte: ohne User-Agent 403.
+    const bare = await fake.handle(new Request('https://api.github.com/repos/sebivtt/scpp-homepage/installation'));
+    assert.equal(bare.status, 403);
+    assert.match(await bare.text(), /User-Agent/);
+    // Laden und Speichern holen dabei den Zugang der App, lesen und schreiben; alles geht durch.
+    const { load, save } = program(fake);
+    const env = settings('carla-beispiel');
+    const state = await loaded(await load('token-carla', env));
+    const response = await save('token-carla', env, state.base, changeFirstText(state));
+    assert.equal(response.status, 200);
+    assert.ok(fake.requests.some((request) => request.endsWith('/installation')));
+    assert.ok(fake.writes.length > 0);
+  });
+
   it('S1: Der Schlüssel der App geht in beiden Formen, wie GitHub ihn ausgibt und umgewandelt', async () => {
     const fake = createFakeGitHub(repoFiles());
     const state = await loaded(await program(fake).load('token-carla', settings('carla-beispiel', TEST_APP_PRIVATE_KEY_PKCS8)));
