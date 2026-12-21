@@ -2,9 +2,18 @@
 // Szenarien aus #9, Kommentar „Szenarien (05.12.2026)“. GitHub ist nachgebaut (tests/support/fake-github.ts):
 // Der Browser fragt das Programm bei Cloudflare (#43), das im Test läuft und das nachgebaute GitHub fragt. Die Anmeldung selbst (Seiten von GitHub)
 // lässt sich so nicht zeigen; geprüft wird der Teil davor und danach.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { createFakeGitHub } from '../support/fake-github.ts';
 import { card, deleteSection, expectTitles, openAs, repoFiles, routeGitHub, save, savedFiles, startTitles, textField, titleField } from '../support/redaktion-page.ts';
+
+/** Setzt die Schreibmarke ans Textende. Die Taste „End“ tut das unter macOS im Textfeld nicht (#72). */
+async function cursorToEnd(field: Locator) {
+  await field.evaluate((element) => {
+    const textarea = element as HTMLTextAreaElement;
+    textarea.focus();
+    textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+  });
+}
 
 test.describe('ohne Anmeldung', () => {
   test('Ben sieht nur „Anmelden mit GitHub“ und keine Texte zum Bearbeiten (S8)', async ({ page }) => {
@@ -122,10 +131,10 @@ test.describe('angemeldet', () => {
     await text.fill('14.02.2028');
     await text.selectText();
     await added.getByRole('button', { name: 'Fett' }).click();
-    await text.press('End');
+    await cursorToEnd(text);
     await text.pressSequentially('\nBus ab Köln');
     await added.getByRole('button', { name: 'Aufzählung' }).click();
-    await text.press('End');
+    await cursorToEnd(text);
     await text.pressSequentially('\n\n');
     await added.getByRole('button', { name: 'Link' }).click();
     await expect(text).toHaveValue('**14.02.2028**\n- Bus ab Köln\n\n[Linktext](https://)');
