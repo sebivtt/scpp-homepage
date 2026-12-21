@@ -48,6 +48,13 @@ describe('Prüfer für Kameradaten in gespeicherten Bildern (#71)', () => {
     ['nur einem Aufnahmedatum', [{ tag: TAG.exifIfd, ifd: [text(TAG.dateTimeOriginal, '2027:02:19 10:30:00')] }]],
     ['nur dem Hersteller der Kamera', [text(TAG.make, 'Beispielwerk')]],
     ['nur dem Modell der Kamera', [text(TAG.model, 'Musterkamera X1')]],
+    ['nur dem Datum im ersten Verzeichnis', [text(TAG.dateTime, '2027:02:19 10:30:00')]],
+    ['nur dem Datum der Digitalisierung', [{ tag: TAG.exifIfd, ifd: [text(0x9004, '2027:02:19 10:30:00')] }]],
+    ['nur dem Besitzer der Kamera', [{ tag: TAG.exifIfd, ifd: [text(0xa430, 'Erika Musterfrau')] }]],
+    ['nur der Seriennummer der Kamera', [{ tag: TAG.exifIfd, ifd: [text(0xa431, '0000123')] }]],
+    ['nur dem Hersteller des Objektivs', [{ tag: TAG.exifIfd, ifd: [text(0xa433, 'Beispielwerk')] }]],
+    ['nur dem Modell des Objektivs', [{ tag: TAG.exifIfd, ifd: [text(0xa434, 'Musterobjektiv 24 mm')] }]],
+    ['nur der Seriennummer des Objektivs', [{ tag: TAG.exifIfd, ifd: [text(0xa435, '0000456')] }]],
   ];
   for (const [what, entries] of alone) {
     it(`meldet bei einem Bild mit ${what} „gefunden“ (S5)`, () => {
@@ -65,6 +72,28 @@ describe('Prüfer für Kameradaten in gespeicherten Bildern (#71)', () => {
     );
     assert.equal(hasCameraData(jpegWithExif(JPEG, exif)), true);
     assert.equal(hasCameraData(jpegWithExif(JPEG, withoutMarker)), true);
+  });
+
+  it('findet Kameradaten auch im zweiten Verzeichnis (z. B. beim Vorschaubild) (S5)', () => {
+    const exif = exifTiff([text(TAG.make, 'Beispielwerk')]);
+    const first = webkitExif(800, 500);
+    // Zweites Verzeichnis anhängen: Verweis am Ende des ersten Verzeichnisses (8 + 2 + 12) auf das Ende des Blocks.
+    first.writeUInt32LE(first.length, 8 + 2 + 12);
+    const second = Buffer.concat([first, exif.subarray(8)]);
+    // Verweise im angehängten Teil um die Länge des ersten Blocks verschieben: Hersteller-Text liegt hinter seinem Verzeichnis.
+    second.writeUInt32LE(exif.readUInt32LE(8 + 2 + 8) - 8 + first.length, first.length + 2 + 8);
+    assert.equal(hasCameraData(pngWithExif(80, 50, second)), true);
+  });
+
+  it('übersieht Kameradaten nicht, wenn im JPEG vor einem Abschnitt ein Füllbyte steht (Prüfung, Befund 1)', () => {
+    const gps = jpegWithExif(JPEG, exifTiff([{ tag: TAG.gpsIfd, ifd: [text(TAG.gpsLatitudeRef, 'N')] }]));
+    assert.equal(hasCameraData(Buffer.concat([gps.subarray(0, 2), Buffer.from([0xff]), gps.subarray(2)])), true);
+  });
+
+  it('meldet ein JPEG, dessen Abschnitte sich nicht bis zu den Bilddaten lesen lassen, vorsichtshalber als „gefunden“ (Prüfung, Befund 1)', () => {
+    const broken = jpegWithExif(JPEG, webkitExif(800, 500));
+    broken[2 + 4 + 2] = 0x00; // mitten im Abschnitt: Länge des nächsten zeigt ins Leere
+    assert.equal(hasCameraData(Buffer.concat([Buffer.from([0xff, 0xd8, 0x12, 0x34]), broken.subarray(2)])), true);
   });
 
   it('meldet einen unlesbaren EXIF-Block vorsichtshalber als „gefunden“', () => {

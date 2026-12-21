@@ -215,26 +215,41 @@ export function imageSize(bytes: Uint8Array): { width: number; height: number; t
   throw new Error('JPEG ohne Angabe der Größe');
 }
 
-/** Alle EXIF-Blöcke einer JPEG- (APP1 „Exif“) oder PNG-Datei (eXIf), ohne ihren Vorspann. */
-function exifBlocks(data: Buffer): Buffer[] {
+/** Alle EXIF-Blöcke (eXIf) einer PNG-Datei. */
+function pngExifBlocks(data: Buffer): Buffer[] {
   const blocks: Buffer[] = [];
-  if (data.subarray(1, 4).toString('latin1') === 'PNG') {
-    for (let offset = 8; offset + 8 <= data.length; ) {
-      const length = data.readUInt32BE(offset);
-      if (data.subarray(offset + 4, offset + 8).toString('latin1') === 'eXIf') blocks.push(data.subarray(offset + 8, offset + 8 + length));
-      offset += 12 + length;
-    }
-  } else if (data[0] === 0xff && data[1] === 0xd8) {
-    for (let offset = 2; offset + 4 <= data.length && data[offset] === 0xff; ) {
-      const marker = data[offset + 1];
-      if (marker === 0xda || marker === 0xd9) break; // ab hier nur noch Bilddaten
-      const length = data.readUInt16BE(offset + 2);
-      const payload = data.subarray(offset + 4, offset + 2 + length);
-      if (marker === 0xe1 && payload.subarray(0, 6).toString('latin1') === 'Exif\0\0') blocks.push(payload.subarray(6));
-      offset += 2 + length;
-    }
+  for (let offset = 8; offset + 8 <= data.length; ) {
+    const length = data.readUInt32BE(offset);
+    if (data.subarray(offset + 4, offset + 8).toString('latin1') === 'eXIf') blocks.push(data.subarray(offset + 8, offset + 8 + length));
+    offset += 12 + length;
   }
   return blocks;
+}
+
+/**
+ * Alle EXIF-Blöcke (APP1 „Exif“) einer JPEG-Datei, ohne ihren Vorspann; `undefined`, wenn sich die Abschnitte nicht bis
+ * zu den Bilddaten lesen lassen.
+ */
+function jpegExifBlocks(data: Buffer): Buffer[] | undefined {
+  const blocks: Buffer[] = [];
+  for (let offset = 2; ; ) {
+    if (data[offset] !== 0xff) return undefined;
+    while (data[offset + 1] === 0xff) offset += 1; // Füllbytes vor einer Kennung sind erlaubt
+    const marker = data[offset + 1];
+    if (marker === 0xda || marker === 0xd9) return blocks; // ab hier nur noch Bilddaten
+    if (offset + 4 > data.length) return undefined;
+    const length = data.readUInt16BE(offset + 2);
+    const payload = data.subarray(offset + 4, offset + 2 + length);
+    if (marker === 0xe1 && payload.subarray(0, 6).toString('latin1') === 'Exif\0\0') blocks.push(payload.subarray(6));
+    offset += 2 + length;
+  }
+}
+
+/** Alle EXIF-Blöcke einer PNG- oder JPEG-Datei; `undefined`, wenn sich eine JPEG-Datei nicht lesen lässt. */
+function exifBlocks(data: Buffer): Buffer[] | undefined {
+  if (data.subarray(1, 4).toString('latin1') === 'PNG') return pngExifBlocks(data);
+  if (data[0] === 0xff && data[1] === 0xd8) return jpegExifBlocks(data);
+  return [];
 }
 
 /** Einträge, die auf Kamera, Aufnahmeort oder Aufnahmedatum schließen lassen; alles andere (z. B. Farbraum, Breite, Höhe) ist erlaubt. */
@@ -284,10 +299,11 @@ function exifHasCameraTags(tiff: Buffer): boolean {
 /**
  * Ob die Datei noch Kameradaten enthält (#71): den Text aus `MARKER` oder in einem EXIF-Block Angaben zur Kamera, einen
  * Aufnahmeort (GPS) oder ein Aufnahmedatum. Der Block, den WebKit auf Apple-Geräten selbst schreibt (Farbraum, Breite,
- * Höhe; bei JPEG dazu ein leerer Photoshop-Block), gilt als sauber.
+ * Höhe; bei JPEG dazu ein leerer Photoshop-Block), gilt als sauber. Unlesbares gilt als gefunden.
  */
 export function hasCameraData(bytes: Uint8Array): boolean {
   const data = Buffer.from(bytes);
   if (data.toString('latin1').includes(MARKER)) return true;
-  return exifBlocks(data).some(exifHasCameraTags);
+  const blocks = exifBlocks(data);
+  return blocks === undefined || blocks.some(exifHasCameraTags);
 }
