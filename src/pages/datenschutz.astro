@@ -2,6 +2,7 @@
 // Datenschutzerklärung (REC-02, Issue #3) für die Vereinsseite und für Bingo; Bingo verlinkt auf diese feste Adresse.
 // Der Abschnitt „Bingo“ beschreibt den Stand zur Fahrt, wie er in sebivtt/bingo entschieden ist (auch was noch nicht
 // gebaut ist). Ändert sich dort, welche Daten wo und wie lange liegen, kommt vorher ein Issue hierher (sebivtt/bingo#44).
+// Die Grundlage für Dienste in den USA steht nur im Abschnitt „Dienste in den USA“ und gilt für alle Abschnitte (#81).
 import Base from '../layouts/Base.astro';
 import { legalDetails } from '../lib/legal.ts';
 
@@ -35,14 +36,16 @@ const bingoAsOf = '04.12.2026';
       </li>
       <li>
         Die Seite setzt keine Cookies, zählt keine Besucher und lädt nichts von fremden Servern; Schriften und Bilder
-        kommen mit der Seite. Einzige Ausnahme ist der Bearbeitungsbereich, und auch nur nach der Anmeldung (nächster
-        Punkt).
+        kommen mit der Seite. Das gilt auch für den Bearbeitungsbereich; nur zum Anmelden dort wechselst du zur
+        Anmeldeseite von GitHub (nächster Punkt).
       </li>
       <li>
-        Der Bearbeitungsbereich <code>/redaktion</code> ist nur für die Personen, die die Startseite pflegen. Wer sich
-        dort mit dem eigenen GitHub-Konto anmeldet, dessen Browser spricht direkt mit GitHub, einem US-Unternehmen;
-        GitHub verarbeitet dabei die IP-Adresse und die Anmeldung nach seinen eigenen Regeln. Die Anmeldung merkt sich
-        der Browser, bis du dich abmeldest oder den Tab schließt; ein Cookie ist das nicht. Was du speicherst, steht mit
+        Der Bearbeitungsbereich <code>/redaktion</code> ist nur für die Personen, die die Startseite pflegen. Zum
+        Anmelden mit deinem GitHub-Konto wechselt dein Browser zur Seite von GitHub, einem US-Unternehmen; GitHub
+        verarbeitet dabei deine IP-Adresse und die Anmeldung nach seinen eigenen Regeln. Laden und Speichern laufen danach
+        über das Programm der Seite bei Cloudflare: Es fragt GitHub mit deinem Zugang aus der Anmeldung, wer du bist, und
+        schreibt mit dem Zugang der GitHub App der Seite. Die Anmeldung merkt sich dein Browser nur in diesem Tab, bis du
+        dich abmeldest oder den Tab schließt; dafür setzt die Seite kein Cookie. Was du speicherst, steht mit
         deinem GitHub-Namen öffentlich im Verlauf der Seite auf GitHub. Grund: mein berechtigtes Interesse, die Seite
         gemeinsam zu pflegen (Art. 6 Abs. 1 lit. f DSGVO); das Merken der Anmeldung ist technisch nötig (§ 25 Abs. 2
         Nr. 2 TDDDG).
@@ -125,6 +128,18 @@ const bingoAsOf = '04.12.2026';
         an <a href={mailto}>{email}</a>.
       </li>
     </ul>
+  </section>
+
+  <section>
+    <h2>Dienste in den USA</h2>
+    <p>
+      Einige Dienste, die die Vereinsseite, die Anmeldung zur Fahrt und Bingo nutzen, gehören US-Unternehmen: Cloudflare
+      (liefert die Seiten aus, führt ihr Programm aus und leitet Mails weiter), GitHub (Bearbeitungsbereich), Resend
+      (verschickt Mails) und Supabase (speichert die Daten von Bingo in Frankfurt). Dabei können Daten in die USA
+      gelangen. Grundlage dafür ist das EU-US Data Privacy Framework: Die EU-Kommission hat entschieden, dass dort
+      eingetragene Unternehmen Daten ausreichend schützen (Art. 45 DSGVO). Wo ein Dienst dort nicht eingetragen ist,
+      gelten die Standardvertragsklauseln der EU, die er mit seinen Kunden vereinbart (Art. 46 Abs. 2 lit. c DSGVO).
+    </p>
   </section>
 
   <section>
