@@ -124,7 +124,7 @@ test('Datenschutz nennt an genau einer Stelle die Grundlage für Dienste in den 
   expect(main.split('Standardvertragsklauseln').length - 1).toBe(1);
 });
 
-test('Datenschutz lässt den Abschnitt „Bingo“ unverändert; die Grundlage für die USA steht davor (S4)', async ({ page }) => {
+test('Datenschutz lässt den Abschnitt „Bingo“ unverändert; die Grundlage für die USA steht danach, direkt vor „Deine Rechte“ (S4)', async ({ page }) => {
   await page.goto('/datenschutz');
   const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
   await expect(bingo).toContainText('Stand: 04.12.2026');
