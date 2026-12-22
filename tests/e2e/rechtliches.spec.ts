@@ -91,7 +91,7 @@ test('Datenschutz beschreibt den Bearbeitungsbereich, wie er seit #43 arbeitet (
     'IP-Adresse und die Anmeldung',
     'Programm der Seite bei Cloudflare',
     'mit deinem Zugang',
-    'mit dem Zugang der GitHub App',
+    'liest und schreibt mit dem Zugang der GitHub App',
     'den Tab schließt',
     'kein Cookie',
     'mit deinem GitHub-Namen öffentlich',
@@ -119,6 +119,8 @@ test('Datenschutz nennt an genau einer Stelle die Grundlage für Dienste in den 
   for (const text of ['Cloudflare', 'GitHub', 'Resend', 'Supabase', 'EU-US Data Privacy Framework', 'Standardvertragsklauseln', 'Vereinsseite', 'Anmeldung zur Fahrt', 'Bingo']) {
     await expect(usa).toContainText(text);
   }
+  await expect(usa).toContainText('Eine Kopie bekommst du auf Anfrage an kontakt@example.org.');
+  await expect(usa.getByRole('link', { name: 'kontakt@example.org' })).toHaveAttribute('href', 'mailto:kontakt@example.org');
   const main = (await page.getByRole('main').innerText()).replace(/\s+/g, ' ');
   expect(main.split('Data Privacy Framework').length - 1).toBe(1);
   expect(main.split('Standardvertragsklauseln').length - 1).toBe(1);
