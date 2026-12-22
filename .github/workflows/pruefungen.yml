@@ -40,8 +40,8 @@ jobs:
         id: scope
         run: git diff --name-only --no-renames HEAD^1 HEAD | node scripts/only-sections.ts >> "$GITHUB_OUTPUT"
       - run: npm ci
-      # Ändert ein Stand nur Abschnitte, ihre Bilder und die Anmeldung zur Fahrt (#35), hält eine neue Lücke in einem
-      # Paket ihn nicht auf; die fällt bei der täglichen Paketprüfung auf main auf (paketpruefung.yml). Alles andere
+      # Ändert ein Stand nur Texte (was das heißt: docs/betrieb.md, „Wie Änderungen ins Internet kommen“), hält eine
+      # neue Lücke in einem Paket ihn nicht auf; die fällt bei der täglichen Paketprüfung auf main auf (paketpruefung.yml). Alles andere
       # prüft sie wie bisher (#41, S6, S7).
       - name: Sicherheitslücken in Paketen
         if: steps.scope.outputs.only_sections != 'true'

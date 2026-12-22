@@ -10,7 +10,7 @@
 
 ## Vorschau
 
-<!-- Link zum Kommentar „Vorschau (Datum)“ im Issue; ohne sichtbare Änderung „nicht nötig“ mit Grund. -->
+<!-- Link zum Kommentar „Vorschau (Datum)“ im Issue; ohne Vorschau die Zeile „Vorschau: keine.“ samt Grund aus dem Issue (CLAUDE.md, Ablauf je Aufgabe Nr. 5). -->
 
 ## Anforderungen und Entscheidungen
 

@@ -66,7 +66,7 @@ Alle Entscheidungen als kurze Liste zeigen, dazu, was die KI selbst ergänzt hat
 
 ## 6. Issue überarbeiten
 
-- Den Text des Issues so neu schreiben, dass er ohne das Gespräch vollständig ist, mit den Überschriften der Vorlage (`.github/ISSUE_TEMPLATE/`). Unter „Offene Fragen“ steht danach „Keine, geklärt am <Datum>“.
+- Den Text des Issues so neu schreiben, dass er ohne das Gespräch vollständig ist, mit den Überschriften der Vorlage (`.github/ISSUE_TEMPLATE/`). Danach steht im Issue immer eine Überschrift „Offene Fragen“ mit „Keine, geklärt am <Datum>“; hat die Vorlage das Feld nicht (Fehler), kommt die Überschrift als letzte dazu.
 - Abhängigkeiten auf GitHub eintragen (Skill `issue-anlegen`, Abschnitt 4).
 - Auf später Verschobenes als eigenes Issue mit Label `vorgemerkt` anlegen.
 - Einen Kommentar „Protokoll der Klärung (Datum)“ anhängen: jede Frage, die Antwort, bei Bedarf der Grund.
