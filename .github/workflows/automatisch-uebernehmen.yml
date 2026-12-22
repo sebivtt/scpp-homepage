@@ -1,6 +1,6 @@
 # Automatische Übernahme von Textänderungen aus /redaktion (Issue #24, docs/betrieb.md): Sind die Prüfungen eines
-# Pull Requests aus dem Bearbeitungsbereich grün und ändert er nur Abschnitte der Startseite, ihre Bilder und die
-# Anmeldung zur Fahrt (#35), wird er übernommen; danach startet dieser Ablauf „Veröffentlichen“, das main zuerst
+# Pull Requests aus dem Bearbeitungsbereich grün und ändert er nur Texte (was das heißt: docs/betrieb.md, „Wie
+# Änderungen ins Internet kommen“), wird er übernommen; danach startet dieser Ablauf „Veröffentlichen“, das main zuerst
 # prüft (#66). Die Regel steht in src/lib/redaktion/auto-merge.ts.
 #
 # Sicherheit: GitHub nimmt für „workflow_run“ immer die Fassung dieser Datei aus main, nie die aus dem Pull Request,
