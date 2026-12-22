@@ -273,3 +273,12 @@ Geklärt mit `grill-me` am 13.12.2026; Protokoll und Szenarien S1–S5 in #71, K
 3. **Die erfundenen Testbilder enthalten echte Angaben zu Kamera, Aufnahmedatum und Aufnahmeort (GPS mit erfundenen Zahlen)**, nicht nur Text. So zeigt der Test, dass er jede dieser Angaben einzeln erkennt (S5, `tests/unit/kameradaten.test.ts`).
 4. **Der Beleg vom Mac reicht, ein Test auf einem echten iPhone entfällt** (Frage 1 der Klärung): Das Foto wird im Browser neu gezeichnet, alte Zusatzdaten kommen dabei nicht mit, und das iPhone nutzt dieselbe Technik von Apple wie der Mac. Bei der Klärung nachgeprüft (Mac, WebKit über Playwright): Die Kameradaten des Testbildes waren nach dem Speichern weg, bei JPEG und PNG. Grenze: Der Block von WebKit ist im Unit-Test nach dieser Beschreibung nachgebaut; die Rauchtests auf GitHub laufen unter Linux, wo WebKit keinen solchen Block schreibt.
 5. **iPhone-Fotos dürfen ab sofort wieder eingefügt werden** (Frage 3 der Klärung); der vorläufige Umweg aus #71 ist aufgehoben.
+
+## 2026-12-21 Datenschutz: Bearbeitungsbereich seit #43 und Dienste in den USA (#81)
+
+Geklärt mit `grill-me` am 21.12.2026; Protokoll und Szenarien S1–S8 in #81, Kommentare „Protokoll der Klärung (21.12.2026)“ und „Szenarien (21.12.2026)“. Ergänzt Nr. 3 des Abschnitts „Inhalt“ im Eintrag zu #3: Cloudflare und Resend werden weiter als US-Unternehmen genannt, dazu kommt jetzt die Grundlage der Übermittlung.
+
+1. **Ein Abschnitt „Dienste in den USA“ für die ganze Seite** (Vereinsseite, Anmeldung zur Fahrt, Bingo), direkt vor „Deine Rechte“ (Frage 2 der Klärung). Er nennt Cloudflare, GitHub, Resend und Supabase. Die Grundlage steht nur dort; die übrigen Abschnitte nennen die Dienste weiter als US-Unternehmen, ohne die Grundlage zu wiederholen. Technisch entschieden: der Ort vor „Deine Rechte“, weil der Abschnitt dann nach allen Abschnitten steht, für die er gilt.
+2. **Grundlage: EU-US Data Privacy Framework, sonst die Standardvertragsklauseln der EU** (Frage 1). Der Satz bleibt richtig, wenn sich die Eintragung eines Dienstes ändert. Ob die Dienste eingetragen sind, sieht die umsetzende Session nach und schreibt das Ergebnis in den Pull Request.
+3. **Der Abschnitt „Bingo“ bleibt unverändert**; ihn ändert #36.
+4. Ob die Texte rechtlich reichen, entscheidet weiter Sebastian (Eintrag zu #3, Inhalt Nr. 5).

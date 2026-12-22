@@ -80,6 +80,62 @@ test('Datenschutz nennt die Kontaktadresse für eine Löschung (S4)', async ({ p
   await expect(page.getByRole('main')).toContainText('Aufsichtsbehörde');
 });
 
+// Issue #81, Szenarien S1–S4 (Kommentar „Szenarien (21.12.2026)“): Bearbeitungsbereich wie seit #43, Dienste in den USA.
+test('Datenschutz beschreibt den Bearbeitungsbereich, wie er seit #43 arbeitet (S1)', async ({ page }) => {
+  await page.goto('/datenschutz');
+  const club = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Vereinsseite' }) });
+  const editor = club.getByRole('listitem').filter({ hasText: '/redaktion' });
+  await expect(editor).toHaveCount(1);
+  for (const text of [
+    'zur Seite von GitHub',
+    'IP-Adresse und die Anmeldung',
+    'Programm der Seite bei Cloudflare',
+    'mit deinem Zugang',
+    'liest und schreibt mit dem Zugang der GitHub App',
+    'den Tab schließt',
+    'kein Cookie',
+    'mit deinem GitHub-Namen öffentlich',
+    'Art. 6 Abs. 1 lit. f DSGVO',
+    '§ 25 Abs. 2 Nr. 2 TDDDG',
+  ]) {
+    await expect(editor).toContainText(text);
+  }
+  await expect(page.getByRole('main')).not.toContainText('spricht direkt mit GitHub');
+});
+
+test('Datenschutz nennt den Bearbeitungsbereich nicht als Ausnahme, die von fremden Servern lädt (S2)', async ({ page }) => {
+  await page.goto('/datenschutz');
+  const club = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Vereinsseite' }) });
+  const noForeign = club.getByRole('listitem').filter({ hasText: 'lädt nichts von fremden Servern' });
+  await expect(noForeign).toHaveCount(1);
+  await expect(noForeign).not.toContainText('Ausnahme');
+  await expect(noForeign).toContainText('Anmeldeseite von GitHub');
+});
+
+test('Datenschutz nennt an genau einer Stelle die Grundlage für Dienste in den USA, für die ganze Seite (S3)', async ({ page }) => {
+  await page.goto('/datenschutz');
+  await expect(page.getByRole('heading', { name: 'Dienste in den USA' })).toHaveCount(1);
+  const usa = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Dienste in den USA' }) });
+  for (const text of ['Cloudflare', 'GitHub', 'Resend', 'Supabase', 'EU-US Data Privacy Framework', 'Standardvertragsklauseln', 'Vereinsseite', 'Anmeldung zur Fahrt', 'Bingo']) {
+    await expect(usa).toContainText(text);
+  }
+  await expect(usa).toContainText('Eine Kopie bekommst du auf Anfrage an kontakt@example.org.');
+  await expect(usa.getByRole('link', { name: 'kontakt@example.org' })).toHaveAttribute('href', 'mailto:kontakt@example.org');
+  const main = (await page.getByRole('main').innerText()).replace(/\s+/g, ' ');
+  expect(main.split('Data Privacy Framework').length - 1).toBe(1);
+  expect(main.split('Standardvertragsklauseln').length - 1).toBe(1);
+});
+
+test('Datenschutz lässt den Abschnitt „Bingo“ unverändert; die Grundlage für die USA steht danach, direkt vor „Deine Rechte“ (S4)', async ({ page }) => {
+  await page.goto('/datenschutz');
+  const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
+  await expect(bingo).toContainText('Stand: 04.12.2026');
+  await expect(bingo).not.toContainText('Data Privacy Framework');
+  const headings = await page.getByRole('heading', { level: 2 }).allInnerTexts();
+  expect(headings.indexOf('Dienste in den USA')).toBe(headings.indexOf('Deine Rechte') - 1);
+  expect(headings.indexOf('Bingo')).toBeLessThan(headings.indexOf('Dienste in den USA'));
+});
+
 for (const path of pages) {
   test(`${path} passt in iPhone-Breite ohne seitliches Wischen (S5)`, async ({ page }) => {
     expect((await page.goto(path))?.status()).toBe(200);
