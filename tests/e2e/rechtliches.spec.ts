@@ -126,14 +126,46 @@ test('Datenschutz nennt an genau einer Stelle die Grundlage für Dienste in den 
   expect(main.split('Standardvertragsklauseln').length - 1).toBe(1);
 });
 
-test('Datenschutz lässt den Abschnitt „Bingo“ unverändert; die Grundlage für die USA steht danach, direkt vor „Deine Rechte“ (S4)', async ({ page }) => {
+// Das Stand-Datum prüfte hier bis #36 „04.12.2026“ (Bingo unverändert durch #81); seit #36 prüft es der Test zu dessen S3.
+test('Datenschutz nennt die Grundlage für die USA nicht im Abschnitt „Bingo“, sondern danach, direkt vor „Deine Rechte“ (S4)', async ({ page }) => {
   await page.goto('/datenschutz');
   const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
-  await expect(bingo).toContainText('Stand: 04.12.2026');
   await expect(bingo).not.toContainText('Data Privacy Framework');
   const headings = await page.getByRole('heading', { level: 2 }).allInnerTexts();
   expect(headings.indexOf('Dienste in den USA')).toBe(headings.indexOf('Deine Rechte') - 1);
   expect(headings.indexOf('Bingo')).toBeLessThan(headings.indexOf('Dienste in den USA'));
+});
+
+// Issue #36, Szenarien S1–S3 (Kommentar „Szenarien (07.12.2026)“): Abschnitt „Bingo“ nach sebivtt/bingo#37.
+test('Datenschutz: Bingo speichert, wer aus einem Spiel entfernt wurde; nur der Ersteller sieht es; wie lange (S1)', async ({ page }) => {
+  await page.goto('/datenschutz');
+  const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
+  const removed = bingo.getByRole('listitem').filter({ hasText: 'entfernt' }).filter({ hasText: 'Ersteller' });
+  await expect(removed).toHaveCount(1);
+  for (const text of [
+    'speichert Bingo das',
+    'Sehen kann das nur der Ersteller',
+    'bis er dich wieder zulässt oder bis das Spiel oder dein Konto gelöscht wird',
+  ]) {
+    await expect(removed).toContainText(text);
+  }
+});
+
+test('Datenschutz: Beim Austreten oder Entfernen sind Spielstände, Fotos und Videos sofort weg; „bis du um Löschung bittest“ gilt nur für das Übrige (S2)', async ({ page }) => {
+  await page.goto('/datenschutz');
+  const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
+  const howLong = bingo.getByRole('listitem').filter({ hasText: 'Wie lange:' });
+  await expect(howLong).toContainText(
+    'Trittst du aus einem Spiel aus oder wirst du entfernt, werden deine Spielstände, Fotos und Videos in diesem Spiel sofort gelöscht.',
+  );
+  await expect(howLong).toContainText('Alles Übrige, also Mail-Adresse, Anzeigename und deine übrigen Spielstände, bleibt, bis du um Löschung bittest.');
+  await expect(bingo).not.toContainText('Mail-Adresse, Anzeigename und Spielstände bleiben, bis du um Löschung bittest');
+});
+
+test('Datenschutz: Bei „Stand:“ im Abschnitt „Bingo“ steht das Datum der Änderung (S3)', async ({ page }) => {
+  await page.goto('/datenschutz');
+  const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
+  await expect(bingo).toContainText('Stand: 22.12.2026');
 });
 
 for (const path of pages) {
