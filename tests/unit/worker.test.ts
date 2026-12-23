@@ -44,7 +44,7 @@ describe('Weiterleitung von www', () => {
 
   it('Vorschau-Adressen zeigen die Seite ohne Umleitung', async () => {
     const { env, requested } = fakeAssets();
-    const url = 'https://pr-7-scpp-homepage.scpisteundprosecco.workers.dev/';
+    const url = 'https://pr-7-scpp-homepage-vorschau.scpisteundprosecco.workers.dev/';
     const response = await worker.fetch(new Request(url), env);
     assert.equal(response.status, 200);
     assert.deepEqual(requested, [url]);
