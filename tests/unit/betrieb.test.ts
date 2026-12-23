@@ -2,6 +2,8 @@
 // „Automatisch übernehmen“ das Veröffentlichen direkt; Szenarien S1–S7 aus #66, Kommentar „Szenarien (13.12.2026)“.
 // Die Abläufe laufen nur auf GitHub mit echten Schlüsseln; hier wird geprüft, was in den Dateien steht.
 // Vorbild: sebivtt/bingo, tests/unit/betrieb.test.ts (dort ohne Datenbank-Teile).
+// Seit #77 laufen Vorschauen im eigenen Worker `scpp-homepage-vorschau` ohne Schlüssel und ohne Speicher; Szenarien aus
+// #77, Kommentar „Szenarien (21.12.2026)“.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
@@ -32,6 +34,7 @@ function positionOf(text: string, needle: string) {
 type WranglerConfig = {
   name: string;
   main: string;
+  compatibility_date: string;
   workers_dev: boolean;
   preview_urls: boolean;
   routes: { pattern: string; custom_domain?: boolean }[];
@@ -42,6 +45,10 @@ type WranglerConfig = {
 const checksJob = () => publish().slice(positionOf(publish(), '  pruefen:'), positionOf(publish(), '  veroeffentlichen:'));
 const deployJob = () => publish().slice(positionOf(publish(), '  veroeffentlichen:'));
 const wrangler = () => JSON.parse(withoutComments(read('wrangler.jsonc'))) as WranglerConfig;
+/** Einstellungen des Workers für Vorschauen (#77); ohne Geheimnisse, ohne Speicher, ohne eigene Adresse. */
+const previewWrangler = () => JSON.parse(withoutComments(read('wrangler.vorschau.jsonc'))) as Partial<WranglerConfig> & Record<string, unknown>;
+/** Alte Vorschau-Adresse im Worker der echten Seite, die seit #77 nicht mehr antworten darf (S3, S10). */
+const OLD_PREVIEW = 'https://pr-75-scpp-homepage.scpisteundprosecco.workers.dev/';
 
 describe('Vorschau je Pull Request', () => {
   it('läuft bei jedem Pull Request', () => {
@@ -58,10 +65,16 @@ describe('Vorschau je Pull Request', () => {
     assert.doesNotMatch(preview(), /wrangler deploy|command: deploy/);
   });
 
-  it('meldet einen Fehler, wenn die Vorschau-Adresse nach dem Hochladen nicht die Seite zeigt', () => {
-    const address = 'https://pr-${{ github.event.pull_request.number }}-scpp-homepage.scpisteundprosecco.workers.dev/';
+  it('S1, S5, S6: lädt in den eigenen Worker für Vorschauen hoch, nie in den der echten Seite (#77)', () => {
+    assert.ok(preview().includes('command: versions upload --config wrangler.vorschau.jsonc --preview-alias'));
+    assert.equal(preview().split('versions upload').length - 1, 1, 'genau ein Hochladen');
+  });
+
+  it('S1, S9: meldet einen Fehler, wenn die neue Vorschau-Adresse nach dem Hochladen nicht die Seite zeigt (#77)', () => {
+    const address = 'https://pr-${{ github.event.pull_request.number }}-scpp-homepage-vorschau.scpisteundprosecco.workers.dev/';
     assert.ok(positionOf(preview(), 'versions upload') < positionOf(preview(), address));
     assert.ok(preview().includes('<title>Ski Club Piste&amp;Prosecco</title>'));
+    assert.doesNotMatch(preview(), /-scpp-homepage\.scpisteundprosecco/, 'nicht mehr die alte Adresse');
   });
 
   it('zeigt nie echte Angaben für das Impressum (S6)', () => {
@@ -149,6 +162,17 @@ describe('Veröffentlichen nach dem Übernehmen in main', () => {
     assert.match(publish(), /concurrency:\s*\n\s+group: production\s*\n\s+cancel-in-progress: false/);
   });
 
+  it('S3, S10: prüft nach dem Veröffentlichen, dass die alte Vorschau-Adresse pr-75 nicht mehr die Seite zeigt (#77)', () => {
+    const check = deployJob().slice(positionOf(deployJob(), 'name: Alte Vorschau-Adresse abgeschaltet?'));
+    assert.ok(positionOf(deployJob(), 'command: deploy') < positionOf(deployJob(), 'name: Alte Vorschau-Adresse abgeschaltet?'));
+    assert.ok(check.includes(`OLD_PREVIEW_URL: ${OLD_PREVIEW}`));
+    assert.ok(check.includes("if: steps.current.outputs.latest == 'true'"));
+    // Rot, solange die Adresse noch die Seite zeigt (Titel vorhanden), mit Verweis auf die Hilfe.
+    assert.ok(check.includes('<title>Ski Club Piste&amp;Prosecco</title>'));
+    assert.match(check, /::error::.*docs\/betrieb\.md/);
+    assert.match(check, /exit 1/);
+  });
+
   it('S6: die eigenen Prüfungen warten nicht auf eine laufende Veröffentlichung (#66)', () => {
     assert.match(deployJob(), /concurrency:\s*\n\s+group: production/);
     assert.doesNotMatch(publish().slice(0, positionOf(publish(), 'jobs:')), /concurrency:/);
@@ -163,10 +187,10 @@ describe('Hosting bei Cloudflare', () => {
     ]);
   });
 
-  it('ist im Betrieb nur unter der eigenen Adresse erreichbar, Vorschauen unter eigenen Adressen', () => {
+  it('S3, S4: ist im Betrieb nur unter der eigenen Adresse erreichbar, ohne Vorschau- und Fassungs-Adressen (#77)', () => {
     assert.equal(wrangler().name, 'scpp-homepage');
     assert.equal(wrangler().workers_dev, false);
-    assert.equal(wrangler().preview_urls, true);
+    assert.equal(wrangler().preview_urls, false);
   });
 
   it('/impressum und /datenschutz antworten ohne Umweg über einen Schrägstrich am Ende (Bingo verlinkt darauf, #3)', () => {
@@ -184,9 +208,33 @@ describe('Hosting bei Cloudflare', () => {
     });
   });
 
-  it('gibt dem Programm den Speicher der Anmeldung zur Fahrt, Vorschauen denselben (#34, Schritt F1)', () => {
-    // Kennung aus Sebastians Kommentar am Pull Request #40 (07.12.2026); preview_id gilt nur für `wrangler dev`,
-    // Vorschauen unter workers.dev sind Fassungen desselben Workers und nutzen denselben Speicher.
+  it('gibt dem Programm den Speicher der Anmeldung zur Fahrt (#34, Schritt F1)', () => {
+    // Kennung aus Sebastians Kommentar am Pull Request #40 (07.12.2026); preview_id gilt nur für `wrangler dev`.
     assert.deepEqual(wrangler().kv_namespaces, [{ binding: 'REGISTRATION_STORE', id: '1adbf790fa974310b1c70df0f304b1a7' }]);
+  });
+});
+
+describe('Worker für Vorschauen (#77)', () => {
+  it('S1: heißt scpp-homepage-vorschau und hat Vorschau-Adressen, aber keine Adresse unter workers.dev', () => {
+    assert.equal(previewWrangler().name, 'scpp-homepage-vorschau');
+    assert.equal(previewWrangler().workers_dev, false);
+    assert.equal(previewWrangler().preview_urls, true);
+  });
+
+  it('S5, S6: hat keinen Speicher, keine eigene Adresse und keine Einstellungen, die Schlüssel mitbringen', () => {
+    const config = previewWrangler();
+    for (const key of ['kv_namespaces', 'routes', 'route', 'vars', 'secrets', 'd1_databases', 'r2_buckets', 'services', 'env']) {
+      assert.equal(config[key], undefined, key);
+    }
+  });
+
+  it('S1: baut dasselbe Programm mit denselben Dateien wie die echte Seite, damit die Vorschau zeigt, was online geht', () => {
+    assert.equal(previewWrangler().main, wrangler().main);
+    assert.equal(previewWrangler().compatibility_date, wrangler().compatibility_date);
+    assert.deepEqual(previewWrangler().assets, wrangler().assets);
+  });
+
+  it('S9: zeigt die Hilfe bei rotem Lauf auf den Schritt, der den Worker anlegt', () => {
+    assert.match(read('docs/betrieb.md'), /„Vorschau-Adresse prüfen“[^\n]*scpp-homepage-vorschau/);
   });
 });
