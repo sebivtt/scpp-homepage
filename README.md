@@ -43,7 +43,7 @@ Freiwillig: Ausprobieren geht einfacher über die Vorschau-Adresse jedes Pull Re
 2. Die Adresse im Browser öffnen. Zu sehen ist oben das Logo im Sandton, darunter die Überschrift „Ski Club Piste&Prosecco“ und die Abschnitte aus `src/content/sections/`.
 3. Zum Beenden im Terminal `ctrl` + `C` drücken.
 
-Lokal fehlt das Programm bei Cloudflare: Das Formular unter `/anmeldung` lässt sich dort ansehen, aber nicht abschicken. Ausprobieren über die Vorschau-Adresse.
+Lokal fehlt das Programm bei Cloudflare: Das Formular unter `/anmeldung` lässt sich dort ansehen, aber nicht abschicken. Abschicken geht nur auf der echten Seite; Vorschauen haben keine Schlüssel und melden „Das hat nicht geklappt …“ (#77).
 
 **Tests lokal ausführen** (für die Entwicklung; GitHub macht das bei jedem Pull Request ohnehin)
 

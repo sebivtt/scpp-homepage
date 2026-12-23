@@ -171,6 +171,9 @@ describe('Veröffentlichen nach dem Übernehmen in main', () => {
     assert.ok(check.includes('<title>Ski Club Piste&amp;Prosecco</title>'));
     assert.match(check, /::error::.*docs\/betrieb\.md/);
     assert.match(check, /exit 1/);
+    // Grün nur nach einer Antwort ohne die Seite; scheitert die Verbindung, zählt das nicht als abgeschaltet.
+    assert.ok(check.includes('if body="$(curl -sS --max-time 20 "$OLD_PREVIEW_URL")"; then'));
+    assert.doesNotMatch(check, /curl[^\n]*\|\s*grep/);
   });
 
   it('S6: die eigenen Prüfungen warten nicht auf eine laufende Veröffentlichung (#66)', () => {
@@ -235,6 +238,11 @@ describe('Worker für Vorschauen (#77)', () => {
   });
 
   it('S9: zeigt die Hilfe bei rotem Lauf auf den Schritt, der den Worker anlegt', () => {
-    assert.match(read('docs/betrieb.md'), /„Vorschau-Adresse prüfen“[^\n]*scpp-homepage-vorschau/);
+    // Wortlaut von wrangler, wenn der Worker fehlt (Lauf „Vorschau“ zu #101, 23.12.2026).
+    assert.match(read('docs/betrieb.md'), /„Vorschau-Adresse prüfen“[^\n]*does not yet exist[^\n]*scpp-homepage-vorschau/);
+  });
+
+  it('S5: die Anleitung zum Ausprobieren schickt nicht mehr zur Vorschau, um die Anmeldung abzuschicken', () => {
+    assert.doesNotMatch(read('README.md'), /Ausprobieren über die Vorschau-Adresse/);
   });
 });
