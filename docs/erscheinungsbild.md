@@ -42,10 +42,10 @@ Jede Seite nutzt `src/layouts/Base.astro`; das bringt Kopf, Fußzeile und Stil m
 
 ## Knöpfe und Formulare
 
-Seit der Anmeldung zur Fahrt (#34); die Werte stehen in `src/styles/theme.css` unter „Anmeldung zur Fahrt“.
+Seit der Anmeldung zur Fahrt (#34); die Werte stehen in `src/styles/theme.css` unter „Anmeldung zur Fahrt“, die des Bearbeitungsbereichs in `src/pages/redaktion.astro`.
 
 - **Knopf** (z. B. „Jetzt anmelden“, „Anmelden“): Fläche in der Linkfarbe, Schrift in der Farbe der Seite, leicht abgerundet. Hell wie dunkel mindestens Kontrast 4,5.
-- **Eingabefelder:** volle Breite der Textspalte, dünner Rand in der Schriftfarbe, Schrift mindestens 16 Pixel (sonst zoomt das iPhone beim Antippen heran). Die Beschriftung steht fett darüber.
+- **Eingabefelder:** volle Breite der Textspalte, dünner Rand, auf öffentlichen Seiten (`/anmeldung`) in der Schriftfarbe, im Bearbeitungsbereich `/redaktion` in Karamell (Farbe der Linien), Schrift mindestens 16 Pixel (sonst zoomt das iPhone beim Antippen heran). Die Beschriftung steht fett darüber.
 - **Meldungen am Feld** (z. B. „Bitte ausfüllen“) stehen fett direkt unter dem Feld, das Feld bekommt einen dickeren Rand. Keine eigene Warnfarbe, damit der Kontrast hell wie dunkel stimmt.
 
 ## Logo und Symbol im Tab

@@ -35,8 +35,8 @@ Jede Angabe steht an genau einem Ort; alle anderen Stellen verweisen nur darauf.
 2. **Erst lesen:** betroffene Dateien, gezielt (erst suchen, dann die gefundenen Stellen lesen).
 3. **Szenarien vor Code:** Die KI schlägt Szenarien vor (wer tut was, was passiert; erlaubt, verboten, Grenzfälle), Sebastian entscheidet je Szenario. Sie stehen als Kommentar „Szenarien (Datum)“ im Issue, meist schon aus der Klärung. Daraus entstehen zuerst die Tests, je Szenario einer. Ohne Szenarien geht nur ein Issue, das die Zeile „Szenarien: keine.“ mit Grund enthält (z. B. reine Doku oder Technik ohne sichtbares Verhalten).
 4. **Tatsächlich prüfen:** während der Arbeit die betroffenen Tests lokal (`npm run check`, `npm run lint`, bei Oberfläche zusätzlich die Rauchtests der betroffenen Seiten mit `npm run test:e2e`). Den vollen Lauf macht GitHub. Im Bericht trennen, was ausgeführt, übersprungen und nur empfohlen ist.
-5. **Vorschau:** Ändert ein Issue, was man sieht, zeigt die KI Sebastian das Ergebnis, bevor die unabhängige Prüfung beginnt (Skill `vorschau`). Verzichten kann nur die Klärung, mit der Zeile „Vorschau: keine.“ und Grund im Issue.
-6. **Entwurf und unabhängige Prüfung:** Pull Request als Entwurf anlegen (`gh pr create --draft`), mit vollständiger Beschreibung nach Vorlage. Dann läuft einmal die unabhängige Prüfung (unten). Eine zweite nur nach einem Befund „hoch“, nur für dessen Korrektur.
+5. **Vorschau:** Ändert ein Issue, was man sieht, zeigt die KI Sebastian das Ergebnis, bevor die unabhängige Prüfung beginnt (Skill `vorschau`); dafür wird der Pull Request schon hier als Entwurf angelegt. Verzichten kann nur die Klärung, mit der Zeile „Vorschau: keine.“ und Grund im Issue.
+6. **Entwurf und unabhängige Prüfung:** Gab es keine Vorschau, jetzt den Pull Request als Entwurf anlegen (`gh pr create --draft`); in jedem Fall mit vollständiger Beschreibung nach Vorlage. Dann läuft einmal die unabhängige Prüfung (unten). Eine zweite nur nach einem Befund „hoch“, nur für dessen Korrektur.
 7. **Fertig:** Auf „bereit“ (`gh pr ready <nummer>`) erst, wenn die Prüfung beendet, ihre Befunde behoben oder begründet und alle Prüfungen auf GitHub für den letzten Stand grün sind. Erst dann bekommt Sebastian den Link. Die KI wartet selbst auf den Lauf (`gh pr checks <nummer> --watch` im Hintergrund) und bittet ihn nie, Bescheid zu geben.
 
 Für die Umsetzung gilt außerdem:
@@ -51,7 +51,7 @@ Für die Umsetzung gilt außerdem:
 
 - Jede Umsetzung läuft in einer eigenen, frischen Session für genau ein Issue; danach nimmt sie sich kein weiteres vor. Auftrag an eine neue Session: „Setze #<nummer> um, nach `CLAUDE.md`.“
 - Fasst Claude Code das Gespräch automatisch zusammen, beginnt die Session nichts Neues mehr, schreibt den Stand (Pull Request, letzter Commit, laufende Prüfungen) als Kommentar ins Issue und endet, sobald ein laufender Prüflauf beendet ist.
-- **Freigaben:** Nur Sebastian setzt `geklärt` und übernimmt Pull Requests, jeweils selbst auf GitHub. Einzige Ausnahme: Reine Textänderungen aus `/redaktion` übernimmt GitHub nach grünen Prüfungen selbst (#24, `docs/betrieb.md`). Seine übrigen Freigaben stehen in seinen eigenen Worten im Issue oder Pull Request; ohne diesen Beleg behauptet keine Session seine Zustimmung.
+- **Freigaben:** Nur Sebastian setzt `geklärt` und übernimmt Pull Requests, jeweils selbst auf GitHub. Einzige Ausnahme: Vorschläge aus `/redaktion`, die nur Texte ändern, übernimmt GitHub nach grünen Prüfungen selbst (#24; was „nur Texte“ heißt: `docs/betrieb.md`, „Wie Änderungen ins Internet kommen“). Seine übrigen Freigaben stehen in seinen eigenen Worten im Issue oder Pull Request; ohne diesen Beleg behauptet keine Session seine Zustimmung.
 
 ## Unabhängige Prüfung
 

@@ -1,5 +1,6 @@
-# Tägliche Paketprüfung auf main (Issue #41, S6, docs/betrieb.md): Vorschläge aus /redaktion, die nur Abschnitte,
-# ihre Bilder und die Anmeldung zur Fahrt (#35) ändern, hält eine neue Sicherheitslücke in einem Paket nicht mehr auf. Damit sie trotzdem auffällt, prüft dieser
+# Tägliche Paketprüfung auf main (Issue #41, S6, docs/betrieb.md): Vorschläge aus /redaktion, die nur Texte ändern (was
+# das heißt: docs/betrieb.md, „Wie Änderungen ins Internet kommen“), hält eine neue Sicherheitslücke in einem Paket
+# nicht mehr auf. Damit sie trotzdem auffällt, prüft dieser
 # Ablauf main jeden Morgen. Ist er rot, schickt GitHub eine Mail an die Person, die den Zeitplan zuletzt geändert hat
 # (Sebastian, der den Pull Request übernimmt); behoben wird das in einem eigenen Pull Request, der die Pakete
 # aktualisiert. Von Hand starten: „Actions“ → „Paketprüfung“ → „Run workflow“.
