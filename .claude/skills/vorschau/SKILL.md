@@ -14,7 +14,7 @@ Aus den Szenarien die Fälle, in denen die Seite anders aussieht: je betroffener
 ## 2. Erzeugen
 
 - **Bildschirmfotos:** mit Playwright gegen den lokalen Bau der Seite mit erfundenen Angaben, je Fall ein Bild, gesammelt in einer HTML-Datei `lokal/vorschau-<nummer>.html` (git ignoriert `lokal/`). Die Datei öffnet sich mit Doppelklick und lädt nichts von fremden Servern.
-- **Vorschau-Link:** GitHub baut zu jedem Pull Request eine eigene Vorschau-Adresse, getrennt von der echten Seite (Adresse und Ablauf: `docs/betrieb.md`). Dafür den Pull Request als Entwurf schon jetzt anlegen. So kann Sebastian es auf dem eigenen iPhone ausprobieren.
+- **Vorschau-Link:** GitHub baut zu jedem Pull Request eine eigene Vorschau-Adresse, getrennt von der echten Seite (Adresse und Ablauf: `docs/betrieb.md`). Dafür den Pull Request als Entwurf schon jetzt anlegen. So kann Sebastian es auf dem eigenen iPhone ausprobieren. Die Vorschau hat keine Schlüssel (#77): Anmeldung zur Fahrt und Speichern in `/redaktion` gehen dort nicht; das gehört zu „was die Vorschau nicht zeigt“.
 
 ## 3. Zeigen
 
