@@ -337,6 +337,14 @@ Geklärt mit `grill-me` am 29.12.2026; Protokoll und Szenarien in #106, jeweils 
 3. **Was nach Austritt, Entfernen oder Löschen des Kontos bleibt, steht vollständig da**, auch der Ablehnungsgrund ohne Namen. Die Regel selbst ist in `sebivtt/bingo` entschieden (dort `docs/entscheidungen.md`, Eintrag zu #8).
 4. **Eigener Pull Request, getrennt von der Sicherung (#107)**, damit die Angaben nicht auf die dort offene Frage warten.
 
+## 2026-12-29 Veröffentlichen: Rot, wenn der neueste Stand unklar ist (#90)
+
+Geklärt am 21.12.2026 (Kurzform); Protokoll und Szenarien S1–S7 in #90, Kommentare „Protokoll der Klärung (21.12.2026)“ und „Szenarien (21.12.2026)“. **Ergänzt Nr. 4 des Eintrags zu #66** (13.12.2026, „Gegen Wettläufe“); der Rest gilt weiter.
+
+1. **Übersprungen wird nur, wenn GitHub sicher einen anderen Stand von `main` nennt.** Bisher zählte auch eine gescheiterte Abfrage als „main ist weiter“: Der Lauf war grün, nichts ging online, und niemand bekam eine Mail.
+2. **Bis zu drei Versuche, dann rot** (Frage 2 der Klärung): Scheitert die Abfrage oder ist die Antwort keine vollständige Kennung, fragt der Lauf nach 10 Sekunden erneut. Nach dem dritten Versuch endet er rot, veröffentlicht nichts, und GitHub schickt die übliche Mail. Grund: Kurze Störungen sollen keine Mail auslösen, eine fehlende Veröffentlichung aber auffallen.
+3. **Nicht gewählt:** ein automatischer neuer Start des ganzen Laufs. Was bei Rot zu tun ist, steht in `docs/betrieb.md`, „Wenn etwas schiefgeht“.
+
 ## 2026-12-29 Echtes Vereinslogo (#17)
 
 Geklärt mit `grill-me` am 29.12.2026; Protokoll und Szenarien S1–S9 in #17, Kommentare „Protokoll der Klärung (29.12.2026)“ und „Szenarien (29.12.2026)“. **Ersetzt Nr. 3 des Eintrags „Erscheinungsbild (#4)“** (04.12.2026) und aus dessen Nr. 2 die Schrift Pinyon Script: Sie wurde nur in der alten Zeichnung gebraucht und ist samt Paket entfernt.

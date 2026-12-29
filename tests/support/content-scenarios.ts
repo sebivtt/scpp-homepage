@@ -62,18 +62,23 @@ function changeWord(dir: string) {
   save(dir, { ...first, body: lines.join('\n') });
 }
 
+/** Legt einen neuen Abschnitt vor Pisten-Bingo an; ist der Dateiname `baseId` vergeben, mit angehängter Nummer. */
+function createSection(dir: string, baseId: string, title: string, body: string) {
+  const sections = readSections(dir);
+  let id = baseId;
+  for (let n = 2; sections.some((section) => section.id === id); n += 1) id = `${baseId}-${n}`;
+  const position = Math.max(0, ...sections.filter((section) => section.id !== lastSectionId).map((section) => section.position)) + 10;
+  writeFileSync(join(dir, `${id}.md`), writeSectionFile({ title, position, body }));
+}
+
 /** S2: Abschnitt „Nächste Fahrt 2028“ mit Termin, Kosten und Mail-Adresse anlegen (alles erfunden). */
 function addSection(dir: string) {
-  const sections = readSections(dir);
-  let id = 'naechste-fahrt-2028';
-  for (let n = 2; sections.some((section) => section.id === id); n += 1) id = `naechste-fahrt-2028-${n}`;
-  const position = Math.max(0, ...sections.filter((section) => section.id !== lastSectionId).map((section) => section.position)) + 10;
   const body = [
     'Termin: **14.–21. Januar 2028**, Kosten etwa 650 Euro pro Person.',
     '',
     'Anmelden per Mail an [anna@example.org](mailto:anna@example.org).',
   ].join('\n');
-  writeFileSync(join(dir, `${id}.md`), writeSectionFile({ title: 'Nächste Fahrt 2028', position, body }));
+  createSection(dir, 'naechste-fahrt-2028', 'Nächste Fahrt 2028', body);
 }
 
 /** S3: die Überschrift des ersten Abschnitts ändern, dazu die von Pisten-Bingo, damit auch dessen Inhalt frei bleibt. */
@@ -98,14 +103,19 @@ function moveAndDelete(dir: string) {
   for (const name of sectionImageNames(deleted.body)) if (!stillUsed.has(name)) rmSync(join(dir, IMAGE_DIR, name), { force: true });
 }
 
-/** S5: ein Foto in den ersten Abschnitt mit Platz einfügen, als Datei im Bilder-Ordner wie aus /redaktion (#33). */
+/**
+ * S5: ein Foto einfügen, als Datei im Bilder-Ordner wie aus /redaktion (#33). Es kommt in den ersten Abschnitt mit
+ * Platz. Sind alle voll, kommt es in einen neuen, erfundenen Abschnitt „Fotos 2028“ vor Pisten-Bingo (#91): Ein viertes
+ * Bild in einem Abschnitt ließe /redaktion nicht zu, und der Bau bräche ab, ohne dass am Code etwas falsch ist.
+ */
 function addPhoto(dir: string) {
-  const sections = readSections(dir);
-  const target = sections.find((section) => sectionImageNames(section.body).length < MAX_IMAGES_PER_SECTION) ?? sections[0];
+  const target = readSections(dir).find((section) => sectionImageNames(section.body).length < MAX_IMAGES_PER_SECTION);
   const name = 'bild-2027-01-10-ab12.png';
   mkdirSync(join(dir, IMAGE_DIR), { recursive: true });
   writeFileSync(join(dir, IMAGE_DIR, name), testPng(1600, 1067));
-  save(dir, { ...target, body: `${target.body}\n\n![Blick vom Gipfel](bilder/${name})` });
+  const photo = `![Blick vom Gipfel](${IMAGE_DIR}/${name})`;
+  if (target) save(dir, { ...target, body: `${target.body}\n\n${photo}` });
+  else createSection(dir, 'fotos-2028', 'Fotos 2028', `Erfundene Fotos von der Piste.\n\n${photo}`);
 }
 
 const DAY = 24 * 60 * 60 * 1000;

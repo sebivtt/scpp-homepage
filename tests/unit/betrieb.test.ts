@@ -4,8 +4,13 @@
 // Vorbild: sebivtt/bingo, tests/unit/betrieb.test.ts (dort ohne Datenbank-Teile).
 // Seit #77 laufen Vorschauen im eigenen Worker `scpp-homepage-vorschau` ohne Schlüssel und ohne Speicher; Szenarien aus
 // #77, Kommentar „Szenarien (21.12.2026)“.
+// Seit #90 endet der Lauf rot, wenn GitHub nicht sagt, welcher Stand von main der neueste ist; Szenarien S1–S7 aus #90,
+// Kommentar „Szenarien (21.12.2026)“. Dieser Schritt wird hier wirklich ausgeführt, mit nachgebautem `git`.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
 const root = new URL('../../', import.meta.url);
@@ -179,6 +184,125 @@ describe('Veröffentlichen nach dem Übernehmen in main', () => {
   it('S6: die eigenen Prüfungen warten nicht auf eine laufende Veröffentlichung (#66)', () => {
     assert.match(deployJob(), /concurrency:\s*\n\s+group: production/);
     assert.doesNotMatch(publish().slice(0, positionOf(publish(), 'jobs:')), /concurrency:/);
+  });
+});
+
+/** Die Befehle des Schritts „Ist das noch der neueste Stand von main?“, so wie GitHub sie ausführt. */
+function latestCheckScript() {
+  const step = deployJob().slice(positionOf(deployJob(), 'name: Ist das noch der neueste Stand von main?'));
+  const lines = step.slice(positionOf(step, 'run: |')).split('\n').slice(1);
+  const indent = /^ */.exec(lines[0])?.[0] ?? '';
+  const end = lines.findIndex((line) => line.trim() !== '' && !line.startsWith(indent));
+  return lines.slice(0, end).map((line) => line.slice(indent.length)).join('\n');
+}
+
+/** Eine Antwort auf die Abfrage: was `git` ausgibt und ob es mit Fehler endet. */
+interface Answer {
+  output?: string;
+  fails?: boolean;
+}
+
+const OWN_SHA = 'a1'.repeat(20);
+const NEWER_SHA = 'b2'.repeat(20);
+const sha = (value: string): Answer => ({ output: `${value}\trefs/heads/main\n` });
+const UNREACHABLE: Answer = { fails: true };
+
+/**
+ * Führt den Schritt für den geprüften Stand `OWN_SHA` aus wie GitHub (`bash -e`, ohne `pipefail`). `git` und `sleep`
+ * sind nachgebaut: `git` gibt der Reihe nach die `answers`, `sleep` merkt sich nur die Dauer.
+ */
+function runLatestCheck(answers: Answer[]) {
+  const dir = mkdtempSync(join(tmpdir(), 'scpp-neuester-stand-'));
+  const file = (name: string) => join(dir, name);
+  const readOr = (name: string) => (existsSync(file(name)) ? readFileSync(file(name), 'utf8') : '');
+  try {
+    answers.forEach(({ output = '', fails = false }, index) => {
+      writeFileSync(file(`answer-${index + 1}`), output);
+      writeFileSync(file(`status-${index + 1}`), fails ? '128' : '0');
+    });
+    const git = ['#!/bin/bash', 'echo "$*" >> "$FAKE/calls"', 'n=$(wc -l < "$FAKE/calls" | tr -d " ")', 'cat "$FAKE/answer-$n"', 'exit "$(cat "$FAKE/status-$n")"'];
+    writeFileSync(file('git'), `${git.join('\n')}\n`);
+    writeFileSync(file('sleep'), '#!/bin/bash\necho "$1" >> "$FAKE/waits"\n');
+    for (const name of ['git', 'sleep']) chmodSync(file(name), 0o755);
+    writeFileSync(file('step.sh'), latestCheckScript());
+    const result = spawnSync('bash', ['-e', file('step.sh')], {
+      encoding: 'utf8',
+      env: { PATH: `${dir}:${process.env.PATH}`, FAKE: dir, CHECKED_SHA: OWN_SHA, GITHUB_OUTPUT: file('output') },
+    });
+    const lines = (name: string) => readOr(name).split('\n').filter(Boolean);
+    return { status: result.status, log: result.stdout, output: readOr('output').trim(), queries: lines('calls'), waits: lines('waits').map(Number) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe('Welcher Stand von main ist der neueste? (#90)', () => {
+  const QUERY = 'ls-remote origin refs/heads/main';
+  const FAILED = '::error::Nicht veröffentlicht: Konnte bei GitHub nicht feststellen, welcher Stand von main der neueste ist. Die bisherige Seite bleibt online. Bitte den Lauf neu starten (docs/betrieb.md).';
+
+  /** Rot nach genau drei Versuchen, ohne Freigabe zum Bauen und ohne den Hinweis „Übersprungen“. */
+  const assertRed = (answers: Answer[]) => {
+    const run = runLatestCheck(answers);
+    assert.notEqual(run.status, 0, 'der Lauf ist rot');
+    assert.deepEqual(run.queries, [QUERY, QUERY, QUERY]);
+    assert.doesNotMatch(run.output, /latest=/);
+    assert.ok(run.log.includes(FAILED), run.log);
+    assert.doesNotMatch(run.log, /Übersprungen/);
+    assert.equal(run.waits.length, 2, 'wartet nur zwischen den Versuchen');
+    assert.ok(run.waits.every((seconds) => seconds >= 2), 'einige Sekunden Abstand');
+    assert.ok(run.waits.reduce((sum, seconds) => sum + seconds, 0) <= 30, 'höchstens etwa eine halbe Minute');
+  };
+
+  it('S1: nennt GitHub gleich den geprüften Stand, wird ohne Warten veröffentlicht', () => {
+    const run = runLatestCheck([sha(OWN_SHA)]);
+    assert.deepEqual([run.status, run.output, run.queries, run.waits], [0, 'latest=true', [QUERY], []]);
+  });
+
+  it('S2: scheitern ein oder zwei Versuche und klappt der nächste, wird veröffentlicht', () => {
+    for (const failures of [[UNREACHABLE], [UNREACHABLE, UNREACHABLE]]) {
+      const run = runLatestCheck([...failures, sha(OWN_SHA)]);
+      assert.deepEqual([run.status, run.output, run.queries.length], [0, 'latest=true', failures.length + 1]);
+      assert.doesNotMatch(run.log, /::error::/);
+    }
+  });
+
+  it('S3: ist main sicher weiter, überspringt der Lauf grün und nennt den neueren Stand', () => {
+    const run = runLatestCheck([sha(NEWER_SHA)]);
+    assert.deepEqual([run.status, run.output, run.queries], [0, 'latest=false', [QUERY]]);
+    assert.ok(run.log.includes(`::notice::Übersprungen: main ist inzwischen bei ${NEWER_SHA}; dessen eigener Lauf veröffentlicht.`));
+  });
+
+  it('S4: scheitert die Abfrage dreimal, ist der Lauf rot und nichts wird gebaut oder veröffentlicht', () => {
+    assertRed([UNREACHABLE, UNREACHABLE, UNREACHABLE]);
+    // Eine Antwort aus einer gescheiterten Abfrage zählt nicht, auch wenn sie brauchbar aussieht.
+    const failedWithSha = { ...sha(NEWER_SHA), fails: true };
+    assertRed([failedWithSha, failedWithSha, failedWithSha]);
+    // Nach einem roten Schritt laufen die übrigen nur, wenn sie das ausdrücklich verlangen; keiner tut das.
+    const steps = deployJob().slice(positionOf(deployJob(), 'name: Ist das noch der neueste Stand von main?'));
+    assert.doesNotMatch(steps, /continue-on-error|always\(\)|failure\(\)|cancelled\(\)/);
+  });
+
+  it('S5: eine leere Antwort zählt wie eine gescheiterte Abfrage', () => {
+    assertRed([{}, {}, {}]);
+  });
+
+  it('S6: eine Antwort ohne vollständige Kennung zählt nicht; danach gilt die erste brauchbare', () => {
+    const unusable: Answer[] = [
+      sha(OWN_SHA.slice(0, 39)),
+      sha(`${OWN_SHA}0`),
+      sha('g'.repeat(40)),
+      { output: 'Service Unavailable\n' },
+    ];
+    for (const answer of unusable) assertRed([answer, answer, answer]);
+    assert.equal(runLatestCheck([unusable[0], sha(OWN_SHA)]).output, 'latest=true');
+    assert.equal(runLatestCheck([unusable[3], sha(NEWER_SHA)]).output, 'latest=false');
+  });
+
+  it('S7: die Hilfe erklärt den roten Lauf und wie man ihn neu startet', () => {
+    // Ein Neustart führt denselben Schritt noch einmal aus; was dann gilt, zeigen S1 und S3.
+    const help = read('docs/betrieb.md').split('\n').find((line) => line.startsWith('- **Veröffentlichen scheitert bei „Ist das noch der neueste Stand von main?“'));
+    assert.ok(help, 'Punkt in „Wenn etwas schiefgeht“ fehlt');
+    for (const text of ['„Actions“', '„Veröffentlichen“', '„Re-run', '„Run workflow“', '`main`']) assert.ok(help.includes(text), text);
   });
 });
 
