@@ -282,3 +282,11 @@ Geklärt mit `grill-me` am 21.12.2026; Protokoll und Szenarien S1–S8 in #81, K
 2. **Grundlage: EU-US Data Privacy Framework, sonst die Standardvertragsklauseln der EU** (Frage 1). Der Satz bleibt richtig, wenn sich die Eintragung eines Dienstes ändert. Ob die Dienste eingetragen sind, sieht die umsetzende Session nach und schreibt das Ergebnis in den Pull Request.
 3. **Der Abschnitt „Bingo“ bleibt unverändert**; ihn ändert #36.
 4. Ob die Texte rechtlich reichen, entscheidet weiter Sebastian (Eintrag zu #3, Inhalt Nr. 5).
+
+## 2026-12-29 Neuere Fassung von `css-select` erzwungen (#102)
+
+Geklärt am 23.12.2026 (Protokoll in #102). Anlass: Die Paketprüfung (`npm audit`, `CONTRIBUTING.md` Abschnitt 5) meldet hohe Lücken in `domutils` bis einschließlich 4.0.2. Das Paket kommt über Astro → `svgo` → `css-select` mit; `svgo` 4.1.0 verlangt `css-select` ^6, und das verlangt `domutils` ^3. Ergänzt den Eintrag zu #53; der bleibt gültig.
+
+1. **`package.json` legt unter `overrides` zusätzlich `css-select` auf ^7.0.0 fest**; `package-lock.json` zieht nach. `css-select` 7 verlangt selbst `domutils` ab 4.0.2 und bringt damit das behobene 4.1.2 samt passendem `domhandler` 6 mit. Nicht gewählt: nur `domutils` auf ^4 erzwingen (`css-select` 6 ist dafür nicht gebaut, zwei Fassungen von `domhandler` lägen nebeneinander), auf eine neue Fassung von `svgo` oder Astro warten (hätte jeden Pull Request mit Code bis dahin aufgehalten), `npm audit fix --force` (hätte Astro auf 5.x zurückgestuft) und die Meldungen von der Paketprüfung ausnehmen (hätte die Regel in `CONTRIBUTING.md` Abschnitt 5 geändert). Astro, `svgo` und andere Pakete bleiben, wie sie sind.
+2. **Risiko gering:** `svgo` 4.1.0 ist offiziell nur mit `css-select` 6 angegeben, läuft beim Bau unserer Seite aber gar nicht (Eintrag zu #53, Nr. 2). Die mit `css-select` 7.0.0 gebaute Seite ist Datei für Datei gleich der mit 6.0.0 gebauten (geprüft am 29.12.2026).
+3. **Der Eintrag unter `overrides` kann wegfallen, sobald `svgo` selbst `css-select` ab 7 verlangt** (zu sehen mit `npm ls css-select` ohne den Eintrag). Eine eigene Überwachung dafür gibt es nicht; wer Astro oder `svgo` aktualisiert, prüft es dabei.
