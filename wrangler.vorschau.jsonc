@@ -1,0 +1,20 @@
+// Worker für Vorschauen je Pull Request (#77), getrennt von der echten Seite (wrangler.jsonc). Warum: docs/entscheidungen.md,
+// Eintrag zu #77. Hier gibt es keine Geheimnisse, keinen Speicher „KV“ und keine eigene Adresse: Vorschauen verschicken
+// keine Mails und speichern nichts. Programm und Dateien sind dieselben wie bei der echten Seite
+// (tests/unit/betrieb.test.ts prüft, dass beide Dateien darin übereinstimmen).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "scpp-homepage-vorschau",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-20",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": true
+  },
+  // Keine Adresse unter workers.dev, nur je Pull Request eine eigene Vorschau-Adresse
+  // (pr-<nummer>-scpp-homepage-vorschau.scpisteundprosecco.workers.dev).
+  "workers_dev": false,
+  "preview_urls": true
+}
