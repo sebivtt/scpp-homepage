@@ -1,6 +1,6 @@
 // Der Bestätigungslink der Anmeldung zur Fahrt (Issue #34). Die Angaben stecken verschlüsselt im Link selbst, damit
-// die Seite sie nirgends speichern muss: Erst wenn die Person den Link öffnet, entschlüsselt das Programm bei
-// Cloudflare sie und schickt sie an Sebastian. Den Schlüssel kennt nur das Programm (REGISTRATION_SECRET,
+// die Seite sie nirgends speichern muss: Erst wenn die Person den Link öffnet und dort den Knopf antippt
+// (#78), schickt das Programm bei Cloudflare sie an Sebastian. Den Schlüssel kennt nur das Programm (REGISTRATION_SECRET,
 // docs/betrieb.md, Schritt F); wer den Link verändert, macht ihn ungültig.
 import type { RegistrationValues } from './form.ts';
 

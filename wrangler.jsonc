@@ -18,7 +18,7 @@
   // Keine Vorschau- und Fassungs-Adressen unter workers.dev: Jede Fassung dieses Workers hätte die echten Schlüssel (#77).
   // Vorschauen laufen im eigenen Worker ohne Schlüssel und ohne Speicher (wrangler.vorschau.jsonc).
   "preview_urls": false,
-  // Speicher der Anmeldung zur Fahrt (#34, docs/betrieb.md Schritt F1): Zähler je Verbindung und für alle zusammen (#79), geklickte Links, keine Personendaten.
+  // Speicher der Anmeldung zur Fahrt (#34, docs/betrieb.md Schritt F1): Zähler je Verbindung und für alle zusammen (#79), bestätigte Links, keine Personendaten.
   "kv_namespaces": [{ "binding": "REGISTRATION_STORE", "id": "1adbf790fa974310b1c70df0f304b1a7" }],
   "routes": [
     { "pattern": "scpisteundprosecco.de", "custom_domain": true },

@@ -1,10 +1,10 @@
 // Was das Programm bei Cloudflare (src/worker.ts) für die Anmeldung zur Fahrt tut (SPT-01, Issue #34):
-// Formular annehmen, Bestätigungslink verschicken, nach dem Klick Sebastian benachrichtigen und nach dem
-// Anmeldeschluss Knopf und Formular ausblenden. Jede Meldung ist eine eigene gebaute Seite unter /anmeldung/…;
+// Formular annehmen, Bestätigungslink verschicken, nach dem Tipp auf „Anmeldung bestätigen“ (#78) Sebastian
+// benachrichtigen und nach dem Anmeldeschluss Knopf und Formular ausblenden. Jede Meldung ist eine eigene gebaute Seite unter /anmeldung/…;
 // nach dem Absenden leitet das Programm dorthin weiter, sodass auch Neuladen nichts doppelt abschickt.
 import settingsFile from '../../content/registration.json' with { type: 'json' };
-import { checkRegistration, closedHtml, renderForm, replaceRegion, type RegistrationErrors, type RegistrationValues } from './form.ts';
-import { connectionId, LINK_LIFETIME_MS, linkId, openRegistration, sealRegistration } from './link.ts';
+import { checkRegistration, closedHtml, confirmHtml, renderForm, replaceRegion, type RegistrationErrors, type RegistrationValues } from './form.ts';
+import { connectionId, LINK_LIFETIME_MS, linkId, openRegistration, sealRegistration, type PendingRegistration } from './link.ts';
 import { confirmationMail, pause, registrationMail, sendMail } from './mail.ts';
 import { isRegistrationOpen, readRegistrationSettings, type RegistrationSettings } from './settings.ts';
 import type { ResultPage } from './texts.ts';
@@ -140,19 +140,49 @@ function formWithErrors(
   return adjustedPage(url, env, '/anmeldung', (html) => replaceRegion(html, 'registration-form', renderForm(settings, values, errors)), 400);
 }
 
+/** Ein gültiger, noch nicht bestätigter Link. */
+interface OpenLink {
+  setup: Ready;
+  registration: PendingRegistration;
+  id: string;
+  key: string;
+}
+
 /**
- * Link aus der Mail geöffnet (S3, S13, S14, S16, S17). Der Anmeldeschluss zählt hier nicht mehr, nur der Link.
- * „Danke“ und das Merken des Links gibt es nur, wenn Resend die Mail an Sebastian angenommen hat (#88).
+ * Prüft einen Link, ohne etwas zu verschicken oder zu merken; ist nichts mehr zu bestätigen, der Name der passenden
+ * Meldung (S13, S14). Der Anmeldeschluss zählt hier nicht mehr, nur der Link (S16).
  */
-async function confirm(url: URL, env: RegistrationEnv, now: Date, wait?: RegistrationOptions['wait']) {
+async function checkLink(token: string, env: RegistrationEnv, now: Date): Promise<OpenLink | ResultPage> {
   const setup = ready(env);
-  if (!setup) return result(url, 'fehler');
-  const token = url.searchParams.get('link') ?? '';
+  if (!setup) return 'fehler';
   const registration = await openRegistration(token, setup.secret, now);
-  if (!registration) return result(url, 'abgelaufen');
+  if (!registration) return 'abgelaufen';
   const id = await linkId(token);
   const key = `link:${id}`;
-  if (await setup.store.get(key)) return result(url, 'danke');
+  return (await setup.store.get(key)) ? 'danke' : { setup, registration, id, key };
+}
+
+/**
+ * Link aus der Mail geöffnet: zeigt nur den Knopf „Anmeldung bestätigen“, weil Mail-Prüfprogramme und Virenscanner
+ * Links von selbst öffnen (#78).
+ */
+async function showConfirmation(url: URL, env: RegistrationEnv, now: Date) {
+  const token = url.searchParams.get('link') ?? '';
+  const link = await checkLink(token, env, now);
+  if (typeof link === 'string') return result(url, link);
+  const html = confirmHtml(link.registration.trip, token);
+  return adjustedPage(url, env, '/anmeldung/bestaetigen', (page) => replaceRegion(page, 'registration-confirm', html));
+}
+
+/**
+ * Knopf „Anmeldung bestätigen“ angetippt (S3, S14, S17, #78): schickt die Anmeldung an Sebastian. „Danke“ und das
+ * Merken des Links gibt es nur, wenn Resend die Mail angenommen hat (#88).
+ */
+async function confirm(request: Request, url: URL, env: RegistrationEnv, now: Date, wait?: RegistrationOptions['wait']) {
+  const form = await request.formData().catch(() => new FormData());
+  const link = await checkLink(String(form.get('link') ?? ''), env, now);
+  if (typeof link === 'string') return result(url, link);
+  const { setup, registration, id, key } = link;
   if (!(await sendMail(registrationMail(registration), setup.apiKey, id, wait))) return result(url, 'fehler');
   // Erst merken, wenn Resend angenommen hat: Scheitert es oder läuft ein anderer Klick noch, geht der Link weiter (S17, #88).
   // Klappt das Merken nicht (Cloudflare nimmt je Eintrag nur einen Schreibvorgang pro Sekunde an, etwa bei zwei
@@ -160,6 +190,12 @@ async function confirm(url: URL, env: RegistrationEnv, now: Date, wait?: Registr
   const remaining = Math.ceil((registration.expires - now.getTime()) / 1000);
   await setup.store.put(key, '1', { expirationTtl: Math.max(60, remaining) }).catch(() => undefined);
   return result(url, 'danke');
+}
+
+/** Öffnen des Links zeigt den Knopf, erst sein Absenden bestätigt (#78); andere Anfragen gehen an die gebaute Seite. */
+async function answerLink(request: Request, url: URL, env: RegistrationEnv, now: Date, wait?: RegistrationOptions['wait']) {
+  if (request.method === 'GET') return showConfirmation(url, env, now);
+  return request.method === 'POST' ? confirm(request, url, env, now, wait) : null;
 }
 
 /** Liest die Einstellungen; ungültige gelten als geschlossen, weil sie schon den Bau aufhalten (settings.ts). */
@@ -182,7 +218,7 @@ export function createRegistration(options: RegistrationOptions = {}) {
     const { pathname } = url;
     try {
       if (pathname === '/anmeldung' && request.method === 'POST') return await submit(request, url, env, settings, clock(), options.wait);
-      if (pathname === '/anmeldung/bestaetigen' && request.method === 'GET') return await confirm(url, env, clock(), options.wait);
+      if (pathname === '/anmeldung/bestaetigen') return await answerLink(request, url, env, clock(), options.wait);
     } catch {
       // Speicher bei Cloudflare nicht erreichbar o. Ä.: dieselbe Meldung wie bei Resend (S17) statt einer leeren Seite.
       return result(url, 'fehler');
