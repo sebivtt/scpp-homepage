@@ -11,6 +11,7 @@ import { sectionFile } from '../support/site-copy.ts';
 
 const WILLKOMMEN = 'src/content/sections/willkommen.md';
 const TESTFAHRT = 'src/content/sections/testfahrt.md';
+/** Der Hinweis zur ganzen Fassung; bei einzelnen Angaben nennt er sie seit #89 (redaktion-widerspruch.spec.ts). */
 const hint = (title: string) =>
   `„${title}“ wurde inzwischen auf der Seite geändert. Die Änderung aus dem offenen Vorschlag passt nicht mehr dazu; hier steht jetzt die Fassung von der Seite. Den Text aus dem Vorschlag kannst du unten kopieren.`;
 const copyField = (scope: Locator | Page) => scope.getByLabel('Text aus dem Vorschlag');
@@ -34,7 +35,9 @@ test('S2 und S3: Dirk sieht die Fassung von der Seite, darüber den Hinweis, dar
   await openAs(page, fake, 'token-dirk');
   const first = card(page, 0);
   await expect(textField(first)).toHaveValue('Text von der Seite.');
-  await expect(first).toContainText(hint('Willkommen'));
+  await expect(first).toContainText(
+    '„Willkommen“ wurde inzwischen auf der Seite geändert. Der Text aus dem offenen Vorschlag passt nicht mehr dazu; hier steht jetzt der Text von der Seite. Den Text aus dem Vorschlag kannst du unten kopieren.',
+  );
   await expect(copyField(first)).toHaveValue('Annas Text.');
   await expect(copyField(first)).toHaveAttribute('readonly');
   await expect(copyField(page)).toHaveCount(1);

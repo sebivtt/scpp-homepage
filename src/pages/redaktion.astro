@@ -190,7 +190,17 @@ import Base from '../layouts/Base.astro';
   .redaktion button.delete {
     margin-inline-start: auto;
   }
-  .redaktion button:disabled {
+  /* Rahmen um den ganzen Bearbeitungsbereich, unsichtbar; er dient nur zum Sperren während des Speicherns (#87). */
+  .redaktion .editor-area {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .redaktion button:disabled,
+  .redaktion input:disabled,
+  .redaktion select:disabled,
+  .redaktion textarea:disabled {
     opacity: 0.45;
     cursor: default;
   }

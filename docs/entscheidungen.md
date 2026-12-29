@@ -344,3 +344,20 @@ Geklärt am 21.12.2026 (Kurzform); Protokoll und Szenarien S1–S7 in #90, Komme
 1. **Übersprungen wird nur, wenn GitHub sicher einen anderen Stand von `main` nennt.** Bisher zählte auch eine gescheiterte Abfrage als „main ist weiter“: Der Lauf war grün, nichts ging online, und niemand bekam eine Mail.
 2. **Bis zu drei Versuche, dann rot** (Frage 2 der Klärung): Scheitert die Abfrage oder ist die Antwort keine vollständige Kennung, fragt der Lauf nach 10 Sekunden erneut. Nach dem dritten Versuch endet er rot, veröffentlicht nichts, und GitHub schickt die übliche Mail. Grund: Kurze Störungen sollen keine Mail auslösen, eine fehlende Veröffentlichung aber auffallen.
 3. **Nicht gewählt:** ein automatischer neuer Start des ganzen Laufs. Was bei Rot zu tun ist, steht in `docs/betrieb.md`, „Wenn etwas schiefgeht“.
+
+## 2026-12-29 `/redaktion`: Während des Speicherns ist alles gesperrt (#87)
+
+Geklärt mit `grill-me` am 21.12.2026; Protokoll und Szenarien S1–S6 in #87, Kommentare „Protokoll der Klärung (21.12.2026)“ und „Szenarien (21.12.2026)“. Anlass: Nach dem Speichern ersetzt der gespeicherte Stand alle Felder; was währenddessen geschrieben wurde, war ohne Hinweis weg.
+
+1. **Solange „Speichere …“ steht, sind alle Felder und Knöpfe ausgegraut, auch „Abmelden“** (Fragen 1 und 2). Nicht gewählt: Weiterschreiben erlauben und danach zusammenführen; das wäre aufwendig und fehleranfällig. Die Meldung bleibt „Speichere …“, ohne Zusatz.
+2. **Danach ist alles wieder frei, auch nach einem Fehler und nach dem Hinweis, dass inzwischen jemand anderes gespeichert hat;** in diesen beiden Fällen stehen die Eingaben noch da. „Es gibt nichts zu speichern.“ sperrt nichts.
+3. **Technisch:** Gesperrt wird ein unsichtbarer Rahmen um den ganzen Bearbeitungsbereich statt jedes Feld einzeln. So ist auch jedes künftige Feld gesperrt, und ausgegraut bleibt danach nur, was es vorher schon war (etwa „Nach oben“ beim ersten Abschnitt).
+
+## 2026-12-29 Offener Vorschlag: Nur ersetzen, was sich widerspricht (#89)
+
+Geklärt mit `grill-me` am 21.12.2026; Protokoll und Szenarien S1–S9 in #89, Kommentare „Protokoll der Klärung (21.12.2026)“ und „Szenarien (21.12.2026)“. **Ergänzt Nr. 2 und 3 des Eintrags zu #42** (12.12.2026); der Rest gilt weiter. Anlass: Widersprach sich eine Angabe eines Abschnitts, galt der ganze Abschnitt von der Seite, und etwa eine Verschiebung aus dem Vorschlag ging mit verloren.
+
+1. **Bei Abschnitten zählen Überschrift, Reihenfolge und Text einzeln** (Frage 1): Von der Seite kommt nur, was beide verschieden geändert haben; alle übrigen Änderungen des Vorschlags bleiben.
+2. **Die Anmeldung bleibt bewusst ein Ganzes** (Frage 2): Widerspricht sich eine Angabe, kommen alle von der Seite. Die Angaben hängen zusammen; eine Mischung könnte eine Fahrt mit falschem Anmeldeschluss öffnen.
+3. **Der Hinweis nennt, was ersetzt wurde, und sagt, wenn übrige Änderungen geblieben sind** (Frage 3). Zum Kopieren steht nur das Ersetzte da; wurde nur die Reihenfolge ersetzt, gibt es kein Kopierfeld. Im Hinweis steht die Überschrift, die danach im Bearbeitungsbereich steht. Der Wortlaut steht im Text von #89, Nr. 3, und in `src/lib/redaktion/proposal-notices.ts`.
+4. **Beim bisherigen Wortlaut („die Fassung von der Seite“) bleibt es, wo sich nichts einzeln vergleichen lässt** (technisch entschieden): bei der Anmeldung, bei gelöschten Abschnitten, wenn beide Seiten einen Abschnitt unter demselben Dateinamen neu angelegt haben, und bei beschädigten Dateien.
