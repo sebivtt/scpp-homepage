@@ -67,8 +67,11 @@ export function registrationMail(registration: PendingRegistration): Mail {
   };
 }
 
-/** Pausen vor jedem erneuten Fragen, solange Resend „läuft noch“ meldet; zusammen etwa 5 Sekunden (#88). */
+/** Pausen vor jedem erneuten Fragen, solange Resend „läuft noch“ meldet (#88). */
 const RETRY_PAUSES_MS = [500, 1000, 1500, 2000];
+
+/** Später als so lange nach der ersten Anfrage fragt das Programm nicht mehr, auch wenn Resend langsam antwortet (#88). */
+const RETRY_LIMIT_MS = 5000;
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -84,18 +87,20 @@ async function isStillRunning(response: Response): Promise<boolean> {
  * Schickt eine Mail über Resend; `true` nur, wenn Resend sie angenommen hat (#88). Mit `idempotencyKey` verschickt
  * Resend dieselbe Mail innerhalb von 24 Stunden nur einmal (S14), solange der Inhalt gleich ist. Läuft ein Auftrag
  * mit demselben Kennzeichen noch (zweiter Klick im selben Moment), steht nicht fest, ob er klappt: Dann fragt die
- * Funktion nach kurzen Pausen unverändert erneut und gibt nach etwa 5 Sekunden mit `false` auf.
+ * Funktion nach kurzen Pausen unverändert erneut, zuletzt nach etwa 5 Sekunden, und gibt dann mit `false` auf.
  */
 export async function sendMail(mail: Mail, apiKey: string, idempotencyKey?: string, wait = pause): Promise<boolean> {
   const headers: Record<string, string> = { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' };
   if (idempotencyKey) headers['idempotency-key'] = idempotencyKey;
   const body = JSON.stringify({ from: SENDER, to: [mail.to], reply_to: mail.replyTo, subject: mail.subject, text: mail.text });
   const send = () => fetch('https://api.resend.com/emails', { method: 'POST', headers, body, signal: AbortSignal.timeout(10_000) });
+  const lastRetry = Date.now() + RETRY_LIMIT_MS;
   try {
     let response = await send();
     for (const ms of RETRY_PAUSES_MS) {
-      if (!(await isStillRunning(response))) break;
-      await wait(ms);
+      const remaining = lastRetry - Date.now();
+      if (remaining <= 0 || !(await isStillRunning(response))) break;
+      await wait(Math.min(ms, remaining));
       response = await send();
     }
     return response.ok;
