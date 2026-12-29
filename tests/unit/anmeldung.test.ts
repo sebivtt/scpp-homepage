@@ -2,7 +2,7 @@
 // Bestätigungslink macht. Szenarien aus #8, Kommentar „Szenarien (06.12.2026)“; die Darstellung im Browser prüft
 // tests/e2e/anmeldung.spec.ts. Mails gehen an einen Ersatz für Resend, der Speicher ist ein Ersatz für Cloudflare.
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { createWorker } from '../../src/worker.ts';
 import { anna, confirmationLink, fakeResend, fakeStore } from '../support/registration-fakes.ts';
 import { buildCopy } from '../support/site-copy.ts';
@@ -21,12 +21,18 @@ const builtPages: Record<string, string> = {
 };
 
 let clock: Date;
+/** Wartezeiten, die das Programm verlangt hat; die Tests warten sie nicht wirklich ab (#88). */
+let waits: number[];
+/** Was während einer Wartezeit passiert. */
+let duringWait: () => Promise<void>;
 let resend: ReturnType<typeof fakeResend>;
 let store: ReturnType<typeof fakeStore>;
 const originalFetch = globalThis.fetch;
 
 beforeEach(() => {
   clock = new Date('2027-03-01T10:00:00+01:00');
+  waits = [];
+  duringWait = async () => undefined;
   resend = fakeResend();
   store = fakeStore();
   globalThis.fetch = resend.fetch as typeof fetch;
@@ -37,7 +43,11 @@ afterEach(() => {
 });
 
 function setup(registration: object = OPEN, overrides: Record<string, unknown> = {}) {
-  const worker = createWorker({ registration, now: () => clock });
+  const wait = async (ms: number) => {
+    waits.push(ms);
+    await duringWait();
+  };
+  const worker = createWorker({ registration, now: () => clock, wait });
   const env = {
     ASSETS: {
       fetch: async (request: Request) => {
@@ -226,6 +236,145 @@ describe('Grenzfälle beim Bestätigen', () => {
     assert.equal(mailsTo(CONTACT).length, 2);
     assert.notEqual(mailsTo(CONTACT)[0].idempotencyKey, mailsTo(CONTACT)[1].idempotencyKey);
   });
+});
+
+// Issue #88, Kommentar „Szenarien (21.12.2026)“: „Danke“ nur, wenn Resend die Mail angenommen hat. Die Nummern S1–S6
+// in diesem Block sind die aus #88, nicht die aus #8.
+describe('„Danke“ nur nach angenommener Mail (#88)', () => {
+  const DANKE = `${ORIGIN}/anmeldung/danke`;
+  const FEHLER = `${ORIGIN}/anmeldung/fehler`;
+  const remembered = () => [...store.entries.keys()].some((key) => key.startsWith('link:'));
+
+  /** Erster Klick, dessen Auftrag bei Resend so lange läuft, bis der Test ihn mit `finish` entscheidet. */
+  async function clickInProgress(site: ReturnType<typeof setup>, link: string) {
+    const { promise, resolve } = Promise.withResolvers<boolean>();
+    resend.state.hold = promise;
+    const before = resend.bodies.length;
+    const click = site.open(link);
+    while (resend.bodies.length === before) await new Promise((done) => setImmediate(done));
+    return {
+      finish: async (works: boolean) => {
+        resend.state.hold = undefined;
+        resolve(works);
+        return location(await click);
+      },
+    };
+  }
+
+  it('#88 S1: ein Klick: „Danke“, und Sebastians Mail nennt die Zeit, zu der das Formular abgeschickt wurde', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    clock = new Date(clock.getTime() + 3 * HOUR);
+    assert.equal(location(await site.open(link)), DANKE);
+    assert.equal(mailsTo(CONTACT).length, 1);
+    assert.equal(mailsTo(CONTACT)[0].text.split('\n')[0], 'Neue Anmeldung für „Fahrt 2028“, abgeschickt am 01.03.2027, 10:00 Uhr.');
+  });
+
+  it('#88 S2: klappt der erste Versand, während der zweite Klick wartet, sagen beide „Danke“ und es kommt eine Mail', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    const first = await clickInProgress(site, link);
+    let firstPage: string | null = null;
+    duringWait = async () => {
+      firstPage ??= await first.finish(true);
+    };
+    assert.equal(location(await site.open(link)), DANKE);
+    assert.equal(firstPage, DANKE);
+    assert.equal(waits.length, 1);
+    assert.equal(mailsTo(CONTACT).length, 1);
+  });
+
+  it('#88 S3: scheitert der erste Versand nach dem zweiten Klick, geht die Anmeldung nicht verloren', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    const first = await clickInProgress(site, link);
+    assert.equal(location(await site.open(link)), FEHLER);
+    assert.equal(await first.finish(false), FEHLER);
+    assert.equal(mailsTo(CONTACT).length, 0);
+    assert.ok(!remembered(), 'der Link ist nicht gemerkt');
+    clock = new Date(clock.getTime() + 10 * 60_000);
+    assert.equal(location(await site.open(link)), DANKE);
+    assert.equal(mailsTo(CONTACT).length, 1);
+  });
+
+  it('#88 S3: scheitert der erste Versand, während der zweite Klick noch wartet, verschickt der zweite die Mail', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    const first = await clickInProgress(site, link);
+    let firstPage: string | null = null;
+    duringWait = async () => {
+      firstPage ??= await first.finish(false);
+    };
+    assert.equal(location(await site.open(link)), DANKE);
+    assert.equal(firstPage, FEHLER);
+    assert.equal(mailsTo(CONTACT).length, 1);
+  });
+
+  it('#88 S4: läuft der erste Versand auch nach etwa 5 Sekunden noch, kommt die Fehlermeldung; der nächste Klick sagt „Danke“', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    const first = await clickInProgress(site, link);
+    assert.equal(location(await site.open(link)), FEHLER);
+    const total = waits.reduce((sum, ms) => sum + ms, 0);
+    assert.ok(total >= 4000 && total <= 6000, `gewartet: ${total} ms`);
+    assert.ok(!remembered(), 'der Link ist nicht gemerkt');
+    assert.equal(await first.finish(true), DANKE);
+    assert.equal(location(await site.open(link)), DANKE);
+    assert.equal(mailsTo(CONTACT).length, 1);
+  });
+
+  it('#88 S4: auch wenn Resend langsam antwortet, fragt das Programm nach etwa 5 Sekunden nicht mehr (unabhängige Prüfung, Befund 1)', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    mock.timers.enable({ apis: ['Date'], now: clock.getTime() });
+    try {
+      const start = Date.now();
+      let lastRequest = 0;
+      resend.state.conflict = () => {
+        lastRequest = Date.now() - start;
+        mock.timers.tick(2000);
+        return Response.json({ statusCode: 409, name: 'concurrent_idempotent_requests' }, { status: 409 });
+      };
+      duringWait = async () => mock.timers.tick(waits[waits.length - 1]);
+      assert.equal(location(await site.open(link)), FEHLER);
+      assert.ok(waits.length > 0, 'fragt erneut');
+      assert.ok(lastRequest <= 5000, `letzte Anfrage nach ${lastRequest} ms`);
+      assert.ok(!remembered(), 'der Link ist nicht gemerkt');
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
+  it('#88 S5: ein Klick am nächsten Tag ohne gemerkten Link schickt denselben Inhalt; „Danke“, keine zweite Mail', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    const put = store.put;
+    store.put = async () => {
+      throw new Error('Speicher nicht erreichbar');
+    };
+    assert.equal(location(await site.open(link)), DANKE);
+    store.put = put;
+    assert.ok(!remembered(), 'der Link ist nicht gemerkt');
+    clock = new Date(clock.getTime() + 23 * HOUR);
+    assert.equal(location(await site.open(link)), DANKE);
+    const [firstBody, secondBody] = resend.bodies.slice(-2);
+    assert.equal(secondBody, firstBody);
+    assert.equal(mailsTo(CONTACT).length, 1);
+  });
+
+  for (const [name, answer] of [
+    ['„dasselbe Kennzeichen, anderer Inhalt“', () => Response.json({ statusCode: 409, name: 'invalid_idempotent_request' }, { status: 409 })],
+    ['ohne lesbaren Grund', () => new Response('Conflict', { status: 409 })],
+  ] as const) {
+    it(`#88 S6: Antwort 409 ${name}: Fehlermeldung ohne Warten, Link nicht gemerkt`, async () => {
+      const site = setup();
+      const link = await registerAnna(site);
+      resend.state.conflict = answer;
+      assert.equal(location(await site.open(link)), FEHLER);
+      assert.deepEqual(waits, []);
+      assert.ok(!remembered(), 'der Link ist nicht gemerkt');
+    });
+  }
 });
 
 describe('Schutz vor Programmen', () => {

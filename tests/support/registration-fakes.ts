@@ -33,29 +33,55 @@ export interface SentMail {
   authorization: string | null;
 }
 
+/** Eine Fehlermeldung von Resend, wie sie seine Doku („Errors“) und sein Programmpaket beschreiben. */
+const resendError = (statusCode: number, name: string) =>
+  new Response(JSON.stringify({ statusCode, name, message: name }), { status: statusCode, headers: { 'content-type': 'application/json' } });
+
 /**
- * Ersetzt `fetch` für Anfragen an Resend und merkt sich jede Mail. `fail` lässt Resend so tun, als sei es nicht
- * erreichbar (S17). Andere Adressen beantwortet der Ersatz nicht, damit kein Test fremde Server fragt.
+ * Ersetzt `fetch` für Anfragen an Resend und merkt sich jede verschickte Mail. Andere Adressen beantwortet der Ersatz
+ * nicht, damit kein Test fremde Server fragt. Kennzeichen („Idempotency-Key“) wirken wie bei Resend: gleicher Inhalt
+ * noch einmal ergibt dieselbe Antwort ohne zweite Mail, anderer Inhalt oder ein noch laufender Auftrag eine 409 (#88).
+ * `state.fail`: Resend ist nicht erreichbar (S17). `state.hold`: Ein neuer Auftrag läuft, bis das Versprechen
+ * entschieden ist; `false` lässt ihn scheitern. `state.conflict`: Jede Anfrage bekommt diese Antwort.
  */
 export function fakeResend() {
   const mails: SentMail[] = [];
   const requests: string[] = [];
-  const state = { fail: false };
+  const bodies: string[] = [];
+  const running = new Set<string>();
+  const accepted = new Map<string, string>();
+  const state: { fail: boolean; hold?: Promise<boolean>; conflict?: () => Response } = { fail: false };
   const fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const request = new Request(input, init);
     requests.push(request.url);
     if (request.url !== 'https://api.resend.com/emails') throw new Error(`Unerwartete Anfrage an ${request.url}`);
-    if (state.fail) return new Response(JSON.stringify({ message: 'nicht erreichbar' }), { status: 503 });
-    const body = (await request.json()) as Omit<SentMail, 'idempotencyKey' | 'authorization'>;
+    const text = await request.text();
+    bodies.push(text);
+    if (state.fail) return resendError(503, 'nicht_erreichbar');
+    if (state.conflict) return state.conflict();
+    const idempotencyKey = request.headers.get('idempotency-key');
+    if (idempotencyKey !== null) {
+      if (running.has(idempotencyKey)) return resendError(409, 'concurrent_idempotent_requests');
+      const earlier = accepted.get(idempotencyKey);
+      if (earlier !== undefined) return earlier === text ? Response.json({ id: 'mail-schon-verschickt' }) : resendError(409, 'invalid_idempotent_request');
+      if (state.hold) {
+        running.add(idempotencyKey);
+        const works = await state.hold;
+        running.delete(idempotencyKey);
+        if (!works) return resendError(500, 'application_error');
+      }
+      accepted.set(idempotencyKey, text);
+    }
+    const body = JSON.parse(text) as Omit<SentMail, 'idempotencyKey' | 'authorization'>;
     mails.push({
       ...body,
       to: Array.isArray(body.to) ? body.to : [body.to],
-      idempotencyKey: request.headers.get('idempotency-key'),
+      idempotencyKey,
       authorization: request.headers.get('authorization'),
     });
-    return new Response(JSON.stringify({ id: `mail-${mails.length}` }), { status: 200, headers: { 'content-type': 'application/json' } });
+    return Response.json({ id: `mail-${mails.length}` });
   };
-  return { mails, requests, state, fetch };
+  return { mails, requests, bodies, state, fetch };
 }
 
 /** Der Bestätigungslink aus einer Mail an die Person, die sich anmeldet. */

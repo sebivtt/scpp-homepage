@@ -62,7 +62,7 @@ export function formatGermanDate(isoDate: string): string {
   return `${day}.${month}.${year}`;
 }
 
-/** Datum und Uhrzeit in Deutschland, für Sebastians Mail: `06.12.2026 um 10:15 Uhr`. */
+/** Datum und Uhrzeit in Deutschland, für Sebastians Mail: `06.12.2026, 10:15 Uhr`. */
 export function formatGermanDateTime(moment: Date): string {
   const parts = new Intl.DateTimeFormat('de-DE', {
     timeZone: 'Europe/Berlin',
@@ -73,5 +73,5 @@ export function formatGermanDateTime(moment: Date): string {
     minute: '2-digit',
   }).formatToParts(moment);
   const part = (type: string) => parts.find((entry) => entry.type === type)?.value ?? '';
-  return `${part('day')}.${part('month')}.${part('year')} um ${part('hour')}:${part('minute')} Uhr`;
+  return `${part('day')}.${part('month')}.${part('year')}, ${part('hour')}:${part('minute')} Uhr`;
 }
