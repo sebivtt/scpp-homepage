@@ -8,7 +8,7 @@ import { h } from './dom.ts';
 import type { ProposalNotice } from './proposal-merge.ts';
 
 /** Wortlaut aus der Klärung von #42 (Text des Issues, „Geklärt am 07.12.2026“, Nr. 2); ohne Text zum Kopieren ohne den letzten Satz. */
-function noticeText(notice: ProposalNotice): string {
+export function noticeText(notice: ProposalNotice): string {
   const text = `„${notice.title}“ wurde inzwischen auf der Seite geändert. Die Änderung aus dem offenen Vorschlag passt nicht mehr dazu; hier steht jetzt die Fassung von der Seite.`;
   return notice.copy === undefined ? text : `${text} Den Text aus dem Vorschlag kannst du unten kopieren.`;
 }

@@ -16,6 +16,10 @@ import { parseSectionFile, writeSectionFile, type SectionContent } from './secti
 /** Inhalte eines Stands: Pfad im Repo → Kennung der Datei (bei GitHub gleich, wenn der Inhalt gleich ist). */
 export type ContentFiles = Map<string, string>;
 
+const SECTION_FIELDS = ['title', 'position', 'body'] as const;
+/** Eine Angabe eines Abschnitts, die einzeln verglichen wird: Überschrift, Position oder Text. */
+export type SectionField = (typeof SECTION_FIELDS)[number];
+
 /** Hinweis für /redaktion: Hier gilt jetzt die Fassung von der Seite (S2–S4). */
 export interface ProposalNotice {
   kind: 'section' | 'registration';
@@ -23,7 +27,14 @@ export interface ProposalNotice {
   id: string;
   /** Überschrift für den Hinweis: die von der Seite, ist der Abschnitt dort gelöscht, die aus dem Vorschlag. */
   title: string;
-  /** Text aus dem Vorschlag zum Kopieren; fehlt, wenn der Vorschlag den Abschnitt gelöscht hatte (S4). */
+  /**
+   * Welche Angaben des Abschnitts jetzt von der Seite kommen (#89); fehlt, wenn die ganze Fassung von der Seite gilt:
+   * bei der Anmeldung, bei gelöschten Abschnitten und wenn sich nichts einzeln vergleichen lässt.
+   */
+  replaced?: SectionField[];
+  /** Ob andere Änderungen des Vorschlags an diesem Abschnitt geblieben sind; nur zusammen mit `replaced` (#89). */
+  othersKept?: boolean;
+  /** Was ersetzt wurde, zum Kopieren; fehlt, wenn es nichts zu kopieren gibt (S4; nur die Position ersetzt, #89). */
   copy?: string;
 }
 
@@ -42,7 +53,6 @@ export interface MergedContent {
 /** Liest den Text einer Datei über ihre Kennung. */
 export type ReadFile = (sha: string) => Promise<string>;
 
-const SECTION_FIELDS = ['title', 'position', 'body'] as const;
 const REGISTRATION_ORDER = ['open', 'trip', 'deadline', 'section'];
 
 /** Wert nach der Regel „wer geändert hat, gewinnt“; `conflict`, wenn beide dieselbe Angabe verschieden geändert haben. */
