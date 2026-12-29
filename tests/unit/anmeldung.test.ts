@@ -2,7 +2,7 @@
 // Bestätigungslink macht. Szenarien aus #8, Kommentar „Szenarien (06.12.2026)“; die Darstellung im Browser prüft
 // tests/e2e/anmeldung.spec.ts. Mails gehen an einen Ersatz für Resend, der Speicher ist ein Ersatz für Cloudflare.
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { createWorker } from '../../src/worker.ts';
 import { anna, confirmationLink, fakeResend, fakeStore } from '../support/registration-fakes.ts';
 import { buildCopy } from '../support/site-copy.ts';
@@ -321,6 +321,28 @@ describe('„Danke“ nur nach angenommener Mail (#88)', () => {
     assert.equal(await first.finish(true), DANKE);
     assert.equal(location(await site.open(link)), DANKE);
     assert.equal(mailsTo(CONTACT).length, 1);
+  });
+
+  it('#88 S4: auch wenn Resend langsam antwortet, fragt das Programm nach etwa 5 Sekunden nicht mehr (unabhängige Prüfung, Befund 1)', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    mock.timers.enable({ apis: ['Date'], now: clock.getTime() });
+    try {
+      const start = Date.now();
+      let lastRequest = 0;
+      resend.state.conflict = () => {
+        lastRequest = Date.now() - start;
+        mock.timers.tick(2000);
+        return Response.json({ statusCode: 409, name: 'concurrent_idempotent_requests' }, { status: 409 });
+      };
+      duringWait = async () => mock.timers.tick(waits[waits.length - 1]);
+      assert.equal(location(await site.open(link)), FEHLER);
+      assert.ok(waits.length > 0, 'fragt erneut');
+      assert.ok(lastRequest <= 5000, `letzte Anfrage nach ${lastRequest} ms`);
+      assert.ok(!remembered(), 'der Link ist nicht gemerkt');
+    } finally {
+      mock.timers.reset();
+    }
   });
 
   it('#88 S5: ein Klick am nächsten Tag ohne gemerkten Link schickt denselben Inhalt; „Danke“, keine zweite Mail', async () => {
