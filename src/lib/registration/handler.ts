@@ -5,7 +5,7 @@
 import settingsFile from '../../content/registration.json' with { type: 'json' };
 import { checkRegistration, closedHtml, renderForm, replaceRegion, type RegistrationErrors, type RegistrationValues } from './form.ts';
 import { connectionId, LINK_LIFETIME_MS, linkId, openRegistration, sealRegistration } from './link.ts';
-import { confirmationMail, registrationMail, sendMail } from './mail.ts';
+import { confirmationMail, pause, registrationMail, sendMail } from './mail.ts';
 import { isRegistrationOpen, readRegistrationSettings, type RegistrationSettings } from './settings.ts';
 import type { ResultPage } from './texts.ts';
 
@@ -26,7 +26,7 @@ export interface RegistrationEnv {
   REGISTRATION_SECRET?: string;
 }
 
-/** Für Tests: andere Einstellungen als in der Datei, eine feste Uhrzeit und Warten ohne echte Wartezeit (#88). */
+/** Für Tests: andere Einstellungen als in der Datei, eine feste Uhrzeit und Warten ohne echte Wartezeit (#88, #79). */
 export interface RegistrationOptions {
   registration?: unknown;
   now?: () => Date;
@@ -35,6 +35,11 @@ export interface RegistrationOptions {
 
 /** Höchstens so viele Anmeldungen je Verbindung und Stunde (S8). */
 const LIMIT_PER_HOUR = 5;
+/** Höchstens so viele Anmeldungen pro Stunde für alle Verbindungen zusammen (#79). */
+const LIMIT_PER_HOUR_EVERYONE = 30;
+const EVERYONE_KEY = 'alle';
+/** Etwas mehr als die Sekunde, die Cloudflare zwischen zwei Schreibvorgängen auf denselben Eintrag verlangt. */
+const WRITE_PAUSE_MS = 1100;
 const HOUR_MS = 60 * 60 * 1000;
 
 interface Ready {
@@ -64,19 +69,50 @@ async function adjustedPage(url: URL, env: RegistrationEnv, path: string, change
   return new Response(change(await response.text()), { status: status ?? response.status, headers });
 }
 
-/** Zählt die Anmeldung dieser Verbindung; `false`, wenn es schon 5 in der letzten Stunde waren (S8). */
-async function withinLimit(setup: Ready, request: Request, now: Date): Promise<boolean> {
+/** Zeitpunkte der Anmeldungen aus der letzten Stunde, die unter diesem Eintrag gezählt sind. */
+async function recentTimes(store: RegistrationStore, key: string, now: Date): Promise<number[]> {
+  const times = JSON.parse((await store.get(key)) ?? '[]') as number[];
+  return times.filter((time) => time > now.getTime() - HOUR_MS);
+}
+
+/** Merkt sich nur Zeitpunkte, keine Angaben; Cloudflare löscht den Eintrag eine Stunde nach der letzten Anmeldung. */
+const saveTimes = (store: RegistrationStore, key: string, times: number[]) =>
+  store.put(key, JSON.stringify(times), { expirationTtl: HOUR_MS / 1000 });
+
+/**
+ * Zählt die Anmeldung zur Obergrenze für alle; `false`, wenn es schon 30 in der letzten Stunde waren (#79). Diesen
+ * Eintrag teilen sich alle, und Cloudflare nimmt je Eintrag nur einen Schreibvorgang pro Sekunde an: Melden sich zwei
+ * Leute in derselben Sekunde an, zählt die Funktion nach einer Pause noch einmal. Klappt auch das nicht, wirft sie
+ * den Fehler weiter, damit keine ungezählte Mail rausgeht.
+ */
+async function countForEveryone(store: RegistrationStore, now: Date, wait: typeof pause, retry = true): Promise<boolean> {
+  const recent = await recentTimes(store, EVERYONE_KEY, now);
+  if (recent.length >= LIMIT_PER_HOUR_EVERYONE) return false;
+  try {
+    await saveTimes(store, EVERYONE_KEY, [...recent, now.getTime()]);
+    return true;
+  } catch (error) {
+    if (!retry) throw error;
+    await wait(WRITE_PAUSE_MS);
+    return countForEveryone(store, now, wait, false);
+  }
+}
+
+/**
+ * Zählt die Anmeldung; `false`, wenn die Grenze dieser Verbindung (S8) oder die für alle zusammen (#79) erreicht ist.
+ * Was an einer der beiden Grenzen scheitert, zählt bei keiner mit.
+ */
+async function withinLimits(setup: Ready, request: Request, now: Date, wait: typeof pause): Promise<boolean> {
   const key = `verbindung:${await connectionId(request.headers.get('cf-connecting-ip') ?? 'unbekannt', setup.secret)}`;
-  const earlier = JSON.parse((await setup.store.get(key)) ?? '[]') as number[];
-  const recent = earlier.filter((time) => time > now.getTime() - HOUR_MS);
+  const recent = await recentTimes(setup.store, key, now);
   if (recent.length >= LIMIT_PER_HOUR) return false;
-  // Nur Zeitpunkte, keine Angaben; Cloudflare löscht den Eintrag eine Stunde nach der letzten Anmeldung.
-  await setup.store.put(key, JSON.stringify([...recent, now.getTime()]), { expirationTtl: HOUR_MS / 1000 });
+  if (!(await countForEveryone(setup.store, now, wait))) return false;
+  await saveTimes(setup.store, key, [...recent, now.getTime()]);
   return true;
 }
 
-/** Formular abgeschickt (S2, S7, S8, S12, S16, S17). */
-async function submit(request: Request, url: URL, env: RegistrationEnv, settings: RegistrationSettings, now: Date) {
+/** Formular abgeschickt (S2, S7, S8, S12, S16, S17, #79). */
+async function submit(request: Request, url: URL, env: RegistrationEnv, settings: RegistrationSettings, now: Date, wait = pause) {
   if (!isRegistrationOpen(settings, now)) return redirect(url, '/anmeldung');
   const { values, errors, trapped } = checkRegistration(await request.formData().catch(() => new FormData()));
   // Programme sollen nicht merken, dass sie aufgefallen sind (S7).
@@ -84,7 +120,7 @@ async function submit(request: Request, url: URL, env: RegistrationEnv, settings
   if (Object.keys(errors).length > 0) return formWithErrors(url, env, settings, values, errors);
   const setup = ready(env);
   if (!setup) return result(url, 'fehler');
-  if (!(await withinLimit(setup, request, now))) return result(url, 'zu-viele');
+  if (!(await withinLimits(setup, request, now, wait))) return result(url, 'zu-viele');
   const token = await sealRegistration({ ...values, trip: settings.trip, expires: now.getTime() + LINK_LIFETIME_MS }, setup.secret);
   const link = `${url.origin}/anmeldung/bestaetigen?link=${token}`;
   const sent = await sendMail(confirmationMail({ ...values, trip: settings.trip }, link), setup.apiKey);
@@ -143,7 +179,7 @@ export function createRegistration(options: RegistrationOptions = {}) {
   return async (request: Request, url: URL, env: RegistrationEnv): Promise<Response | null> => {
     const { pathname } = url;
     try {
-      if (pathname === '/anmeldung' && request.method === 'POST') return await submit(request, url, env, settings, clock());
+      if (pathname === '/anmeldung' && request.method === 'POST') return await submit(request, url, env, settings, clock(), options.wait);
       if (pathname === '/anmeldung/bestaetigen' && request.method === 'GET') return await confirm(url, env, clock(), options.wait);
     } catch {
       // Speicher bei Cloudflare nicht erreichbar o. Ä.: dieselbe Meldung wie bei Resend (S17) statt einer leeren Seite.

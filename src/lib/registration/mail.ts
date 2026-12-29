@@ -17,14 +17,18 @@ export interface Mail {
   text: string;
 }
 
-/** Die Mail an die Person, die sich anmeldet, mit dem Bestätigungslink (S2). */
-export function confirmationMail(registration: Pick<PendingRegistration, 'firstName' | 'email' | 'trip'>, link: string): Mail {
+/**
+ * Die Mail an die Person, die sich anmeldet, mit dem Bestätigungslink (S2). Sie geht an eine ungeprüfte Adresse und
+ * enthält deshalb keinen Text aus dem Formular, auch nicht den Vornamen; sonst ließe sich darüber Werbung an Fremde
+ * verschicken (#79).
+ */
+export function confirmationMail(registration: Pick<PendingRegistration, 'email' | 'trip'>, link: string): Mail {
   return {
     to: registration.email,
     replyTo: CONTACT_ADDRESS,
     subject: `Bitte bestätige deine Anmeldung: ${registration.trip}`,
     text: [
-      `Hallo ${registration.firstName},`,
+      'Hallo,',
       '',
       `du hast dich für „${registration.trip}“ angemeldet. Bitte bestätige deine Anmeldung über diesen Link:`,
       '',
@@ -73,7 +77,8 @@ const RETRY_PAUSES_MS = [500, 1000, 1500, 2000];
 /** Später als so lange nach der ersten Anfrage fragt das Programm nicht mehr, auch wenn Resend langsam antwortet (#88). */
 const RETRY_LIMIT_MS = 5000;
 
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** Wartet so viele Millisekunden. */
+export const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Ob Resend meldet, dass ein Auftrag mit demselben Kennzeichen noch läuft; jede andere 409 ist ein Fehler. */
 async function isStillRunning(response: Response): Promise<boolean> {
