@@ -1,10 +1,10 @@
 // Rauchtests zur Anmeldung zur Fahrt (SPT-01, Issue #34, Teil A von #8) mit WebKit in iPhone-Größe.
 // Szenarien aus #8, Kommentar „Szenarien (06.12.2026)“: S1, S2, S3, S10–S13, S16–S18 (S4–S9, S14, S15 prüft
-// tests/unit/anmeldung.test.ts ohne Browser).
+// tests/unit/anmeldung.test.ts ohne Browser). Mit „#78“ davor: die Szenarien aus #78, Kommentar „Szenarien (21.12.2026)“.
 // In den echten Einstellungen ist die Anmeldung geschlossen. Für die offene Anmeldung baut dieser Test eine Kopie der
 // Seite mit erfundener Fahrt und schickt jede Anfrage des Browsers durch das Programm von Cloudflare (src/worker.ts),
 // das hier im Test hinter einem kleinen Server auf dem Rechner läuft. Mails gehen an einen Ersatz für Resend; nichts verlässt den Rechner.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -17,6 +17,7 @@ import { buildCopy, type CopyBuild } from '../support/site-copy.ts';
 const OPEN = { open: true, trip: 'Testfahrt 2099', deadline: '2099-12-31', section: 'testfahrt' };
 const CONTACT = 'kontakt@scpisteundprosecco.de';
 const PRIVACY_NOTE = 'Deine Angaben nutzen wir nur, um die Fahrt zu organisieren. Mehr dazu im Datenschutz.';
+const CONFIRM_QUESTION = 'Fast fertig: Tippe auf den Knopf, damit deine Anmeldung zu „Testfahrt 2099“ bei uns ankommt.';
 const ALMOST_DONE = 'Fast geschafft: Bitte bestätige deine Anmeldung über den Link in der Mail, die wir dir geschickt haben.';
 
 let build: CopyBuild;
@@ -163,6 +164,42 @@ test.describe('offene Anmeldung', () => {
     await expect(page.getByRole('main')).not.toContainText('Testfahrt 2099');
   });
 
+  /** Meldet Anna an und öffnet den Link aus der Mail, sodass die Zwischenseite mit dem Knopf da ist (#78). */
+  async function openConfirmPage(page: Page) {
+    const site = await serveOpenRegistration(page);
+    await page.goto(`${site.origin}/anmeldung`);
+    await fillAnna(page);
+    const submit = form(page).getByRole('button', { name: 'Anmelden' });
+    const look = await buttonLook(submit);
+    await submit.click();
+    await expect(page).toHaveURL(`${site.origin}/anmeldung/fast-geschafft`);
+    await page.goto(confirmationLink(site.resend.mails[0]));
+    return { ...site, submitLook: look };
+  }
+
+  /** Farben, Schrift und Abstände eines Knopfs. */
+  const buttonLook = (button: Locator) =>
+    button.evaluate((element) => {
+      const { backgroundColor, color, fontFamily, fontSize, fontWeight, padding, borderRadius } = getComputedStyle(element);
+      return { backgroundColor, color, fontFamily, fontSize, fontWeight, padding, borderRadius };
+    });
+
+  test('Link aus der Mail: Überschrift, Text und Knopf, keine persönlichen Angaben; der Knopf meldet an (#78 S1, S2)', async ({ page, context }) => {
+    const site = await openConfirmPage(page);
+    await expect(page).toHaveTitle('Anmeldung – Ski Club Piste&Prosecco');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anmeldung');
+    const main = page.getByRole('main');
+    await expect(main).toContainText(CONFIRM_QUESTION);
+    for (const value of [anna.firstName, anna.lastName, anna.email, anna.phone, anna.message]) await expect(main).not.toContainText(value);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+    expect(site.resend.mails).toHaveLength(1);
+    await form(page).getByRole('button', { name: 'Anmeldung bestätigen' }).click();
+    await expect(page).toHaveURL(`${site.origin}/anmeldung/danke`);
+    expect(site.resend.mails.filter((mail) => mail.to.includes(CONTACT))).toHaveLength(1);
+    expect(site.foreign).toEqual([]);
+    expect(await context.cookies()).toEqual([]);
+  });
+
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(scheme === 'light' ? 'hell' : 'dunkel', () => {
       test.use({ colorScheme: scheme });
@@ -177,13 +214,24 @@ test.describe('offene Anmeldung', () => {
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(overflow).toBeLessThanOrEqual(0);
       });
+
+      test('Zwischenseite: Knopf sieht aus wie „Anmelden“ und ist gut antippbar, Kontrast nach WCAG AA, passt in iPhone-Breite (#78 S12)', async ({ page }) => {
+        const { submitLook } = await openConfirmPage(page);
+        const button = form(page).getByRole('button', { name: 'Anmeldung bestätigen' });
+        await expect(button).toBeVisible();
+        expect(await buttonLook(button)).toEqual(submitLook);
+        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect(await contrastProblems(page)).toEqual([]);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(overflow).toBeLessThanOrEqual(0);
+      });
     });
   }
 
   test.describe('ohne JavaScript', () => {
     test.use({ javaScriptEnabled: false });
 
-    test('anmelden, Mail bekommen, Link klicken: Sebastian bekommt die Anmeldung (S2, S3, S18)', async ({ page }) => {
+    test('anmelden, Mail bekommen, Link öffnen, bestätigen: Sebastian bekommt die Anmeldung (S2, S3, S18; #78 S1–S3)', async ({ page }) => {
       const site = await serveOpenRegistration(page);
       const { resend } = site;
       await page.goto(`${site.origin}/anmeldung`);
@@ -194,6 +242,9 @@ test.describe('offene Anmeldung', () => {
       expect(resend.mails.map((mail) => mail.to)).toEqual([[anna.email]]);
 
       await page.goto(confirmationLink(resend.mails[0]));
+      await expect(page.getByRole('main')).toContainText(CONFIRM_QUESTION);
+      expect(resend.mails).toHaveLength(1);
+      await form(page).getByRole('button', { name: 'Anmeldung bestätigen' }).click();
       await expect(page).toHaveURL(`${site.origin}/anmeldung/danke`);
       await expect(page.getByRole('main')).toContainText(
         'Danke, deine Anmeldung ist angekommen. Abmelden oder etwas ändern: schreib an kontakt@example.org.',

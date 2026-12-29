@@ -72,6 +72,15 @@ test('Datenschutz erklärt die Anmeldung zur Fahrt: welche Angaben, Resend und C
   await expect(registration.getByRole('link', { name: 'kontakt@example.org' })).toHaveAttribute('href', 'mailto:kontakt@example.org');
 });
 
+// Issue #78, Nr. 6: Erst der Knopf schickt die Angaben ab, nicht das Öffnen des Links.
+test('Datenschutz sagt, dass erst der Tipp auf „Anmeldung bestätigen“ die Angaben abschickt (#78)', async ({ page }) => {
+  await page.goto('/datenschutz');
+  const registration = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Anmeldung zur Fahrt' }) });
+  await expect(registration.getByRole('listitem').filter({ hasText: 'Ablauf:' })).toContainText(
+    'Erst wenn du den Link öffnest und dort auf „Anmeldung bestätigen“ tippst, schickt sie deine Angaben per Mail an mich. Tust du das nicht, kommt nichts bei mir an.',
+  );
+});
+
 test('Datenschutz nennt die Kontaktadresse für eine Löschung (S4)', async ({ page }) => {
   await page.goto('/datenschutz');
   const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });

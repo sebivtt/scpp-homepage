@@ -18,6 +18,7 @@ const builtPages: Record<string, string> = {
   '/': '<h1>Ski Club</h1><!--registration-button--><a href="/anmeldung">Jetzt anmelden</a><!--/registration-button--><h2>Willkommen</h2>',
   '/anmeldung':
     '<h1>Anmeldung</h1><!--registration-form--><p>Fahrt 2028</p><form method="post"></form><!--/registration-form--><footer>Datenschutz</footer>',
+  '/anmeldung/bestaetigen': '<h1>Anmeldung</h1><!--registration-confirm--><!--/registration-confirm--><footer>Datenschutz</footer>',
 };
 
 let clock: Date;
@@ -70,13 +71,19 @@ function setup(registration: object = OPEN, overrides: Record<string, unknown> =
           body: new URLSearchParams({ website: '', ...fields }).toString(),
         }),
       ),
+    /** Öffnet den Link nur, wie ein Mail-Programm oder Virenscanner (#78). */
     open: (link: string) => call(new Request(link)),
+    /** Tippt auf „Anmeldung bestätigen“: schickt den Link als Formular ab (#78). */
+    confirm: (link: string) =>
+      call(new Request(`${ORIGIN}/anmeldung/bestaetigen`, { method: 'POST', body: new URLSearchParams({ link: tokenOf(link) }) })),
     get: (path: string) => call(new Request(`${ORIGIN}${path}`)),
   };
 }
 
 const mailsTo = (address: string) => resend.mails.filter((mail) => mail.to.includes(address));
 const location = (response: Response) => response.headers.get('location');
+/** Der verschlüsselte Teil des Links, den das Formular der Zwischenseite im verdeckten Feld mitschickt (#78). */
+const tokenOf = (link: string) => new URL(link).searchParams.get('link') ?? '';
 
 /** Meldet Anna an und liefert den Link aus der Mail an sie. */
 async function registerAnna(site: ReturnType<typeof setup>, fields: Record<string, string> = anna) {
@@ -105,10 +112,10 @@ describe('Anmelden und Bestätigen', () => {
     assert.equal(mailsTo(CONTACT).length, 0);
   });
 
-  it('nach dem Klick auf den Link bekommt Sebastian die Anmeldung, „Antworten“ geht an die Person (S3)', async () => {
+  it('nach dem Bestätigen bekommt Sebastian die Anmeldung, „Antworten“ geht an die Person (S3)', async () => {
     const site = setup();
     const link = await registerAnna(site);
-    const response = await site.open(link);
+    const response = await site.confirm(link);
     assert.equal(response.status, 303);
     assert.equal(location(response), `${ORIGIN}/anmeldung/danke`);
     const [mail] = mailsTo(CONTACT);
@@ -121,7 +128,7 @@ describe('Anmelden und Bestätigen', () => {
 
   it('Handynummer und Nachricht stehen in Sebastians Mail (S4)', async () => {
     const site = setup();
-    await site.open(await registerAnna(site));
+    await site.confirm(await registerAnna(site));
     const [mail] = mailsTo(CONTACT);
     assert.ok(mail.text.includes(`Handynummer: ${anna.phone}`));
     assert.ok(mail.text.includes(anna.message));
@@ -129,7 +136,7 @@ describe('Anmelden und Bestätigen', () => {
 
   it('ohne Handynummer und Nachricht kommt die Anmeldung trotzdem an', async () => {
     const site = setup();
-    await site.open(await registerAnna(site, { ...anna, phone: '', message: '' }));
+    await site.confirm(await registerAnna(site, { ...anna, phone: '', message: '' }));
     const [mail] = mailsTo(CONTACT);
     assert.ok(mail.text.includes('Vorname: Anna'));
     assert.ok(!mail.text.includes(anna.message));
@@ -141,14 +148,14 @@ describe('Anmelden und Bestätigen', () => {
     for (const value of [anna.firstName, anna.lastName, anna.email, encodeURIComponent(anna.email), anna.phone]) {
       assert.ok(!link.includes(value), `Link enthält ${value}`);
     }
-    await site.open(link);
+    await site.confirm(link);
     const stored = JSON.stringify([...store.entries]);
     for (const value of [anna.firstName, anna.lastName, anna.email, anna.phone, '203.0.113.5', link.split('?')[1]]) {
       assert.ok(!stored.includes(value), `Speicher enthält ${value}`);
     }
   });
 
-  it('wer den Link nicht klickt, schickt Sebastian nichts, auch nicht mit fremder Mail-Adresse (S9)', async () => {
+  it('wer nicht bestätigt, schickt Sebastian nichts, auch nicht mit fremder Mail-Adresse (S9)', async () => {
     const site = setup();
     await site.submit({ ...anna, email: 'carla@example.org' });
     assert.equal(mailsTo('carla@example.org').length, 1);
@@ -161,7 +168,7 @@ describe('Grenzfälle beim Bestätigen', () => {
     const site = setup();
     const link = await registerAnna(site);
     clock = new Date(clock.getTime() + 24 * HOUR - 60_000);
-    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(location(await site.confirm(link)), `${ORIGIN}/anmeldung/danke`);
     assert.equal(mailsTo(CONTACT).length, 1);
   });
 
@@ -169,7 +176,7 @@ describe('Grenzfälle beim Bestätigen', () => {
     const site = setup();
     const link = await registerAnna(site);
     clock = new Date(clock.getTime() + 24 * HOUR + 60_000);
-    const response = await site.open(link);
+    const response = await site.confirm(link);
     assert.equal(response.status, 303);
     assert.equal(location(response), `${ORIGIN}/anmeldung/abgelaufen`);
     assert.equal(mailsTo(CONTACT).length, 0);
@@ -184,11 +191,11 @@ describe('Grenzfälle beim Bestätigen', () => {
     assert.equal(mailsTo(CONTACT).length, 0);
   });
 
-  it('zweimal geklickt: zweimal „Danke“, Sebastian bekommt nur eine Mail (S14)', async () => {
+  it('zweimal bestätigt: zweimal „Danke“, Sebastian bekommt nur eine Mail (S14)', async () => {
     const site = setup();
     const link = await registerAnna(site);
-    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/danke`);
-    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(location(await site.confirm(link)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(location(await site.confirm(link)), `${ORIGIN}/anmeldung/danke`);
     assert.equal(mailsTo(CONTACT).length, 1);
     // Auch wenn zwei Klicks so schnell kommen, dass der Speicher noch nichts weiß: Resend verschickt dieselbe Mail
     // nur einmal, wenn das Kennzeichen gleich ist.
@@ -208,8 +215,8 @@ describe('Grenzfälle beim Bestätigen', () => {
     const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
     const changed = link.slice(0, -1) + alphabet[alphabet.indexOf(link.slice(-1)) ^ 1];
     assert.notEqual(changed, link);
-    assert.equal(location(await site.open(changed)), `${ORIGIN}/anmeldung/danke`);
-    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(location(await site.confirm(changed)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(location(await site.confirm(link)), `${ORIGIN}/anmeldung/danke`);
     assert.equal(mailsTo(CONTACT).length, 1);
   });
 
@@ -223,7 +230,7 @@ describe('Grenzfälle beim Bestätigen', () => {
       if (key.startsWith('link:')) throw new Error('429 Too Many Requests');
       return put(key, value, options);
     };
-    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(location(await site.confirm(link)), `${ORIGIN}/anmeldung/danke`);
     assert.equal(mailsTo(CONTACT).length, 1);
   });
 
@@ -231,8 +238,8 @@ describe('Grenzfälle beim Bestätigen', () => {
     const site = setup();
     const first = await registerAnna(site);
     const second = await registerAnna(site);
-    await site.open(first);
-    await site.open(second);
+    await site.confirm(first);
+    await site.confirm(second);
     assert.equal(mailsTo(CONTACT).length, 2);
     assert.notEqual(mailsTo(CONTACT)[0].idempotencyKey, mailsTo(CONTACT)[1].idempotencyKey);
   });
@@ -250,8 +257,13 @@ describe('„Danke“ nur nach angenommener Mail (#88)', () => {
     const { promise, resolve } = Promise.withResolvers<boolean>();
     resend.state.hold = promise;
     const before = resend.bodies.length;
-    const click = site.open(link);
-    while (resend.bodies.length === before) await new Promise((done) => setImmediate(done));
+    const click = site.confirm(link);
+    // Kommt bei Resend nichts an, soll der Test scheitern statt ewig zu warten (#78).
+    const giveUp = Date.now() + 2000;
+    while (resend.bodies.length === before) {
+      assert.ok(Date.now() < giveUp, 'der Klick hat bei Resend nichts ausgelöst');
+      await new Promise((done) => setImmediate(done));
+    }
     return {
       finish: async (works: boolean) => {
         resend.state.hold = undefined;
@@ -265,7 +277,7 @@ describe('„Danke“ nur nach angenommener Mail (#88)', () => {
     const site = setup();
     const link = await registerAnna(site);
     clock = new Date(clock.getTime() + 3 * HOUR);
-    assert.equal(location(await site.open(link)), DANKE);
+    assert.equal(location(await site.confirm(link)), DANKE);
     assert.equal(mailsTo(CONTACT).length, 1);
     assert.equal(mailsTo(CONTACT)[0].text.split('\n')[0], 'Neue Anmeldung für „Fahrt 2028“, abgeschickt am 01.03.2027, 10:00 Uhr.');
   });
@@ -278,7 +290,7 @@ describe('„Danke“ nur nach angenommener Mail (#88)', () => {
     duringWait = async () => {
       firstPage ??= await first.finish(true);
     };
-    assert.equal(location(await site.open(link)), DANKE);
+    assert.equal(location(await site.confirm(link)), DANKE);
     assert.equal(firstPage, DANKE);
     assert.equal(waits.length, 1);
     assert.equal(mailsTo(CONTACT).length, 1);
@@ -288,12 +300,12 @@ describe('„Danke“ nur nach angenommener Mail (#88)', () => {
     const site = setup();
     const link = await registerAnna(site);
     const first = await clickInProgress(site, link);
-    assert.equal(location(await site.open(link)), FEHLER);
+    assert.equal(location(await site.confirm(link)), FEHLER);
     assert.equal(await first.finish(false), FEHLER);
     assert.equal(mailsTo(CONTACT).length, 0);
     assert.ok(!remembered(), 'der Link ist nicht gemerkt');
     clock = new Date(clock.getTime() + 10 * 60_000);
-    assert.equal(location(await site.open(link)), DANKE);
+    assert.equal(location(await site.confirm(link)), DANKE);
     assert.equal(mailsTo(CONTACT).length, 1);
   });
 
@@ -305,7 +317,7 @@ describe('„Danke“ nur nach angenommener Mail (#88)', () => {
     duringWait = async () => {
       firstPage ??= await first.finish(false);
     };
-    assert.equal(location(await site.open(link)), DANKE);
+    assert.equal(location(await site.confirm(link)), DANKE);
     assert.equal(firstPage, FEHLER);
     assert.equal(mailsTo(CONTACT).length, 1);
   });
@@ -314,12 +326,12 @@ describe('„Danke“ nur nach angenommener Mail (#88)', () => {
     const site = setup();
     const link = await registerAnna(site);
     const first = await clickInProgress(site, link);
-    assert.equal(location(await site.open(link)), FEHLER);
+    assert.equal(location(await site.confirm(link)), FEHLER);
     const total = waits.reduce((sum, ms) => sum + ms, 0);
     assert.ok(total >= 4000 && total <= 6000, `gewartet: ${total} ms`);
     assert.ok(!remembered(), 'der Link ist nicht gemerkt');
     assert.equal(await first.finish(true), DANKE);
-    assert.equal(location(await site.open(link)), DANKE);
+    assert.equal(location(await site.confirm(link)), DANKE);
     assert.equal(mailsTo(CONTACT).length, 1);
   });
 
@@ -336,7 +348,7 @@ describe('„Danke“ nur nach angenommener Mail (#88)', () => {
         return Response.json({ statusCode: 409, name: 'concurrent_idempotent_requests' }, { status: 409 });
       };
       duringWait = async () => mock.timers.tick(waits[waits.length - 1]);
-      assert.equal(location(await site.open(link)), FEHLER);
+      assert.equal(location(await site.confirm(link)), FEHLER);
       assert.ok(waits.length > 0, 'fragt erneut');
       assert.ok(lastRequest <= 5000, `letzte Anfrage nach ${lastRequest} ms`);
       assert.ok(!remembered(), 'der Link ist nicht gemerkt');
@@ -352,11 +364,11 @@ describe('„Danke“ nur nach angenommener Mail (#88)', () => {
     store.put = async () => {
       throw new Error('Speicher nicht erreichbar');
     };
-    assert.equal(location(await site.open(link)), DANKE);
+    assert.equal(location(await site.confirm(link)), DANKE);
     store.put = put;
     assert.ok(!remembered(), 'der Link ist nicht gemerkt');
     clock = new Date(clock.getTime() + 23 * HOUR);
-    assert.equal(location(await site.open(link)), DANKE);
+    assert.equal(location(await site.confirm(link)), DANKE);
     const [firstBody, secondBody] = resend.bodies.slice(-2);
     assert.equal(secondBody, firstBody);
     assert.equal(mailsTo(CONTACT).length, 1);
@@ -370,9 +382,138 @@ describe('„Danke“ nur nach angenommener Mail (#88)', () => {
       const site = setup();
       const link = await registerAnna(site);
       resend.state.conflict = answer;
-      assert.equal(location(await site.open(link)), FEHLER);
+      assert.equal(location(await site.confirm(link)), FEHLER);
       assert.deepEqual(waits, []);
       assert.ok(!remembered(), 'der Link ist nicht gemerkt');
+    });
+  }
+});
+
+// Issue #78, Kommentar „Szenarien (21.12.2026)“: Öffnen des Links zeigt nur eine Seite mit Knopf, erst der Knopf meldet
+// an. Die Nummern S1–S11 in diesem Block sind die aus #78, nicht die aus #8; S3 und S12 prüft tests/e2e/anmeldung.spec.ts.
+describe('Bestätigen erst mit dem Knopf (#78)', () => {
+  const DANKE = `${ORIGIN}/anmeldung/danke`;
+  const ABGELAUFEN = `${ORIGIN}/anmeldung/abgelaufen`;
+  const FEHLER = `${ORIGIN}/anmeldung/fehler`;
+  const QUESTION = 'Fast fertig: Tippe auf den Knopf, damit deine Anmeldung zu „Fahrt 2028“ bei uns ankommt.';
+  const remembered = () => [...store.entries.keys()].some((key) => key.startsWith('link:'));
+
+  /** Prüft, dass die Antwort die Zwischenseite mit Knopf ist, und liefert ihr HTML. */
+  async function confirmPage(response: Response) {
+    assert.equal(response.status, 200, `Weiterleitung nach ${location(response)}`);
+    const html = await response.text();
+    assert.ok(html.includes(QUESTION), html);
+    assert.match(html, /<button type="submit">Anmeldung bestätigen<\/button>/);
+    return html;
+  }
+
+  /** Eine Anmeldung mit verändertem Link; das veränderte Zeichen liegt mitten im Link und zählt deshalb immer. */
+  const changedLink = (link: string) => {
+    const at = link.length - 20;
+    return link.slice(0, at) + (link[at] === 'A' ? 'B' : 'A') + link.slice(at + 1);
+  };
+
+  it('#78 S1: der Link öffnet eine Seite mit Text und Knopf, ohne persönliche Angaben; Sebastian bekommt noch nichts', async () => {
+    const site = setup();
+    const response = await site.open(await registerAnna(site));
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const html = await confirmPage(response);
+    assert.ok(html.includes('<h1>Anmeldung</h1>'));
+    assert.ok(html.includes('<footer>Datenschutz</footer>'), 'der Rest der Seite bleibt');
+    for (const value of [anna.firstName, anna.lastName, anna.email, anna.phone, anna.message]) assert.ok(!html.includes(value), value);
+    assert.equal(mailsTo(CONTACT).length, 0);
+  });
+
+  it('#78 S1: Sonderzeichen im Namen der Fahrt erscheinen als Text, nicht als Teil der Seite', async () => {
+    const site = setup({ ...OPEN, trip: 'Piste & <b>Prosecco</b>' });
+    const html = await (await site.open(await registerAnna(site))).text();
+    assert.ok(html.includes('„Piste &amp; &lt;b&gt;Prosecco&lt;/b&gt;“'), html);
+  });
+
+  it('#78 S2: das Formular der Seite abgeschickt: Sebastian bekommt die Anmeldung, die Person landet auf „Danke“', async () => {
+    const site = setup();
+    const html = await confirmPage(await site.open(await registerAnna(site)));
+    assert.match(html, /<form [^>]*method="post" action="\/anmeldung\/bestaetigen"/);
+    const token = html.match(/<input type="hidden" name="link" value="([^"]+)">/)?.[1] ?? '';
+    const response = await site.confirm(`${ORIGIN}/anmeldung/bestaetigen?link=${token}`);
+    assert.equal(response.status, 303);
+    assert.equal(location(response), DANKE);
+    assert.deepEqual(mailsTo(CONTACT).map((mail) => mail.subject), ['Anmeldung: Fahrt 2028 – Anna Beispiel']);
+  });
+
+  it('#78 S4: öffnet ein Prüfprogramm den Link mehrmals, passiert nichts; danach kann die Person bestätigen', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    for (let i = 0; i < 3; i += 1) await site.open(link);
+    assert.equal(mailsTo(CONTACT).length, 0);
+    assert.ok(!remembered(), 'der Link ist nicht gemerkt');
+    await confirmPage(await site.open(link));
+    assert.equal(location(await site.confirm(link)), DANKE);
+    assert.equal(mailsTo(CONTACT).length, 1);
+  });
+
+  it('#78 S5: ein veränderter Link gilt beim Öffnen und beim Absenden als abgelaufen; Sebastian bekommt nichts', async () => {
+    const site = setup();
+    const changed = changedLink(await registerAnna(site));
+    assert.equal(location(await site.open(changed)), ABGELAUFEN);
+    assert.equal(location(await site.confirm(changed)), ABGELAUFEN);
+    assert.equal(location(await site.confirm(`${ORIGIN}/anmeldung/bestaetigen`)), ABGELAUFEN);
+    assert.equal(mailsTo(CONTACT).length, 0);
+  });
+
+  it('#78 S6: nach 25 Stunden geöffnet: gleich „abgelaufen“, ohne Knopf', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    clock = new Date(clock.getTime() + 25 * HOUR);
+    assert.equal(location(await site.open(link)), ABGELAUFEN);
+  });
+
+  it('#78 S7: nach dem Bestätigen noch einmal geöffnet: gleich „Danke“, ohne Knopf und ohne zweite Mail', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    await site.confirm(link);
+    assert.equal(location(await site.open(link)), DANKE);
+    assert.equal(mailsTo(CONTACT).length, 1);
+  });
+
+  it('#78 S8: läuft der Link zwischen Öffnen und Tippen ab, kommt „abgelaufen“ und keine Mail', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    clock = new Date(clock.getTime() + 24 * HOUR - 60_000);
+    await confirmPage(await site.open(link));
+    clock = new Date(clock.getTime() + 2 * 60_000);
+    assert.equal(location(await site.confirm(link)), ABGELAUFEN);
+    assert.equal(mailsTo(CONTACT).length, 0);
+  });
+
+  it('#78 S9: zweimal schnell getippt: beide Male „Danke“, Sebastian bekommt nur eine Mail', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    await confirmPage(await site.open(link));
+    const pages = await Promise.all([site.confirm(link), site.confirm(link)]);
+    assert.deepEqual(pages.map(location), [DANKE, DANKE]);
+    assert.equal(location(await site.confirm(link)), DANKE);
+    assert.equal(mailsTo(CONTACT).length, 1);
+  });
+
+  it('#78 S10: ist Resend beim Tippen nicht erreichbar, kommt die Fehlermeldung; später zeigt der Link wieder den Knopf und es klappt', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    resend.state.fail = true;
+    assert.equal(location(await site.confirm(link)), FEHLER);
+    resend.state.fail = false;
+    await confirmPage(await site.open(link));
+    assert.equal(location(await site.confirm(link)), DANKE);
+    assert.equal(mailsTo(CONTACT).length, 1);
+  });
+
+  for (const missing of ['RESEND_API_KEY', 'REGISTRATION_SECRET', 'REGISTRATION_STORE']) {
+    it(`#78 S11: fehlt ${missing} bei Cloudflare, zeigen Öffnen und Tippen die Fehlermeldung`, async () => {
+      const link = await registerAnna(setup());
+      const site = setup(OPEN, { [missing]: undefined });
+      assert.equal(location(await site.open(link)), FEHLER);
+      assert.equal(location(await site.confirm(link)), FEHLER);
+      assert.equal(mailsTo(CONTACT).length, 0);
     });
   }
 });
@@ -423,7 +564,7 @@ describe('Formular nicht für Mails an Fremde nutzbar (#79)', () => {
     }
   }
 
-  it('#79 S1: die Mail an die Person beginnt mit „Hallo,“, nennt den Vornamen nicht und lautet sonst wie bisher', async () => {
+  it('#79 S1: die Mail an die Person beginnt mit „Hallo,“, nennt den Vornamen nicht und verlangt den Tipp auf „Anmeldung bestätigen“ (Wortlaut #78 Nr. 5)', async () => {
     const site = setup();
     const link = await registerAnna(site);
     const [mail] = resend.mails;
@@ -433,13 +574,13 @@ describe('Formular nicht für Mails an Fremde nutzbar (#79)', () => {
       [
         'Hallo,',
         '',
-        'du hast dich für „Fahrt 2028“ angemeldet. Bitte bestätige deine Anmeldung über diesen Link:',
+        'du hast dich für „Fahrt 2028“ angemeldet. Bitte öffne diesen Link und tippe dort auf „Anmeldung bestätigen“:',
         '',
         link,
         '',
-        'Der Link gilt 24 Stunden. Erst nach dem Klick kommt deine Anmeldung bei uns an.',
+        'Der Link gilt 24 Stunden. Erst nach dem Tipp auf den Knopf kommt deine Anmeldung bei uns an.',
         '',
-        'Hast du dich nicht angemeldet? Dann ignoriere diese Mail einfach; ohne Klick passiert nichts.',
+        'Hast du dich nicht angemeldet? Dann ignoriere diese Mail einfach; ohne Bestätigung passiert nichts.',
         '',
         'Viele Grüße',
         'Ski Club Piste&Prosecco',
@@ -449,7 +590,7 @@ describe('Formular nicht für Mails an Fremde nutzbar (#79)', () => {
 
   it('#79 S2: Sebastians Mail nennt Vorname und übrige Angaben wie bisher', async () => {
     const site = setup();
-    await site.open(await registerAnna(site));
+    await site.confirm(await registerAnna(site));
     const [mail] = mailsTo(CONTACT);
     assert.equal(mail.subject, 'Anmeldung: Fahrt 2028 – Anna Beispiel');
     for (const text of ['Vorname: Anna', 'Nachname: Beispiel', `Mail-Adresse: ${anna.email}`, `Handynummer: ${anna.phone}`, anna.message]) {
@@ -656,7 +797,7 @@ describe('Anmeldeschluss und geschlossene Anmeldung', () => {
     const site = setup();
     const link = await registerAnna(site);
     clock = new Date('2027-10-01T09:00:00+02:00');
-    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(location(await site.confirm(link)), `${ORIGIN}/anmeldung/danke`);
     assert.match(mailsTo(CONTACT)[0].subject, /Fahrt 2028/);
   });
 
@@ -687,9 +828,9 @@ describe('Wenn Resend nicht erreichbar ist (S17)', () => {
     const site = setup();
     const link = await registerAnna(site);
     resend.state.fail = true;
-    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/fehler`);
+    assert.equal(location(await site.confirm(link)), `${ORIGIN}/anmeldung/fehler`);
     resend.state.fail = false;
-    assert.equal(location(await site.open(link)), `${ORIGIN}/anmeldung/danke`);
+    assert.equal(location(await site.confirm(link)), `${ORIGIN}/anmeldung/danke`);
     assert.equal(mailsTo(CONTACT).length, 1);
   });
 
