@@ -8,10 +8,10 @@
  * Bild ohne Text oder ein Text ohne Bild gespeichert ist (S15 aus #25). Die Einstellungen der Anmeldung zur Fahrt
  * (#35) gehören wie die Abschnitte zum Inhalt: Sie werden mitgeladen, mitgespeichert und beim Vergleich mitgezählt.
  * Hat sich der Inhalt von `main` geändert, seit der offene Pull Request seinen Stand bekommen hat, holt das Laden ihn
- * hinein und speichert gleich (#42); widerspricht er dem Pull Request, gilt die Fassung von `main`, mit Hinweis.
+ * hinein und speichert gleich (#42); was dem Pull Request widerspricht, kommt von `main`, mit Hinweis (#89).
  * Seit #43 laufen Laden und Speichern im Programm bei Cloudflare mit dem Zugang der GitHub App
  * (`editor-server.ts`); wer bearbeiten darf, entscheidet dort die Liste, nicht das Schreibrecht im Repo.
- * Warum so: `docs/entscheidungen.md`, Einträge zu #23, #29, #33, #35, #42 und #43.
+ * Warum so: `docs/entscheidungen.md`, Einträge zu #23, #29, #33, #35, #42, #43 und #89.
  */
 import { IMAGE_DIR, isImageFileName } from '../section-images.ts';
 import { SECTIONS_DIR, type ChangePlan, type SectionFileEntry } from './editor.ts';
