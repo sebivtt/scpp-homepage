@@ -3,7 +3,11 @@
  * Vereinslogo im Kopf (Issue #17): Berg, „SKI CLUB“ und „Piste & Prosecco“ aus src/assets/logo.svg.
  * Die Datei ist die Schablone (mask), die Farbe kommt aus `--color-logo`; so genügt eine Datei für hell und dunkel.
  * Für Vorleseprogramme ist es ein Bild mit dem Vereinsnamen.
+ * Das Bild darin ist nur beim Drucken zu sehen: Safari druckt statt der Schablone einen vollen Kasten. Es lädt trotzdem
+ * gleich mit der Seite (dieselbe Datei), weil es sonst beim Drucken fehlen kann. Auf Papier ist das Logo schwarz.
  */
+import logoUrl from '../assets/logo.svg?url';
+
 interface Props {
   /** Breite im Kopf: groß auf der Startseite, klein auf allen anderen Seiten. */
   size: 'large' | 'small';
@@ -11,7 +15,10 @@ interface Props {
 const { size } = Astro.props;
 ---
 
-<span class:list={['logo', size]} role="img" aria-label="Ski Club Piste&Prosecco"></span>
+<span class:list={['logo', size]} role="img" aria-label="Ski Club Piste&Prosecco">
+  {/* crossorigin wie beim Laden der Schablone, damit der Browser die Datei nur einmal holt. */}
+  <img src={logoUrl} alt="" width="1424" height="718" crossorigin="anonymous" />
+</span>
 
 <style>
   .logo {
@@ -23,14 +30,27 @@ const { size } = Astro.props;
     /* Ältere Browser kennen nur die Schreibweise mit -webkit-; ohne sie stünde dort eine volle Fläche. */
     -webkit-mask: url('../assets/logo.svg') center / 100% 100% no-repeat;
     mask: url('../assets/logo.svg') center / 100% 100% no-repeat;
-    /* Drucken und Kontrastmodus von Windows lassen Flächen sonst weg oder färben sie um; das Logo wäre unsichtbar. */
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    /* Der Kontrastmodus von Windows färbt Flächen sonst um; das Logo wäre unsichtbar. */
     forced-color-adjust: none;
   }
   @media (forced-colors: active) {
     .logo {
       background: CanvasText;
+    }
+  }
+  img {
+    display: none;
+    width: 100%;
+    height: auto;
+  }
+  @media print {
+    .logo {
+      background: none;
+      -webkit-mask: none;
+      mask: none;
+    }
+    img {
+      display: block;
     }
   }
   .large {
