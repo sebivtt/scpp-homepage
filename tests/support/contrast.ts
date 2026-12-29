@@ -13,8 +13,7 @@ export interface ContrastProblem {
 
 /**
  * Rechnet für jeden sichtbaren Text der Seite das Paar aus Schriftfarbe und Hintergrund nach (WCAG 2.1, AA).
- * Der Hintergrund ist der des nächsten Elements darüber, das eine deckende Farbe hat. Das Logo ist ausgenommen,
- * weil WCAG Schriftzüge in Logos nicht erfasst; es hat keinen Text, der nur dort steht.
+ * Der Hintergrund ist der des nächsten Elements darüber, das eine deckende Farbe hat.
  */
 export async function contrastProblems(page: Page): Promise<ContrastProblem[]> {
   return page.evaluate(() => {
@@ -41,7 +40,7 @@ export async function contrastProblems(page: Page): Promise<ContrastProblem[]> {
 
     const visibleTextElement = (node: Node): HTMLElement | null => {
       const element = node.parentElement;
-      if (!element || !node.textContent?.trim() || element.closest('svg')) return null;
+      if (!element || !node.textContent?.trim()) return null;
       const style = getComputedStyle(element);
       const hidden = style.visibility === 'hidden' || style.display === 'none' || element.getClientRects().length === 0;
       return hidden ? null : element;
