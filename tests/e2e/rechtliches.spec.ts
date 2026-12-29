@@ -81,6 +81,16 @@ test('Datenschutz sagt, dass erst der Tipp auf „Anmeldung bestätigen“ die A
   );
 });
 
+test('Datenschutz sagt, dass sich die Seite den Link erst nach dem Tipp auf den Knopf merkt (#78, unabhängige Prüfung, Befund 1)', async ({ page }) => {
+  await page.goto('/datenschutz');
+  const registration = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Anmeldung zur Fahrt' }) });
+  const protection = registration.getByRole('listitem').filter({ hasText: 'Schutz vor Missbrauch:' });
+  await expect(protection).toContainText(
+    'Nach dem Tipp auf „Anmeldung bestätigen“ merkt sie sich bis zu 24 Stunden eine Kennung des Links ohne deine Angaben, damit ein zweiter Tipp keine zweite Mail auslöst.',
+  );
+  await expect(registration).not.toContainText('Klick auf den Link');
+});
+
 test('Datenschutz nennt die Kontaktadresse für eine Löschung (S4)', async ({ page }) => {
   await page.goto('/datenschutz');
   const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
