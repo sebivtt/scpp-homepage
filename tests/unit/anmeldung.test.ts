@@ -543,6 +543,50 @@ describe('Formular nicht für Mails an Fremde nutzbar (#79)', () => {
     assert.ok(waits.length === 1 && waits[0] >= 1000, `gewartet: ${waits.join(', ')} ms`);
   });
 
+  it('#79 S3: trifft es dieselbe Person mehrmals hintereinander, versucht es das Programm weiter (unabhängige Prüfung, Befund 3)', async () => {
+    const site = setup();
+    const put = store.put;
+    let conflicts = 3;
+    store.put = async (key, value, options) => {
+      if (key === 'alle' && conflicts > 0) {
+        conflicts -= 1;
+        throw new Error('429 Too Many Requests');
+      }
+      return put(key, value, options);
+    };
+    assert.equal(location(await site.submit()), FAST_GESCHAFFT);
+    assert.equal(waits.length, 3);
+    assert.ok(waits.every((ms) => ms >= 1000), `gewartet: ${waits.join(', ')} ms`);
+    assert.equal(resend.mails.length, 1);
+  });
+
+  it('#79 S5: wird während der Pause der letzte Platz vergeben, kommt „zu viele“ (unabhängige Prüfung, Befund 2)', async () => {
+    const site = setup();
+    await registerOthers(site, 29);
+    const put = store.put;
+    store.put = async () => {
+      throw new Error('429 Too Many Requests');
+    };
+    duringWait = async () => {
+      store.put = put;
+      const times = JSON.parse((await store.get('alle')) ?? '[]') as number[];
+      await put('alle', JSON.stringify([...times, clock.getTime()]));
+    };
+    assert.equal(location(await site.submit()), ZU_VIELE);
+    assert.equal(mailsTo(anna.email).length, 0);
+    assert.equal((JSON.parse((await store.get('alle')) ?? '[]') as number[]).length, 30);
+  });
+
+  it('#79 S4: Werbung als Name vor der Mail-Adresse gilt als ungültige Adresse (unabhängige Prüfung, Befund 1)', async () => {
+    for (const email of ['Gewinnspiel-unter-example.com<carla@example.org>', '"Gewinnspiel"carla@example.org', 'carla@example.org,ben.example.org', 'carla@example.org;ben.example.org']) {
+      const response = await setup().submit({ ...anna, email });
+      assert.equal(response.status, 400, email);
+      assert.ok((await response.text()).includes('Bitte gib eine gültige Mail-Adresse ein.'), email);
+    }
+    assert.equal(resend.requests.length, 0);
+    assert.equal(location(await setup().submit({ ...anna, email: "anna.o'neil+ski@mail.example.org" })), FAST_GESCHAFFT);
+  });
+
   it('#79 S5: lässt sich die Anmeldung nicht mitzählen, geht auch keine Mail raus', async () => {
     const site = setup();
     store.put = async () => {
