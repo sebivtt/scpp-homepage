@@ -228,6 +228,12 @@ test.describe('Datenschutz zu letztem Besuch und Bestätigungen in Bingo (#106)'
     );
   });
 
+  test('Zeuge und Ablehnungsgrund sind als freiwillig genannt, nicht als nötig zum Mitspielen (unabhängige Prüfung, Befund 1)', async ({ page }) => {
+    await expect(bingoItem(page, 'Was:')).toContainText(
+      'Den Zeugen und den Ablehnungsgrund gibst du freiwillig an. Grund: Ohne diese Angaben kannst du nicht mitspielen',
+    );
+  });
+
   test('Ben liest, was nach Austritt oder Entfernen bleibt: bestätigte Felder ohne seinen Namen, der Ablehnungsgrund, bis neu gefragt wird (S4)', async ({ page }) => {
     await expect(bingoItem(page, 'Wie lange:')).toContainText(
       'in diesem Spiel sofort gelöscht. Felder, die du anderen bestätigt hast, bleiben erledigt, aber ohne deinen Namen. ' +
