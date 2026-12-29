@@ -2,9 +2,10 @@
  * Führt den offenen Vorschlag aus /redaktion mit dem neuen Stand von `main` zusammen (Issue #42), ohne Browser und
  * ohne GitHub, damit es sich einzeln testen lässt. Verglichen wird je Datei der Inhalte (Abschnitte, ihre Bilder, die
  * Anmeldung) mit dem gemeinsamen Vorgänger: Hat nur eine Seite eine Datei geändert, gilt deren Fassung (S1). Haben
- * beide denselben Abschnitt geändert, zählen Überschrift, Position und Text einzeln; nur wenn beide dieselbe Angabe
- * verschieden geändert haben, gewinnt die Fassung von der Seite (`main`), und es gibt einen Hinweis mit dem Text aus
- * dem Vorschlag (S2–S4). Bei der Anmeldung zählt jede Angabe einzeln. Warum so: `docs/entscheidungen.md`, Eintrag zu #42.
+ * beide denselben Abschnitt geändert, zählen Überschrift, Position und Text einzeln: Nur was beide verschieden geändert
+ * haben, kommt von der Seite (`main`), der Rest des Vorschlags bleibt, und ein Hinweis nennt, was ersetzt wurde (#89).
+ * Bei der Anmeldung zählt auch jede Angabe einzeln; widerspricht sich eine, kommen aber alle von der Seite, weil sie
+ * zusammenhängen. Warum so: `docs/entscheidungen.md`, Einträge zu #42 und #89.
  */
 import { SECTIONS_DIR } from './editor.ts';
 // Ringbezug mit github.ts, der dort nur beim Aufruf zählt, nicht beim Laden: Die Regel für Abschnitts-Dateien steht so an einer Stelle.
@@ -20,7 +21,7 @@ const SECTION_FIELDS = ['title', 'position', 'body'] as const;
 /** Eine Angabe eines Abschnitts, die einzeln verglichen wird: Überschrift, Position oder Text. */
 export type SectionField = (typeof SECTION_FIELDS)[number];
 
-/** Hinweis für /redaktion: Hier gilt jetzt die Fassung von der Seite (S2–S4). */
+/** Hinweis für /redaktion: Hier gilt jetzt ganz oder teilweise die Fassung von der Seite (S2–S4, #89). */
 export interface ProposalNotice {
   kind: 'section' | 'registration';
   /** Dateiname des Abschnitts ohne `.md`; bei der Anmeldung `anmeldung`. */
@@ -85,21 +86,45 @@ function parseRegistration(text: string | undefined): Record<string, unknown> | 
   }
 }
 
-/** Überschrift, Position und Text einzeln zusammengeführt, oder `undefined`, wenn sich das widerspricht. */
-function mergeSection(base: string, ours: string, theirs: string): string | undefined {
+/** Eine zusammengeführte Datei, mit Hinweis, wenn etwas aus dem Vorschlag ersetzt wurde. */
+interface MergedFile {
+  content: string;
+  notice?: ProposalNotice;
+}
+
+/**
+ * Überschrift, Position und Text einzeln zusammengeführt: Was sich widerspricht, kommt von der Seite, der Rest des
+ * Vorschlags bleibt (#89). `undefined`, wenn eine der Dateien kaputt ist und sich nichts einzeln vergleichen lässt.
+ */
+function mergeSection(id: string, base: string, ours: string, theirs: string): MergedFile | undefined {
   const [b, o, t] = [parseSection(base), parseSection(ours), parseSection(theirs)];
-  if (!b || !o || !t) return undefined;
+  if (!b || !o || !t || [b, o, t].some((section) => Number.isNaN(section.position))) return undefined;
   const merged = { ...t };
+  const replaced: SectionField[] = [];
+  let othersKept = false;
   for (const field of SECTION_FIELDS) {
     const result = pick(b[field], o[field], t[field], (x, y) => x === y);
-    if (result === 'conflict') return undefined;
-    Object.assign(merged, { [field]: result.value });
+    if (result === 'conflict') replaced.push(field);
+    else {
+      Object.assign(merged, { [field]: result.value });
+      othersKept ||= o[field] !== b[field];
+    }
   }
-  return writeSectionFile(merged, theirs);
+  // Bleibt nichts Eigenes vom Vorschlag, gilt die Datei von der Seite Zeichen für Zeichen.
+  const content = SECTION_FIELDS.every((field) => merged[field] === t[field]) ? theirs : writeSectionFile(merged, theirs);
+  if (replaced.length === 0) return { content };
+  const copy = replacedText(o, replaced);
+  return { content, notice: { kind: 'section', id, title: merged.title, replaced, othersKept, ...(copy === undefined ? {} : { copy }) } };
+}
+
+/** Überschrift und Text aus dem Vorschlag zum Kopieren, soweit ersetzt; `undefined`, wenn nur die Position ersetzt wurde. */
+function replacedText(section: SectionContent, replaced: SectionField[]): string | undefined {
+  const parts = (['title', 'body'] as const).filter((field) => replaced.includes(field)).map((field) => section[field]);
+  return parts.length === 0 ? undefined : parts.join('\n\n');
 }
 
 /** Die Angaben der Anmeldung einzeln zusammengeführt, oder `undefined`, wenn sich das widerspricht. */
-function mergeRegistration(base: string, ours: string, theirs: string): string | undefined {
+function mergeRegistration(base: string, ours: string, theirs: string): MergedFile | undefined {
   const [b, o, t] = [parseRegistration(base), parseRegistration(ours), parseRegistration(theirs)];
   if (!b || !o || !t) return undefined;
   const keys = [...new Set([...REGISTRATION_ORDER, ...Object.keys(t), ...Object.keys(o)])];
@@ -109,7 +134,7 @@ function mergeRegistration(base: string, ours: string, theirs: string): string |
     if (result === 'conflict') return undefined;
     if (result.value !== undefined) merged[key] = result.value;
   }
-  return `${JSON.stringify(merged, null, 2)}\n`;
+  return { content: `${JSON.stringify(merged, null, 2)}\n` };
 }
 
 const sectionId = (path: string) => path.slice(SECTIONS_DIR.length + 1).replace(/\.md$/, '');
@@ -132,7 +157,7 @@ async function registrationCopy(values: Record<string, unknown>, ours: ContentFi
   return lines.join('\n');
 }
 
-/** Der Hinweis zu einer Datei, in der die Fassung von der Seite gewonnen hat; Bilder bekommen keinen. */
+/** Der Hinweis zu einer Datei, in der die ganze Fassung von der Seite gewonnen hat; Bilder bekommen keinen. */
 async function noticeFor(path: string, sides: { ours?: string; theirs?: string }, ours: ContentFiles, read: ReadFile) {
   const text = async (sha: string | undefined) => (sha === undefined ? undefined : read(sha));
   if (path === REGISTRATION_PATH) {
@@ -147,10 +172,10 @@ async function noticeFor(path: string, sides: { ours?: string; theirs?: string }
   return proposal ? { ...notice, copy: sectionCopy(proposal, title) } : notice;
 }
 
-/** Führt eine Datei zusammen, die beide Seiten verschieden geändert haben; `undefined` heißt Widerspruch. */
+/** Führt eine Datei zusammen, die beide Seiten verschieden geändert haben; `undefined`: Die ganze Fassung von der Seite gilt. */
 async function mergeBoth(path: string, base: string | undefined, ours: string | undefined, theirs: string | undefined, read: ReadFile) {
   if (base === undefined || ours === undefined || theirs === undefined) return undefined;
-  if (isSectionPath(path)) return mergeSection(await read(base), await read(ours), await read(theirs));
+  if (isSectionPath(path)) return mergeSection(sectionId(path), await read(base), await read(ours), await read(theirs));
   if (path === REGISTRATION_PATH) return mergeRegistration(await read(base), await read(ours), await read(theirs));
   return undefined;
 }
@@ -171,10 +196,11 @@ export async function mergeContent(base: ContentFiles, ours: ContentFiles, their
       keep(path, result.value);
       continue;
     }
-    const content = await mergeBoth(path, b, o, t, read);
-    if (content !== undefined) {
-      files.set(path, { content });
-      overlaps.push(path === REGISTRATION_PATH ? 'Anmeldung' : (parseSection(content)?.title ?? path));
+    const merged = await mergeBoth(path, b, o, t, read);
+    if (merged) {
+      files.set(path, { content: merged.content });
+      if (merged.notice) notices.push(merged.notice);
+      overlaps.push(path === REGISTRATION_PATH ? 'Anmeldung' : (parseSection(merged.content)?.title ?? path));
       continue;
     }
     keep(path, t);
