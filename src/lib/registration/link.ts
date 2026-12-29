@@ -15,6 +15,11 @@ export interface PendingRegistration extends RegistrationValues {
 /** Wie lange ein Link gilt (S3, S13). */
 export const LINK_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
+/** Wann das Formular abgeschickt wurde; steht mit dem Ende der Gültigkeit fest im Link (#88). */
+export function submittedAt(registration: PendingRegistration): Date {
+  return new Date(registration.expires - LINK_LIFETIME_MS);
+}
+
 const encoder = new TextEncoder();
 
 function toBase64Url(bytes: Uint8Array): string {

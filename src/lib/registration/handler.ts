@@ -102,8 +102,11 @@ function formWithErrors(
   return adjustedPage(url, env, '/anmeldung', (html) => replaceRegion(html, 'registration-form', renderForm(settings, values, errors)), 400);
 }
 
-/** Link aus der Mail geöffnet (S3, S13, S14, S16, S17). Der Anmeldeschluss zählt hier nicht mehr, nur der Link. */
-async function confirm(url: URL, env: RegistrationEnv, now: Date) {
+/**
+ * Link aus der Mail geöffnet (S3, S13, S14, S16, S17). Der Anmeldeschluss zählt hier nicht mehr, nur der Link.
+ * „Danke“ und das Merken des Links gibt es nur, wenn Resend die Mail an Sebastian angenommen hat (#88).
+ */
+async function confirm(url: URL, env: RegistrationEnv, now: Date, wait?: RegistrationOptions['wait']) {
   const setup = ready(env);
   if (!setup) return result(url, 'fehler');
   const token = url.searchParams.get('link') ?? '';
@@ -112,8 +115,8 @@ async function confirm(url: URL, env: RegistrationEnv, now: Date) {
   const id = await linkId(token);
   const key = `link:${id}`;
   if (await setup.store.get(key)) return result(url, 'danke');
-  if (!(await sendMail(registrationMail(registration, now), setup.apiKey, id))) return result(url, 'fehler');
-  // Erst nach dem Verschicken merken: Scheitert Resend, funktioniert der Link beim nächsten Klick noch (S17).
+  if (!(await sendMail(registrationMail(registration), setup.apiKey, id, wait))) return result(url, 'fehler');
+  // Erst merken, wenn Resend angenommen hat: Scheitert es oder läuft ein anderer Klick noch, geht der Link weiter (S17, #88).
   // Klappt das Merken nicht (Cloudflare nimmt je Eintrag nur einen Schreibvorgang pro Sekunde an, etwa bei zwei
   // gleichzeitigen Klicks), ist die Mail trotzdem verschickt; Resend verschickt sie mit demselben Kennzeichen nicht noch einmal.
   const remaining = Math.ceil((registration.expires - now.getTime()) / 1000);
@@ -141,7 +144,7 @@ export function createRegistration(options: RegistrationOptions = {}) {
     const { pathname } = url;
     try {
       if (pathname === '/anmeldung' && request.method === 'POST') return await submit(request, url, env, settings, clock());
-      if (pathname === '/anmeldung/bestaetigen' && request.method === 'GET') return await confirm(url, env, clock());
+      if (pathname === '/anmeldung/bestaetigen' && request.method === 'GET') return await confirm(url, env, clock(), options.wait);
     } catch {
       // Speicher bei Cloudflare nicht erreichbar o. Ä.: dieselbe Meldung wie bei Resend (S17) statt einer leeren Seite.
       return result(url, 'fehler');
