@@ -26,10 +26,11 @@ export interface RegistrationEnv {
   REGISTRATION_SECRET?: string;
 }
 
-/** Für Tests: andere Einstellungen als in der Datei und eine feste Uhrzeit. */
+/** Für Tests: andere Einstellungen als in der Datei, eine feste Uhrzeit und Warten ohne echte Wartezeit (#88). */
 export interface RegistrationOptions {
   registration?: unknown;
   now?: () => Date;
+  wait?: (ms: number) => Promise<void>;
 }
 
 /** Höchstens so viele Anmeldungen je Verbindung und Stunde (S8). */
