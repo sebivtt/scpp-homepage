@@ -1,11 +1,9 @@
 ---
 /**
- * Vorläufiges Vereinslogo als Zeichnung (Issue #4): Berg, „SKI CLUB“ und „Piste & Prosecco“ in Pinyon Script.
- * Die Farbe kommt aus `--color-logo`, damit es hell und dunkel passt. Das echte Logo ersetzt es später (#17).
- * Für Vorleseprogramme ist es ein Bild mit dem Vereinsnamen; die Schriftzüge darin werden nicht einzeln vorgelesen.
+ * Vereinslogo im Kopf (Issue #17): Berg, „SKI CLUB“ und „Piste & Prosecco“ aus src/assets/logo.svg.
+ * Die Datei ist die Schablone (mask), die Farbe kommt aus `--color-logo`; so genügt eine Datei für hell und dunkel.
+ * Für Vorleseprogramme ist es ein Bild mit dem Vereinsnamen.
  */
-import { MOUNTAIN_OUTLINE, MOUNTAIN_SNOW } from '../lib/logo.ts';
-
 interface Props {
   /** Breite im Kopf: groß auf der Startseite, klein auf allen anderen Seiten. */
   size: 'large' | 'small';
@@ -13,39 +11,32 @@ interface Props {
 const { size } = Astro.props;
 ---
 
-<svg class:list={['logo', size]} viewBox="0 0 240 160" role="img" aria-label="Ski Club Piste&Prosecco">
-  <g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-    <path d={MOUNTAIN_OUTLINE}></path>
-    <path d={MOUNTAIN_SNOW}></path>
-  </g>
-  <text class="club" x="123" y="104" text-anchor="middle">SKI CLUB</text>
-  <text class="name" x="120" y="142" text-anchor="middle">Piste &amp; Prosecco</text>
-</svg>
+<span class:list={['logo', size]} role="img" aria-label="Ski Club Piste&Prosecco"></span>
 
 <style>
   .logo {
     display: block;
-    height: auto;
+    /* Maße der Datei: hält den Platz frei, bevor sie geladen ist. */
+    aspect-ratio: 1424 / 718;
     max-width: 100%;
-    color: var(--color-logo);
+    background: var(--color-logo);
+    /* Ältere Browser kennen nur die Schreibweise mit -webkit-; ohne sie stünde dort eine volle Fläche. */
+    -webkit-mask: url('../assets/logo.svg') center / 100% 100% no-repeat;
+    mask: url('../assets/logo.svg') center / 100% 100% no-repeat;
+    /* Drucken und Kontrastmodus von Windows lassen Flächen sonst weg oder färben sie um; das Logo wäre unsichtbar. */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+  @media (forced-colors: active) {
+    .logo {
+      background: CanvasText;
+    }
   }
   .large {
     width: 20rem;
   }
   .small {
-    width: 8.5rem;
-  }
-  text {
-    fill: currentColor;
-  }
-  .club {
-    font-family: var(--font-text);
-    font-size: 15px;
-    font-weight: 500;
-    letter-spacing: 0.35em;
-  }
-  .name {
-    font-family: var(--font-script);
-    font-size: 30px;
+    width: 10rem;
   }
 </style>

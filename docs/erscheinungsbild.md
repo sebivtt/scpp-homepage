@@ -1,6 +1,6 @@
 # Erscheinungsbild
 
-Wie die Vereinsseite aussieht (NFA-04, Issue #4), damit neue Seiten und Inhalte (#5, #6, #7) gleich dazu passen. Die Werte selbst stehen nur in `src/styles/theme.css`; hier steht, wofür sie da sind. Einzige Ausnahme: Das Symbol im Browser-Tab (`src/lib/logo.ts`) trägt Karamell als festen Wert, weil eine eigene Bilddatei die Farbnamen der Seite nicht lesen kann; ein Test prüft, dass beide gleich sind. Warum es so ist: `docs/entscheidungen.md`, 04.12.2026, „Erscheinungsbild (#4)“.
+Wie die Vereinsseite aussieht (NFA-04, Issue #4), damit neue Seiten und Inhalte (#5, #6, #7) gleich dazu passen. Die Werte selbst stehen nur in `src/styles/theme.css`; hier steht, wofür sie da sind. Einzige Ausnahme: Das Symbol im Browser-Tab (`public/favicon.svg`) trägt Dunkelblau und Creme als feste Werte, weil eine eigene Bilddatei die Farbnamen der Seite nicht lesen kann; ein Test prüft, dass sie mit `src/styles/theme.css` übereinstimmen. Warum es so ist: `docs/entscheidungen.md`, „Erscheinungsbild (#4)“ (04.12.2026) und „Echtes Vereinslogo (#17)“ (29.12.2026).
 
 ## Farben
 
@@ -13,10 +13,10 @@ Seiten verwenden nur die Rollen, nie eigene Farbwerte. Die dunkle Darstellung sc
 | `--color-text` | Überschriften und Text | Grau-Schwarz | Creme |
 | `--color-link` | Links und kleine Hervorhebungen | Karamell dunkel | helles Karamell |
 | `--color-line` | dünne Linien (z. B. über der Fußzeile) | Karamell | Karamell |
-| `--color-logo` | Logo | Karamell | helles Karamell |
+| `--color-logo` | nur das Logo | Dunkelblau | Creme |
 
 Grenzen für Schrift (Kontrast nach WCAG AA):
-- **Karamell** (`--caramel`) nie für normale Schrift, nur für Logo, Linien und große Schrift.
+- **Karamell** (`--caramel`) nie für normale Schrift, nur für Linien und große Schrift.
 - **Links stehen auf dem Inhalt, nicht im Sand-Kopf.** Karamell dunkel reicht auf Sand nicht; braucht der Kopf einmal Links, bekommt er eine eigene, dunklere Rolle.
 - Neue Paare aus Schrift und Hintergrund prüft der Rauchtest `tests/e2e/erscheinungsbild.spec.ts` automatisch; eine neue Seite kommt dort in die Liste `pages`.
 
@@ -26,7 +26,8 @@ Alle kommen mit der Seite, nicht von fremden Servern.
 
 - **Playfair Display** (`--font-heading`): Überschriften.
 - **Montserrat** (`--font-text`): Text, Links, Fußzeile.
-- **Pinyon Script** (`--font-script`): nur im Logo.
+
+Die Schriftzüge im Logo sind gezeichnet und brauchen keine Schriftdatei.
 
 ## Abstände
 
@@ -50,4 +51,5 @@ Seit der Anmeldung zur Fahrt (#34); die Werte stehen in `src/styles/theme.css` u
 
 ## Logo und Symbol im Tab
 
-Vorläufige Nachzeichnung (`src/components/Logo.astro`): Berg, „SKI CLUB“, „Piste & Prosecco“. Der Berg allein ist das Symbol im Browser-Tab (`/favicon.svg`). Das echte Logo ersetzt beides (#17).
+- **Logo im Kopf** (`src/components/Logo.astro`, Datei `src/assets/logo.svg`): Berg, „SKI CLUB“, „Piste & Prosecco“, ohne „ESTD 2026“. Auf der Startseite 20rem (320 Pixel) breit, sonst 10rem (160 Pixel); auf schmaleren Bildschirmen wird es kleiner. Die Farbe kommt aus `--color-logo`, nicht aus der Datei. Wer die Datei ersetzt, trägt ihr Seitenverhältnis in `Logo.astro` und in `tests/e2e/logo.spec.ts` ein und hält sie gepackt unter 30 KB.
+- **Symbol im Browser-Tab** (`public/favicon.svg`): ein vereinfachter Berg ohne Fläche dahinter, weil der echte in 16 × 16 Pixeln nicht zu erkennen ist. Dunkelblau, bei dunkler Einstellung Creme. Schaltet ein Browser das nicht um, bleibt der Berg dunkelblau und ist in dunklen Tabs kaum zu sehen; das ist hingenommen (#17, S9).

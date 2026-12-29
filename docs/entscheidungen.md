@@ -336,3 +336,12 @@ Geklärt mit `grill-me` am 29.12.2026; Protokoll und Szenarien in #106, jeweils 
 2. **Bei Bestätigungen steht genau, wer was sieht**, weil Bingo nicht allen Mitspielern alles zeigt. Nicht gewählt: die kurze Fassung „sehen nur die Beteiligten“. Dazu steht, dass Zeuge und Ablehnungsgrund freiwillig sind, weil der Punkt sonst mit „Ohne diese Angaben kannst du nicht mitspielen“ etwas Falsches nahelegte (unabhängige Prüfung, Befund 1; von Sebastian am 29.12.2026 entschieden).
 3. **Was nach Austritt, Entfernen oder Löschen des Kontos bleibt, steht vollständig da**, auch der Ablehnungsgrund ohne Namen. Die Regel selbst ist in `sebivtt/bingo` entschieden (dort `docs/entscheidungen.md`, Eintrag zu #8).
 4. **Eigener Pull Request, getrennt von der Sicherung (#107)**, damit die Angaben nicht auf die dort offene Frage warten.
+
+## 2026-12-29 Echtes Vereinslogo (#17)
+
+Geklärt mit `grill-me` am 29.12.2026; Protokoll und Szenarien S1–S9 in #17, Kommentare „Protokoll der Klärung (29.12.2026)“ und „Szenarien (29.12.2026)“. **Ersetzt Nr. 3 des Eintrags „Erscheinungsbild (#4)“** (04.12.2026) und aus dessen Nr. 2 die Schrift Pinyon Script: Sie wurde nur in der alten Zeichnung gebraucht und ist samt Paket entfernt.
+
+1. **Das Logo ist eine Bilddatei** (`src/assets/logo.svg`, ohne „ESTD 2026“), hell dunkelblau, dunkel creme. Alle anderen Farben der Seite bleiben. Sebastian hat der Veröffentlichung der Datei im öffentlichen Repo zugestimmt.
+2. **Die Datei dient als Schablone, die Farbe kommt aus `src/styles/theme.css`** (CSS `mask`). Nicht gewählt: das Logo direkt in jede Seite schreiben (rund 20 KB mehr je Seitenaufruf, statt einmal geladen und gemerkt) und zwei fertig gefärbte Bilder (Farbwerte an weiteren Stellen). Folge: Bis die Datei geladen ist, bleibt der freigehaltene Platz leer.
+3. **Verkleinert wurde nur durch Runden der Koordinaten auf eine Nachkommastelle** (gepackt 43 KB → knapp 20 KB); im Bildvergleich bei doppelter Größe ohne messbaren Unterschied. Ganze Zahlen wären noch kleiner, machen die Kanten aber sichtbar stufig. Leicht wellige Kanten bei starker Vergrößerung stammen aus der Vorlage, die aus einem PNG berechnet ist; ein Original aus Canva kann die Datei später ersetzen.
+4. **Das Symbol im Browser-Tab ist ein eigens vereinfachter Berg** (`public/favicon.svg`) ohne Fläche dahinter. Es trägt seine zwei Farben als feste Werte; ein Test vergleicht sie mit `src/styles/theme.css`. Nicht jeder Browser schaltet die Farbe um; das ist hingenommen (S9).
