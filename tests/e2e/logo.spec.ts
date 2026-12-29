@@ -152,23 +152,18 @@ test('S4: Symbol im Browser-Tab zeigt den Berg ohne Fläche dahinter', async ({ 
   expect(ink.corner).toBe(0);
 });
 
-// Unabhängige Prüfung, Befund 1: Safari druckte statt des Logos einen dunkelblauen Kasten, weil es die Schablone beim
-// Drucken anders behandelt. Das Bild muss schon vor dem Drucken geladen sein; sonst fehlt es auf dem Papier. Das
-// Druckbild selbst zeigt erst ein echter Druck.
+// Unabhängige Prüfung, Befund 1: Safari druckte statt des Logos einen dunkelblauen Kasten, weil es Schablonen beim
+// Drucken nicht beherrscht. Auf Papier steht deshalb der Vereinsname (Sebastian, 29.12.2026).
 for (const path of ['/', '/impressum']) {
-  test(`${path}: beim Drucken steht das Logo als gewöhnliches, schon geladenes Bild da`, async ({ page }) => {
-    await page.goto(path, { waitUntil: 'networkidle' });
-    const image = logoOf(page).locator('img');
-    await expect(image).toBeHidden();
-    expect(await image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
-    const url = new URL(await logoUrl(logoOf(page)), page.url()).href;
-    expect(await image.evaluate((element: HTMLImageElement) => element.src)).toBe(url);
-    const before = (await logoOf(page).boundingBox())!.width;
+  test(`${path}: beim Drucken steht statt des Logos der Vereinsname`, async ({ page }) => {
+    await page.goto(path);
+    const printed = () => logoOf(page).evaluate((element) => getComputedStyle(element, '::after').content);
+    expect(await printed()).toBe('none');
     await page.emulateMedia({ media: 'print' });
+    expect(await printed()).toBe(`"${NAME}"`);
     await expect(logoOf(page)).toHaveCSS('mask-image', 'none');
     await expect(logoOf(page)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await expect(image).toBeVisible();
-    expect((await image.boundingBox())!.width).toBe(before);
+    await expect(logoOf(page)).toHaveCSS('font-family', /^"?Playfair Display/);
   });
 }
 
@@ -227,6 +222,8 @@ test.describe('S8: langsames Netz', () => {
       await expect.poll(() => held).toBeGreaterThan(0);
       const top = async () => (await page.getByRole('heading', { level: 1 }).boundingBox())!.y;
       const before = await top();
+      // Der Text ist schon zu sehen: Auf ein <img> würde WebKit warten, bevor es überhaupt etwas zeichnet.
+      expect(await page.evaluate(() => performance.getEntriesByName('first-contentful-paint').length)).toBe(1);
       // Bis die Datei da ist, bleibt der Platz leer, statt eine blaue Fläche zu zeigen.
       expect((await painted(page, await logoOf(page).screenshot(), colors.light)).all).toBe(0);
       release();
