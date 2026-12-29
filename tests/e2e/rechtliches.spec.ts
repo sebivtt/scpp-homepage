@@ -181,10 +181,66 @@ test('Datenschutz: Beim Austreten oder Entfernen sind Spielstände, Fotos und Vi
   await expect(bingo).not.toContainText('Mail-Adresse, Anzeigename und Spielstände bleiben, bis du um Löschung bittest');
 });
 
-test('Datenschutz: Bei „Stand:“ im Abschnitt „Bingo“ steht das Datum der Änderung (S3)', async ({ page }) => {
+// Bis #106 stand hier „22.12.2026“ (#36); das Datum wechselt mit jeder Änderung am Abschnitt.
+test('Datenschutz: Bei „Stand:“ im Abschnitt „Bingo“ steht das Datum der Änderung (#36 S3, #106 S5)', async ({ page }) => {
   await page.goto('/datenschutz');
   const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
-  await expect(bingo).toContainText('Stand: 22.12.2026');
+  await expect(bingo).toContainText('Stand: 29.12.2026');
+});
+
+// Issue #106, Szenarien S1 bis S4 und S6 (Kommentare „Szenarien (29.12.2026)“ und „…, Ergänzung“): letzter Besuch und
+// Bestätigungen nach sebivtt/bingo#8.
+test.describe('Datenschutz zu letztem Besuch und Bestätigungen in Bingo (#106)', () => {
+  /** Ein Punkt der Liste im Abschnitt „Bingo“, gefunden über seine fett gesetzte Überschrift. */
+  function bingoItem(page: Page, title: string) {
+    const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
+    return bingo.getByRole('listitem').filter({ has: page.getByText(title, { exact: true }) });
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/datenschutz');
+  });
+
+  test('Anna liest, dass Bingo ihren letzten Besuch speichert: wozu, wer ihn sieht, wie lange, Grund (S1)', async ({ page }) => {
+    await expect(bingoItem(page, 'Letzter Besuch:')).toHaveText(
+      'Letzter Besuch: Bingo speichert zu deinem Konto, wann du die App zuletzt geöffnet hast, um dir neue Bingos seit deinem letzten Besuch zu zeigen. ' +
+        'Kein Mitspieler sieht den Zeitpunkt, auch nicht der Ersteller eines Spiels. Er wird mit deinem Konto gelöscht. ' +
+        'Grund: mein berechtigtes Interesse, dir Neues im Spiel zu zeigen (Art. 6 Abs. 1 lit. f DSGVO).',
+    );
+    const titles = await page
+      .locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) })
+      .locator('li > strong')
+      .allInnerTexts();
+    expect(titles.indexOf('Letzter Besuch:')).toBe(titles.indexOf('Aus einem Spiel entfernt:') + 1);
+  });
+
+  test('Ben liest, dass alle die Bitte um Bestätigung sehen, den Zeugen aber nur, wer gefragt hat, und der Zeuge selbst (S2)', async ({ page }) => {
+    await expect(bingoItem(page, 'Was:')).toContainText(
+      'sehen alle Mitspieler deines Spiels. Bittest du um eine Bestätigung, sehen auch das alle Mitspieler deines Spiels; ' +
+        'wen du als Zeugen nennst, sieht nur diese Person.',
+    );
+  });
+
+  test('Carla liest, wer ihren Namen sieht, wenn sie ablehnt, und dass den Grund nur sieht, wer gefragt hat (S3)', async ({ page }) => {
+    await expect(bingoItem(page, 'Was:')).toContainText(
+      'Bestätigst du oder lehnst du ab, sieht deinen Namen, wer gefragt hat, und wer danach noch antworten will. ' +
+        'Schreibst du beim Ablehnen einen Grund dazu, sieht ihn nur, wer gefragt hat.',
+    );
+  });
+
+  test('Ben liest, was nach Austritt oder Entfernen bleibt: bestätigte Felder ohne seinen Namen, der Ablehnungsgrund, bis neu gefragt wird (S4)', async ({ page }) => {
+    await expect(bingoItem(page, 'Wie lange:')).toContainText(
+      'in diesem Spiel sofort gelöscht. Felder, die du anderen bestätigt hast, bleiben erledigt, aber ohne deinen Namen. ' +
+        'Dein Name verschwindet auch bei Feldern, die du abgelehnt hast oder bei denen du als Zeuge genannt bist. ' +
+        'Hast du beim Ablehnen einen Grund geschrieben, bleibt er ohne deinen Namen gespeichert, bis neu gefragt wird.',
+    );
+  });
+
+  test('Carla liest, dass dasselbe gilt, wenn ihr Konto gelöscht wird (S6)', async ({ page }) => {
+    await expect(bingoItem(page, 'Wie lange:')).toContainText(
+      'bis neu gefragt wird. All das gilt auch, wenn dein Konto gelöscht wird.',
+    );
+  });
 });
 
 for (const path of pages) {
