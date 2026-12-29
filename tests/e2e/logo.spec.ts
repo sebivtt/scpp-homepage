@@ -88,6 +88,8 @@ for (const [id, scheme, label] of [
 
     // WebKit schaltet die Farbe in eingebundenen Bilddateien nicht um (S9). Deshalb steht das Symbol hier direkt in
     // einer leeren Seite; so ist geprüft, dass die Datei selbst die Umschaltung richtig vorgibt.
+    // Grenze (unabhängige Prüfung, Befund 2): Die Sicherheitsangaben der Seite wirken hier nicht mit. In Chromium schaltet
+    // die Datei auch mit ihnen um, von Hand geprüft am 29.12.2026; die Rauchtests laufen nur mit WebKit.
     test(`S4: Symbol im Browser-Tab ist bei dieser Einstellung ${label}`, async ({ page, request }) => {
       await page.setContent(await (await request.get('/favicon.svg')).text());
       await expect(page.locator('svg path')).toHaveCSS('fill', `rgb(${colors[scheme].join(', ')})`);
@@ -149,6 +151,26 @@ test('S4: Symbol im Browser-Tab zeigt den Berg ohne Fläche dahinter', async ({ 
   expect(ink.all).toBeLessThan(0.6);
   expect(ink.corner).toBe(0);
 });
+
+// Unabhängige Prüfung, Befund 1: Safari druckte statt des Logos einen dunkelblauen Kasten, weil es die Schablone beim
+// Drucken anders behandelt. Das Bild muss schon vor dem Drucken geladen sein; sonst fehlt es auf dem Papier. Das
+// Druckbild selbst zeigt erst ein echter Druck.
+for (const path of ['/', '/impressum']) {
+  test(`${path}: beim Drucken steht das Logo als gewöhnliches, schon geladenes Bild da`, async ({ page }) => {
+    await page.goto(path, { waitUntil: 'networkidle' });
+    const image = logoOf(page).locator('img');
+    await expect(image).toBeHidden();
+    expect(await image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
+    const url = new URL(await logoUrl(logoOf(page)), page.url()).href;
+    expect(await image.evaluate((element: HTMLImageElement) => element.src)).toBe(url);
+    const before = (await logoOf(page).boundingBox())!.width;
+    await page.emulateMedia({ media: 'print' });
+    await expect(logoOf(page)).toHaveCSS('mask-image', 'none');
+    await expect(logoOf(page)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(image).toBeVisible();
+    expect((await image.boundingBox())!.width).toBe(before);
+  });
+}
 
 // Aus #4 übernommen: Eine eigene Bilddatei kann die Farbnamen der Seite nicht lesen und trägt die Werte deshalb fest.
 // Dieser Test merkt, wenn sie in src/styles/theme.css geändert werden und im Symbol nicht.
