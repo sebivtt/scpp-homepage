@@ -327,3 +327,12 @@ Geklärt mit `grill-me` am 21.12.2026; Protokoll und Szenarien S1–S12 in #78, 
 3. **Den Knopf gibt es nur, wenn er etwas bewirkt:** Ist der Link abgelaufen, verändert oder schon bestätigt, kommt gleich `/anmeldung/abgelaufen` bzw. `/anmeldung/danke` (Frage 3 der Klärung).
 4. **Technik:** `/anmeldung/bestaetigen` ist eine gebaute Seite, in die das Programm bei Cloudflare Text und Knopf einsetzt, wie beim Formular unter `/anmeldung`. Der Knopf ist ein gewöhnliches Formular ohne JavaScript und schickt den Link in einem verdeckten Feld an dieselbe Adresse. Nicht zwischengespeichert, nicht in Suchmaschinen.
 5. **Grenze:** Wer den Link unmittelbar nach dem Bestätigen noch einmal öffnet, könnte kurz wieder den Knopf statt „Danke“ sehen, falls der Speicher „KV“ den neuen Eintrag noch nicht überall zeigt (Vermutung der unabhängigen Prüfung, nicht nachgestellt). Ein weiterer Tipp führt zu „Danke“ und schickt keine zweite Mail (Kennzeichen bei Resend, Eintrag zu #88).
+
+## 2026-12-29 Datenschutz: letzter Besuch und Bestätigungen in Bingo (#106)
+
+Geklärt mit `grill-me` am 29.12.2026; Protokoll und Szenarien in #106, jeweils mit einem Kommentar „Ergänzung“, der die älteren Fassungen teilweise ersetzt. Anlass: `sebivtt/bingo#8`. Ergänzt den Abschnitt „Bingo“ der Datenschutzerklärung; der Wortlaut steht nur in `src/pages/datenschutz.astro`.
+
+1. **Der Zeitpunkt des letzten Besuchs hat einen eigenen Punkt mit der Grundlage „berechtigtes Interesse“** (Art. 6 Abs. 1 lit. f DSGVO). Nicht gewählt: „nötig zum Mitspielen“ (lit. b), weil Mitspielen auch ohne diese Anzeige ginge.
+2. **Bei Bestätigungen steht genau, wer was sieht**, weil Bingo nicht allen Mitspielern alles zeigt. Nicht gewählt: die kurze Fassung „sehen nur die Beteiligten“.
+3. **Was nach Austritt, Entfernen oder Löschen des Kontos bleibt, steht vollständig da**, auch der Ablehnungsgrund ohne Namen. Die Regel selbst ist in `sebivtt/bingo` entschieden (dort `docs/entscheidungen.md`, Eintrag zu #8).
+4. **Eigener Pull Request, getrennt von der Sicherung (#107)**, damit die Angaben nicht auf die dort offene Frage warten.
