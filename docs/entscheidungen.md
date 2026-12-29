@@ -333,6 +333,6 @@ Geklärt mit `grill-me` am 21.12.2026; Protokoll und Szenarien S1–S12 in #78, 
 Geklärt mit `grill-me` am 29.12.2026; Protokoll und Szenarien in #106, jeweils mit einem Kommentar „Ergänzung“, der die älteren Fassungen teilweise ersetzt. Anlass: `sebivtt/bingo#8`. Ergänzt den Abschnitt „Bingo“ der Datenschutzerklärung; der Wortlaut steht nur in `src/pages/datenschutz.astro`.
 
 1. **Der Zeitpunkt des letzten Besuchs hat einen eigenen Punkt mit der Grundlage „berechtigtes Interesse“** (Art. 6 Abs. 1 lit. f DSGVO). Nicht gewählt: „nötig zum Mitspielen“ (lit. b), weil Mitspielen auch ohne diese Anzeige ginge.
-2. **Bei Bestätigungen steht genau, wer was sieht**, weil Bingo nicht allen Mitspielern alles zeigt. Nicht gewählt: die kurze Fassung „sehen nur die Beteiligten“.
+2. **Bei Bestätigungen steht genau, wer was sieht**, weil Bingo nicht allen Mitspielern alles zeigt. Nicht gewählt: die kurze Fassung „sehen nur die Beteiligten“. Dazu steht, dass Zeuge und Ablehnungsgrund freiwillig sind, weil der Punkt sonst mit „Ohne diese Angaben kannst du nicht mitspielen“ etwas Falsches nahelegte (unabhängige Prüfung, Befund 1; von Sebastian am 29.12.2026 entschieden).
 3. **Was nach Austritt, Entfernen oder Löschen des Kontos bleibt, steht vollständig da**, auch der Ablehnungsgrund ohne Namen. Die Regel selbst ist in `sebivtt/bingo` entschieden (dort `docs/entscheidungen.md`, Eintrag zu #8).
 4. **Eigener Pull Request, getrennt von der Sicherung (#107)**, damit die Angaben nicht auf die dort offene Frage warten.
