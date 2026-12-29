@@ -40,6 +40,8 @@ const LIMIT_PER_HOUR_EVERYONE = 30;
 const EVERYONE_KEY = 'alle';
 /** Etwas mehr als die Sekunde, die Cloudflare zwischen zwei Schreibvorgängen auf denselben Eintrag verlangt. */
 const WRITE_PAUSE_MS = 1100;
+/** So oft versucht das Programm das Mitzählen noch einmal, wenn mehrere sich im selben Moment anmelden. */
+const WRITE_RETRIES = 3;
 const HOUR_MS = 60 * 60 * 1000;
 
 interface Ready {
@@ -81,20 +83,20 @@ const saveTimes = (store: RegistrationStore, key: string, times: number[]) =>
 
 /**
  * Zählt die Anmeldung zur Obergrenze für alle; `false`, wenn es schon 30 in der letzten Stunde waren (#79). Diesen
- * Eintrag teilen sich alle, und Cloudflare nimmt je Eintrag nur einen Schreibvorgang pro Sekunde an: Melden sich zwei
- * Leute in derselben Sekunde an, zählt die Funktion nach einer Pause noch einmal. Klappt auch das nicht, wirft sie
- * den Fehler weiter, damit keine ungezählte Mail rausgeht.
+ * Eintrag teilen sich alle, und Cloudflare nimmt je Eintrag nur einen Schreibvorgang pro Sekunde an: Melden sich
+ * mehrere in derselben Sekunde an, zählt die Funktion nach einer Pause neu; der Zufall darin sorgt dafür, dass nicht
+ * alle wieder gleichzeitig kommen. Klappt es nie, wirft sie den Fehler weiter, damit keine ungezählte Mail rausgeht.
  */
-async function countForEveryone(store: RegistrationStore, now: Date, wait: typeof pause, retry = true): Promise<boolean> {
+async function countForEveryone(store: RegistrationStore, now: Date, wait: typeof pause, retries = WRITE_RETRIES): Promise<boolean> {
   const recent = await recentTimes(store, EVERYONE_KEY, now);
   if (recent.length >= LIMIT_PER_HOUR_EVERYONE) return false;
   try {
     await saveTimes(store, EVERYONE_KEY, [...recent, now.getTime()]);
     return true;
   } catch (error) {
-    if (!retry) throw error;
-    await wait(WRITE_PAUSE_MS);
-    return countForEveryone(store, now, wait, false);
+    if (retries === 0) throw error;
+    await wait(WRITE_PAUSE_MS * (1 + Math.random()));
+    return countForEveryone(store, now, wait, retries - 1);
   }
 }
 

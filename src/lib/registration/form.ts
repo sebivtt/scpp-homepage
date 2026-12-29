@@ -22,7 +22,11 @@ const MAX_LENGTH: Record<keyof RegistrationValues, number> = { firstName: 100, l
 /** Name des unsichtbaren Feldes, das nur Programme ausfüllen (S7). */
 export const TRAP_FIELD = 'website';
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/**
+ * Eine einzelne Mail-Adresse. Zeichen, mit denen sich ein Name davor oder eine zweite Adresse angeben ließe
+ * („Text<carla@example.org>“), sind nicht erlaubt, damit niemand so eigenen Text an Fremde schickt (#79).
+ */
+const EMAIL = /^[^\s@<>"(),;:]+@[^\s@<>"(),;:]+\.[^\s@<>"(),;:]+$/;
 
 /** Was die Prüfung ergibt: die bereinigten Eingaben, Meldungen je Feld und ob die Falle ausgefüllt war. */
 export interface CheckedRegistration {

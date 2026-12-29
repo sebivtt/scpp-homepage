@@ -543,7 +543,7 @@ describe('Formular nicht für Mails an Fremde nutzbar (#79)', () => {
     assert.ok(waits.length === 1 && waits[0] >= 1000, `gewartet: ${waits.join(', ')} ms`);
   });
 
-  it('#79 S3: trifft es dieselbe Person mehrmals hintereinander, versucht es das Programm weiter (unabhängige Prüfung, Befund 3)', async () => {
+  it('#79 S3: melden sich mehrere in derselben Sekunde an, versucht es das Programm bis zu dreimal noch einmal (unabhängige Prüfung, Befund 3)', async () => {
     const site = setup();
     const put = store.put;
     let conflicts = 3;
