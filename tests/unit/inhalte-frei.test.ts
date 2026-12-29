@@ -3,6 +3,7 @@
 // (tests/support/content-scenarios.ts) und lässt danach Bau, Tests und Rauchtests laufen; bleibt alles grün, schreibt
 // kein Test den Inhalt fest. Hier wird geprüft, dass die Änderungen tun, was die Szenarien sagen, und dass der Job sie
 // ausführt. S6, S7: Die Paketprüfung hält nur Pull Requests auf, die mehr als Abschnitte ändern; dazu täglich auf main.
+// Sind alle Abschnitte voll, legt S5 einen neuen an (Issue #91, Kommentar „Szenarien (21.12.2026)“, S1–S3 aus #91).
 // Lauf „S6“ des Jobs (Issue #56, nicht zu verwechseln mit S6 aus #41): öffnet die Anmeldung wie /redaktion (#35).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,10 +12,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { parseSectionFile } from '../../src/lib/redaktion/section-file.ts';
-import { sectionImageNames } from '../../src/lib/section-images.ts';
+import { MAX_IMAGES_PER_SECTION, sectionImageNames } from '../../src/lib/section-images.ts';
 import { orderSections } from '../../src/lib/sections.ts';
 import { applyContentScenario, SCENARIOS, SECTION_SCENARIOS } from '../support/content-scenarios.ts';
-import { buildCopy, testSectionFiles, testTitles } from '../support/site-copy.ts';
+import { buildCopy, sectionFile, testPng, testSectionFiles, testTitles } from '../support/site-copy.ts';
 
 const root = new URL('../../', import.meta.url);
 /** Datei ohne reine Kommentarzeilen, damit Erklärungen nicht mitzählen. */
@@ -55,6 +56,26 @@ function sectionsIn(dir: string) {
 
 const titlesIn = (dir: string) => sectionsIn(dir).map((section) => section.data.title);
 const imagesIn = (dir: string) => readdirSync(join(dir, 'bilder')).sort();
+
+/** Alle Dateien im Ordner der Abschnitte, wie `buildCopy` sie braucht. */
+const filesIn = (dir: string) =>
+  Object.fromEntries(
+    (readdirSync(dir, { recursive: true }) as string[]).filter((name) => name.includes('.')).map((name) => [name, readFileSync(join(dir, name))]),
+  );
+
+/** Ergänzt die genannten Abschnitte um erfundene Fotos, bis jeder so viele hat wie erlaubt. */
+function fillWithImages(dir: string, ids: string[]) {
+  for (const id of ids) {
+    const path = join(dir, `${id}.md`);
+    const text = readFileSync(path, 'utf8');
+    const missing = MAX_IMAGES_PER_SECTION - sectionImageNames(text).length;
+    const names = Array.from({ length: missing }, (_, index) => `${id}-voll-${index + 1}.png`);
+    for (const name of names) writeFileSync(join(dir, 'bilder', name), testPng(160, 90));
+    writeFileSync(path, `${text}${names.map((name) => `\n![Testfoto](bilder/${name})\n`).join('')}`);
+  }
+}
+
+const imageCounts = (dir: string) => sectionsIn(dir).map((section) => sectionImageNames(section.body).length);
 
 /** Alle Dateien des Ordners mit Inhalt, um zu sehen, was ein Szenario geändert hat. */
 function snapshot(dir: string) {
@@ -115,15 +136,56 @@ describe('S1–S5: die Änderungen aus /redaktion, wie der Job „inhalte-frei�
     const added = imagesIn(dir).filter((name) => !imagesBefore.includes(name));
     assert.equal(added.length, 1);
     assert.ok(sectionsIn(dir).some((section) => sectionImageNames(section.body).includes(added[0])));
+    assert.deepEqual(titlesIn(dir), testTitles, 'kein neuer Abschnitt');
+  });
+
+  it('S5 bei noch einem Platz (#91, S2): das Foto kommt in den ersten Abschnitt mit weniger als 3 Bildern', () => {
+    const dir = sectionsFolder();
+    fillWithImages(dir, ['willkommen']);
+    assert.deepEqual(imageCounts(dir), [3, 1, 0]);
+    applyContentScenario('S5', dir);
+    assert.deepEqual(titlesIn(dir), testTitles, 'kein neuer Abschnitt');
+    assert.deepEqual(imageCounts(dir), [3, 2, 0]);
+  });
+
+  it('S5 bei lauter vollen Abschnitten (#91, S1): legt „Fotos 2028“ mit dem Foto vor Pisten-Bingo an, und der Bau bleibt grün', () => {
+    const dir = sectionsFolder();
+    fillWithImages(dir, ['willkommen', 'testfahrt', 'bingo']);
+    assert.deepEqual(imageCounts(dir), [3, 3, 3]);
+    const files = snapshot(dir);
+    applyContentScenario('S5', dir);
+    assert.deepEqual(titlesIn(dir), [testTitles[0], testTitles[1], 'Fotos 2028', testTitles[2]]);
+    assert.deepEqual(imageCounts(dir), [3, 3, 1, 3]);
+    const { body } = sectionsIn(dir)[2];
+    assert.match(body, /^[A-ZÄÖÜ][^\n]+\.\n/, 'beginnt mit einem Satz Text');
+    assert.match(body, /!\[Blick vom Gipfel\]\(bilder\//);
+    const now = snapshot(dir);
+    const changed = Object.keys(now).filter((name) => now[name] !== files[name]);
+    assert.deepEqual(changed.sort(), ['bilder/bild-2027-01-10-ab12.png', 'fotos-2028.md'], 'die übrigen Abschnitte bleiben gleich');
+    const build = buildCopy(filesIn(dir), {}, { onlyGiven: true });
+    try {
+      assert.equal(build.status, 0, build.output);
+      assert.equal(build.html.match(/<img[^>]+alt="Blick vom Gipfel"/g)?.length, 1);
+    } finally {
+      build.remove();
+    }
+  });
+
+  it('S5, wenn „Fotos 2028“ schon voll da ist (#91, S3): nimmt einen freien Namen und lässt den bestehenden Abschnitt', () => {
+    const dir = sectionsFolder();
+    writeFileSync(join(dir, 'fotos-2028.md'), sectionFile('Fotos 2028', 30, 'Erfundene Fotos.'));
+    fillWithImages(dir, ['willkommen', 'testfahrt', 'fotos-2028', 'bingo']);
+    const existing = readFileSync(join(dir, 'fotos-2028.md'), 'utf8');
+    applyContentScenario('S5', dir);
+    assert.equal(readFileSync(join(dir, 'fotos-2028.md'), 'utf8'), existing);
+    assert.deepEqual(sectionsIn(dir).map((section) => section.id), ['willkommen', 'testfahrt', 'fotos-2028', 'fotos-2028-2', 'bingo']);
+    assert.deepEqual(imageCounts(dir), [3, 3, 3, 1, 3]);
   });
 
   it('nach allen fünf Änderungen lässt sich die Seite bauen, mit dem neuen Foto', () => {
     const dir = sectionsFolder();
     for (const scenario of SECTION_SCENARIOS) applyContentScenario(scenario, dir);
-    const files = Object.fromEntries(
-      (readdirSync(dir, { recursive: true }) as string[]).filter((name) => name.includes('.')).map((name) => [name, readFileSync(join(dir, name))]),
-    );
-    const build = buildCopy(files, {}, { onlyGiven: true });
+    const build = buildCopy(filesIn(dir), {}, { onlyGiven: true });
     try {
       assert.equal(build.status, 0, build.output);
       assert.ok(build.html.includes('Nächste Fahrt 2028'));

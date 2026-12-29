@@ -286,6 +286,19 @@ describe('Nur fertige, grüne Pull Requests aus dem Bearbeitungsbereich', () => 
     assert.deepEqual(github.writes(), []);
   });
 
+  // Zwei Sicherungen gegen fremde Kopien, jede für sich geprüft (#82): Fällt eine weg, wird genau ein Test rot.
+  it('lehnt Prüfungen aus einer fremden Kopie ab, ohne GitHub zu fragen, auch wenn es den Pull Request fände', async () => {
+    const github = fakeGitHub();
+    assert.equal((await autoMerge(github.api, checksRun({ headRepo: 'carla/scpp-homepage' }))).status, 'skipped');
+    assert.deepEqual(github.calls, []);
+  });
+
+  it('übernimmt keinen Pull Request aus einer fremden Kopie, auch wenn die Prüfungen dieses Repo nennen', async () => {
+    const github = fakeGitHub({ headRepo: 'carla/scpp-homepage' });
+    assert.equal((await autoMerge(github.api, checksRun())).status, 'skipped');
+    assert.deepEqual(github.writes(), []);
+  });
+
   it('übernimmt nicht nach einem gleichnamigen Ablauf aus einer anderen Datei (unabhängige Prüfung, Befund 1)', async () => {
     const github = fakeGitHub();
     const result = await autoMerge(github.api, checksRun({ workflowPath: '.github/workflows/immer-gruen.yml' }));
