@@ -98,7 +98,7 @@ describe('Anmelden und Bestätigen', () => {
     assert.equal(mail.from, SENDER);
     assert.equal(mail.reply_to, CONTACT);
     assert.equal(mail.authorization, 'Bearer re_beispielschluessel');
-    assert.match(mail.text, /Hallo Anna/);
+    assert.match(mail.text, /^Hallo,\n/);
     assert.match(mail.text, /Fahrt 2028/);
     assert.match(mail.text, /24 Stunden/);
     assert.ok(confirmationLink(mail).startsWith(`${ORIGIN}/anmeldung/bestaetigen?`));
@@ -404,6 +404,196 @@ describe('Schutz vor Programmen', () => {
     assert.equal(location(await site.submit()), `${ORIGIN}/anmeldung/fast-geschafft`);
     const lifetimes = [...store.entries.values()].map((entry) => entry.expirationTtl ?? Infinity);
     assert.ok(lifetimes.every((ttl) => ttl <= 24 * 60 * 60), `Lebensdauer: ${lifetimes.join(', ')}`);
+  });
+});
+
+// Issue #79, Kommentar „Szenarien (21.12.2026)“: keine Mails mit eigenem Text und nicht in großer Menge. Die Nummern
+// S1–S10 in diesem Block sind die aus #79, nicht die aus #8.
+describe('Formular nicht für Mails an Fremde nutzbar (#79)', () => {
+  const FAST_GESCHAFFT = `${ORIGIN}/anmeldung/fast-geschafft`;
+  const ZU_VIELE = `${ORIGIN}/anmeldung/zu-viele`;
+  const MINUTE = 60_000;
+
+  /** Meldet `count` Leute an, jede von einer eigenen Verbindung und mit einer Minute Abstand; alle müssen durchkommen. */
+  async function registerOthers(site: ReturnType<typeof setup>, count: number) {
+    for (let i = 1; i <= count; i += 1) {
+      const response = await site.submit({ ...anna, email: `person${i}@example.org` }, `198.51.100.${i}`);
+      assert.equal(location(response), FAST_GESCHAFFT, `Anmeldung ${i}`);
+      clock = new Date(clock.getTime() + MINUTE);
+    }
+  }
+
+  it('#79 S1: die Mail an die Person beginnt mit „Hallo,“, nennt den Vornamen nicht und lautet sonst wie bisher', async () => {
+    const site = setup();
+    const link = await registerAnna(site);
+    const [mail] = resend.mails;
+    assert.equal(mail.subject, 'Bitte bestätige deine Anmeldung: Fahrt 2028');
+    assert.equal(
+      mail.text,
+      [
+        'Hallo,',
+        '',
+        'du hast dich für „Fahrt 2028“ angemeldet. Bitte bestätige deine Anmeldung über diesen Link:',
+        '',
+        link,
+        '',
+        'Der Link gilt 24 Stunden. Erst nach dem Klick kommt deine Anmeldung bei uns an.',
+        '',
+        'Hast du dich nicht angemeldet? Dann ignoriere diese Mail einfach; ohne Klick passiert nichts.',
+        '',
+        'Viele Grüße',
+        'Ski Club Piste&Prosecco',
+      ].join('\n'),
+    );
+  });
+
+  it('#79 S2: Sebastians Mail nennt Vorname und übrige Angaben wie bisher', async () => {
+    const site = setup();
+    await site.open(await registerAnna(site));
+    const [mail] = mailsTo(CONTACT);
+    assert.equal(mail.subject, 'Anmeldung: Fahrt 2028 – Anna Beispiel');
+    for (const text of ['Vorname: Anna', 'Nachname: Beispiel', `Mail-Adresse: ${anna.email}`, `Handynummer: ${anna.phone}`, anna.message]) {
+      assert.ok(mail.text.includes(text), text);
+    }
+  });
+
+  it('#79 S3: 30 Anmeldungen in einer Stunde von verschiedenen Verbindungen: alle bekommen ihre Mail', async () => {
+    await registerOthers(setup(), 30);
+    assert.equal(resend.mails.length, 30);
+  });
+
+  it('#79 S4: Werbung im Vornamen kommt bei der fremden Adresse nicht an', async () => {
+    await setup().submit({ ...anna, firstName: 'Gewinnspiel unter example.com', email: 'carla@example.org' });
+    const [mail] = mailsTo('carla@example.org');
+    assert.ok(mail.text.startsWith('Hallo,\n'));
+    assert.doesNotMatch(`${mail.subject}\n${mail.text}`, /Gewinnspiel|example\.com/);
+  });
+
+  it('#79 S5: die 31. Anmeldung in einer Stunde wird abgelehnt, auch von einer neuen Verbindung; gespeichert sind nur Zeitpunkte', async () => {
+    const site = setup();
+    await registerOthers(site, 30);
+    const response = await site.submit();
+    assert.equal(response.status, 303);
+    assert.equal(location(response), ZU_VIELE);
+    assert.equal(resend.mails.length, 30);
+    for (const [key, entry] of store.entries) {
+      assert.ok((JSON.parse(entry.value) as unknown[]).every((time) => typeof time === 'number'), key);
+      assert.equal(entry.expirationTtl, 60 * 60, key);
+    }
+  });
+
+  it('#79 S6: die 6. Anmeldung einer Verbindung wird abgelehnt und zählt nicht zur Obergrenze für alle', async () => {
+    const site = setup();
+    for (let i = 0; i < 5; i += 1) assert.equal(location(await site.submit()), FAST_GESCHAFFT);
+    assert.equal(location(await site.submit()), ZU_VIELE);
+    await registerOthers(site, 25);
+    assert.equal(resend.mails.length, 30);
+    assert.equal(location(await site.submit(anna, '192.0.2.9')), ZU_VIELE);
+  });
+
+  it('#79 S7: eine Stunde nach der ältesten der 30 Anmeldungen geht es wieder, auch nach mehreren abgelehnten Versuchen', async () => {
+    const site = setup();
+    const start = clock.getTime();
+    await registerOthers(site, 30);
+    for (let i = 0; i < 6; i += 1) assert.equal(location(await site.submit()), ZU_VIELE);
+    clock = new Date(start + HOUR - 1000);
+    assert.equal(location(await site.submit()), ZU_VIELE);
+    clock = new Date(start + HOUR);
+    assert.equal(location(await site.submit()), FAST_GESCHAFFT);
+    assert.equal(mailsTo(anna.email).length, 1);
+  });
+
+  it('#79 S8: 30 Formulare ohne Mail-Adresse zählen nicht', async () => {
+    const site = setup();
+    for (let i = 1; i <= 30; i += 1) assert.equal((await site.submit({ ...anna, email: '' }, `198.51.100.${i}`)).status, 400);
+    await registerOthers(site, 29);
+    assert.equal(location(await site.submit()), FAST_GESCHAFFT);
+    assert.equal(mailsTo(anna.email).length, 1);
+  });
+
+  it('#79 S9: 30 vom unsichtbaren Feld abgefangene Anmeldungen zählen nicht', async () => {
+    const site = setup();
+    for (let i = 1; i <= 30; i += 1) await site.submit({ ...anna, website: 'https://spam.example.org' }, `198.51.100.${i}`);
+    assert.equal(resend.mails.length, 0);
+    await registerOthers(site, 29);
+    assert.equal(location(await site.submit()), FAST_GESCHAFFT);
+    assert.equal(mailsTo(anna.email).length, 1);
+  });
+
+  it('#79 S10: bei geschlossener Anmeldung geht es zu /anmeldung, und nichts wird gezählt', async () => {
+    assert.equal(location(await setup({ open: false }).submit()), `${ORIGIN}/anmeldung`);
+    assert.equal(store.entries.size, 0);
+    assert.equal(resend.mails.length, 0);
+  });
+
+  // Cloudflare KV nimmt höchstens einen Schreibvorgang je Sekunde auf denselben Eintrag an und meldet sonst einen Fehler.
+  it('#79 S3: melden sich zwei Leute in derselben Sekunde an, bekommen beide ihre Mail', async () => {
+    const site = setup();
+    const written = new Set<string>();
+    const put = store.put;
+    store.put = async (key, value, options) => {
+      if (written.has(key)) throw new Error('429 Too Many Requests');
+      written.add(key);
+      return put(key, value, options);
+    };
+    duringWait = async () => written.clear();
+    assert.equal(location(await site.submit()), FAST_GESCHAFFT);
+    assert.equal(location(await site.submit({ ...anna, email: 'ben@example.org' }, '198.51.100.7')), FAST_GESCHAFFT);
+    assert.equal(mailsTo('ben@example.org').length, 1);
+    assert.ok(waits.length === 1 && waits[0] >= 1000, `gewartet: ${waits.join(', ')} ms`);
+  });
+
+  it('#79 S3: melden sich mehrere in derselben Sekunde an, versucht es das Programm bis zu dreimal noch einmal (unabhängige Prüfung, Befund 3)', async () => {
+    const site = setup();
+    const put = store.put;
+    let conflicts = 3;
+    store.put = async (key, value, options) => {
+      if (key === 'alle' && conflicts > 0) {
+        conflicts -= 1;
+        throw new Error('429 Too Many Requests');
+      }
+      return put(key, value, options);
+    };
+    assert.equal(location(await site.submit()), FAST_GESCHAFFT);
+    assert.equal(waits.length, 3);
+    assert.ok(waits.every((ms) => ms >= 1000), `gewartet: ${waits.join(', ')} ms`);
+    assert.equal(resend.mails.length, 1);
+  });
+
+  it('#79 S5: wird während der Pause der letzte Platz vergeben, kommt „zu viele“ (unabhängige Prüfung, Befund 2)', async () => {
+    const site = setup();
+    await registerOthers(site, 29);
+    const put = store.put;
+    store.put = async () => {
+      throw new Error('429 Too Many Requests');
+    };
+    duringWait = async () => {
+      store.put = put;
+      const times = JSON.parse((await store.get('alle')) ?? '[]') as number[];
+      await put('alle', JSON.stringify([...times, clock.getTime()]));
+    };
+    assert.equal(location(await site.submit()), ZU_VIELE);
+    assert.equal(mailsTo(anna.email).length, 0);
+    assert.equal((JSON.parse((await store.get('alle')) ?? '[]') as number[]).length, 30);
+  });
+
+  it('#79 S4: Werbung als Name vor der Mail-Adresse gilt als ungültige Adresse (unabhängige Prüfung, Befund 1)', async () => {
+    for (const email of ['Gewinnspiel-unter-example.com<carla@example.org>', '"Gewinnspiel"carla@example.org', 'carla@example.org,ben.example.org', 'carla@example.org;ben.example.org']) {
+      const response = await setup().submit({ ...anna, email });
+      assert.equal(response.status, 400, email);
+      assert.ok((await response.text()).includes('Bitte gib eine gültige Mail-Adresse ein.'), email);
+    }
+    assert.equal(resend.requests.length, 0);
+    assert.equal(location(await setup().submit({ ...anna, email: "anna.o'neil+ski@mail.example.org" })), FAST_GESCHAFFT);
+  });
+
+  it('#79 S5: lässt sich die Anmeldung nicht mitzählen, geht auch keine Mail raus', async () => {
+    const site = setup();
+    store.put = async () => {
+      throw new Error('429 Too Many Requests');
+    };
+    assert.equal(location(await site.submit()), `${ORIGIN}/anmeldung/fehler`);
+    assert.equal(resend.mails.length, 0);
   });
 });
 
