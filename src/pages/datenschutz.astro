@@ -8,7 +8,7 @@ import { legalDetails } from '../lib/legal.ts';
 
 const { name, email } = legalDetails();
 const mailto = `mailto:${email}`;
-const bingoAsOf = '22.12.2026';
+const bingoAsOf = '29.12.2026';
 ---
 
 <Base title="Datenschutz – Ski Club Piste&Prosecco">
@@ -106,14 +106,23 @@ const bingoAsOf = '22.12.2026';
       <li>
         <strong>Was:</strong> Zum Anmelden deine Mail-Adresse; die siehst nur du. Bei der Anmeldung speichert Supabase
         dazu technisch IP-Adresse und Browser. Deinen Anzeigenamen, deine Spielstände
-        und die Fotos und Videos, die du hochlädst, sehen alle Mitspieler deines Spiels. Grund: Ohne diese Angaben kannst
-        du nicht mitspielen (Art. 6 Abs. 1 lit. b DSGVO).
+        und die Fotos und Videos, die du hochlädst, sehen alle Mitspieler deines Spiels. Bittest du um eine Bestätigung,
+        sehen auch das alle Mitspieler deines Spiels; wen du als Zeugen nennst, sieht nur diese Person. Bestätigst du oder
+        lehnst du ab, sieht deinen Namen, wer gefragt hat, und wer danach noch antworten will. Schreibst du beim Ablehnen
+        einen Grund dazu, sieht ihn nur, wer gefragt hat. Den Zeugen und den Ablehnungsgrund gibst du freiwillig an.
+        Grund: Ohne diese Angaben kannst du nicht mitspielen (Art. 6 Abs. 1 lit. b DSGVO).
       </li>
       <li>
         <strong>Aus einem Spiel entfernt:</strong> Entfernt dich der Ersteller eines Spiels, speichert Bingo das, damit du
         nicht von selbst wieder beitreten kannst. Sehen kann das nur der Ersteller. Der Eintrag bleibt, bis er dich wieder
         zulässt oder bis das Spiel oder dein Konto gelöscht wird. Grund: das berechtigte Interesse, Spiele vor ungebetenen
         Mitspielern zu schützen (Art. 6 Abs. 1 lit. f DSGVO).
+      </li>
+      <li>
+        <strong>Letzter Besuch:</strong> Bingo speichert zu deinem Konto, wann du die App zuletzt geöffnet hast, um dir
+        neue Bingos seit deinem letzten Besuch zu zeigen. Kein Mitspieler sieht den Zeitpunkt, auch nicht der Ersteller
+        eines Spiels. Er wird mit deinem Konto gelöscht. Grund: mein berechtigtes Interesse, dir Neues im Spiel zu zeigen
+        (Art. 6 Abs. 1 lit. f DSGVO).
       </li>
       <li>
         <strong>Wo:</strong> Daten, Fotos und Videos liegen bei Supabase in der Region Frankfurt. Die App selbst liefert
@@ -128,7 +137,10 @@ const bingoAsOf = '22.12.2026';
       <li>
         <strong>Wie lange:</strong> Fotos und Videos werden 30 Tage nach Spielende gelöscht; bis dahin kannst du sie
         herunterladen. Trittst du aus einem Spiel aus oder wirst du entfernt, werden deine Spielstände, Fotos und Videos
-        in diesem Spiel sofort gelöscht. Jede Nacht entsteht eine Sicherung ohne Fotos und Videos, nicht öffentlich bei
+        in diesem Spiel sofort gelöscht. Felder, die du anderen bestätigt hast, bleiben erledigt, aber ohne deinen Namen.
+        Dein Name verschwindet auch bei Feldern, die du abgelehnt hast oder bei denen du als Zeuge genannt bist. Hast du
+        beim Ablehnen einen Grund geschrieben, bleibt er ohne deinen Namen gespeichert, bis neu gefragt wird. All das gilt
+        auch, wenn dein Konto gelöscht wird. Jede Nacht entsteht eine Sicherung ohne Fotos und Videos, nicht öffentlich bei
         Cloudflare; sie wird nach 30 Tagen gelöscht. Alles Übrige, also Mail-Adresse, Anzeigename und deine übrigen
         Spielstände, bleibt, bis du um Löschung bittest.
       </li>
