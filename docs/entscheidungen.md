@@ -327,3 +327,11 @@ Geklärt mit `grill-me` am 21.12.2026; Protokoll und Szenarien S1–S12 in #78, 
 3. **Den Knopf gibt es nur, wenn er etwas bewirkt:** Ist der Link abgelaufen, verändert oder schon bestätigt, kommt gleich `/anmeldung/abgelaufen` bzw. `/anmeldung/danke` (Frage 3 der Klärung).
 4. **Technik:** `/anmeldung/bestaetigen` ist eine gebaute Seite, in die das Programm bei Cloudflare Text und Knopf einsetzt, wie beim Formular unter `/anmeldung`. Der Knopf ist ein gewöhnliches Formular ohne JavaScript und schickt den Link in einem verdeckten Feld an dieselbe Adresse. Nicht zwischengespeichert, nicht in Suchmaschinen.
 5. **Grenze:** Wer den Link unmittelbar nach dem Bestätigen noch einmal öffnet, könnte kurz wieder den Knopf statt „Danke“ sehen, falls der Speicher „KV“ den neuen Eintrag noch nicht überall zeigt (Vermutung der unabhängigen Prüfung, nicht nachgestellt). Ein weiterer Tipp führt zu „Danke“ und schickt keine zweite Mail (Kennzeichen bei Resend, Eintrag zu #88).
+
+## 2026-12-29 Veröffentlichen: Rot, wenn der neueste Stand unklar ist (#90)
+
+Geklärt am 21.12.2026 (Kurzform); Protokoll und Szenarien S1–S7 in #90, Kommentare „Protokoll der Klärung (21.12.2026)“ und „Szenarien (21.12.2026)“. **Ergänzt Nr. 4 des Eintrags zu #66** (13.12.2026, „Gegen Wettläufe“); der Rest gilt weiter.
+
+1. **Übersprungen wird nur, wenn GitHub sicher einen anderen Stand von `main` nennt.** Bisher zählte auch eine gescheiterte Abfrage als „main ist weiter“: Der Lauf war grün, nichts ging online, und niemand bekam eine Mail.
+2. **Bis zu drei Versuche, dann rot** (Frage 2 der Klärung): Scheitert die Abfrage oder ist die Antwort keine vollständige Kennung, fragt der Lauf nach 10 Sekunden erneut. Nach dem dritten Versuch endet er rot, veröffentlicht nichts, und GitHub schickt die übliche Mail. Grund: Kurze Störungen sollen keine Mail auslösen, eine fehlende Veröffentlichung aber auffallen.
+3. **Nicht gewählt:** ein automatischer neuer Start des ganzen Laufs. Was bei Rot zu tun ist, steht in `docs/betrieb.md`, „Wenn etwas schiefgeht“.

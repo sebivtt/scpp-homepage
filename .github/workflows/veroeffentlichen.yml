@@ -59,18 +59,29 @@ jobs:
       # Enden die Prüfungen zweier Übernahmen in anderer Reihenfolge, oder startet jemand einen alten Lauf neu,
       # oder übernimmt Sebastian kurz nach einer automatischen Übernahme einen Pull Request (S6, S7),
       # darf der ältere Stand den neueren nicht überschreiben. Dann endet der Lauf ohne Fehler und ohne Änderung.
+      # Übersprungen wird nur nach einer sicheren Antwort (#90): Scheitert die Abfrage dreimal oder nennt sie keine
+      # vollständige Kennung, ist der Lauf rot; sonst bliebe eine Änderung unbemerkt offline.
       - name: Ist das noch der neueste Stand von main?
         id: current
         env:
           CHECKED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
-          latest_sha="$(git ls-remote origin refs/heads/main | cut -f1)"
-          if [ "$latest_sha" = "$CHECKED_SHA" ]; then
-            echo "latest=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "latest=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Übersprungen: main ist inzwischen bei $latest_sha; dessen eigener Lauf veröffentlicht."
-          fi
+          for attempt in 1 2 3; do
+            if answer="$(git ls-remote origin refs/heads/main)" &&
+              [[ "$answer" =~ ^([0-9a-f]{40})[[:space:]]+refs/heads/main$ ]]; then
+              latest_sha="${BASH_REMATCH[1]}"
+              if [ "$latest_sha" = "$CHECKED_SHA" ]; then
+                echo "latest=true" >> "$GITHUB_OUTPUT"
+              else
+                echo "latest=false" >> "$GITHUB_OUTPUT"
+                echo "::notice::Übersprungen: main ist inzwischen bei $latest_sha; dessen eigener Lauf veröffentlicht."
+              fi
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep 10; fi
+          done
+          echo "::error::Nicht veröffentlicht: Konnte bei GitHub nicht feststellen, welcher Stand von main der neueste ist. Die bisherige Seite bleibt online. Bitte den Lauf neu starten (docs/betrieb.md)."
+          exit 1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.current.outputs.latest == 'true'
         with:
