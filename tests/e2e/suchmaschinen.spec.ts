@@ -2,7 +2,7 @@
 // erscheinen; alle übrigen Seiten schon. Die Regel steht in src/layouts/Base.astro (`noindex`).
 import { expect, test } from '@playwright/test';
 
-const hidden = ['/redaktion', '/anmeldung/danke'];
+const hidden = ['/redaktion', '/anmeldung/danke', '/anmeldung/bestaetigen'];
 const listed = ['/', '/impressum', '/datenschutz', '/anmeldung'];
 
 for (const path of hidden) {

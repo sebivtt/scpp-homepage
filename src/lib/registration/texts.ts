@@ -10,6 +10,7 @@ export const TEXTS = {
   invalidEmail: 'Bitte gib eine gültige Mail-Adresse ein.',
   submit: 'Anmelden',
   button: 'Jetzt anmelden',
+  confirm: 'Anmeldung bestätigen',
   labels: {
     firstName: 'Vorname',
     lastName: 'Nachname',
@@ -19,8 +20,12 @@ export const TEXTS = {
   },
 } as const;
 
+/** Text über dem Knopf der Zwischenseite, die der Link aus der Mail öffnet (#78). */
+export const confirmQuestion = (trip: string): string =>
+  `Fast fertig: Tippe auf den Knopf, damit deine Anmeldung zu „${trip}“ bei uns ankommt.`;
+
 /**
- * Meldungen nach dem Absenden und nach dem Klick auf den Link, je Seite unter `/anmeldung/<name>`.
+ * Meldungen nach dem Absenden und nach dem Bestätigen, je Seite unter `/anmeldung/<name>`.
  * `{email}` wird zur Kontaktadresse als Mail-Link, `[Text](/adresse)` zu einem Link.
  */
 export const RESULTS = {

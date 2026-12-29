@@ -1,0 +1,19 @@
+---
+/**
+ * Zwischenseite zum Link aus der Bestätigungsmail (Issue #78): Text und Knopf „Anmeldung bestätigen“, damit Programme,
+ * die Links nur öffnen, niemanden anmelden. Das Programm bei Cloudflare (src/lib/registration/handler.ts) setzt beides
+ * an der markierten Stelle ein, weil es vom Link abhängt. Ohne gültigen Link leitet es weiter; der gebaute Inhalt ist
+ * nur ein Rückfall, falls die Seite je ohne das Programm ausgeliefert wird.
+ */
+import Base from '../../layouts/Base.astro';
+import { legalDetails } from '../../lib/legal.ts';
+import { region } from '../../lib/registration/form.ts';
+import { resultHtml } from '../../lib/registration/texts.ts';
+
+const content = region('registration-confirm', `<p>${resultHtml('abgelaufen', legalDetails().email)}</p>`);
+---
+
+<Base title="Anmeldung – Ski Club Piste&Prosecco" noindex>
+  <h1>Anmeldung</h1>
+  <Fragment set:html={content} />
+</Base>

@@ -2,7 +2,7 @@
 // nutzen die gebaute Seite /anmeldung und das Programm bei Cloudflare, das bei fehlenden Angaben das Formular mit
 // Meldungen und den bisherigen Eingaben zurückgibt. So funktioniert alles ohne JavaScript (S18).
 import { formatGermanDate, type RegistrationSettings } from './settings.ts';
-import { escapeHtml, TEXTS } from './texts.ts';
+import { confirmQuestion, escapeHtml, TEXTS } from './texts.ts';
 
 /** Was jemand ins Formular eingibt. Handynummer und Nachricht sind freiwillig (leer, wenn nicht angegeben). */
 export interface RegistrationValues {
@@ -102,11 +102,24 @@ export function renderForm(
 /** Was statt des Formulars steht, wenn die Anmeldung geschlossen ist (S10, S16). */
 export const closedHtml = (): string => `<p>${TEXTS.closed}</p>`;
 
+/**
+ * Zwischenseite zum Link aus der Mail (#78): Text und Knopf, der den Link als Formular abschickt. Zeigt bewusst nur
+ * den Namen der Fahrt, damit niemand über einen fremden Link persönliche Angaben sieht.
+ */
+export const confirmHtml = (trip: string, token: string): string =>
+  [
+    `<p>${escapeHtml(confirmQuestion(trip))}</p>`,
+    '<form class="registration-form" method="post" action="/anmeldung/bestaetigen">',
+    `<input type="hidden" name="link" value="${escapeHtml(token)}">`,
+    `<button type="submit">${TEXTS.confirm}</button>`,
+    '</form>',
+  ].join('\n');
+
 /** Der Knopf auf der Startseite (S1). */
 export const buttonHtml = (): string => `<p class="registration-cta"><a class="button" href="/anmeldung">${TEXTS.button}</a></p>`;
 
 /** Stellen der gebauten Seiten, die das Programm bei Cloudflare austauschen darf. */
-export type Region = 'registration-form' | 'registration-button';
+export type Region = 'registration-form' | 'registration-button' | 'registration-confirm';
 
 /** Umgibt HTML mit Markierungen, an denen das Programm bei Cloudflare die Stelle wiederfindet. */
 export const region = (name: Region, html: string): string => `<!--${name}-->${html}<!--/${name}-->`;

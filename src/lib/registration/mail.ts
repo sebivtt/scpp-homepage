@@ -30,13 +30,13 @@ export function confirmationMail(registration: Pick<PendingRegistration, 'email'
     text: [
       'Hallo,',
       '',
-      `du hast dich für „${registration.trip}“ angemeldet. Bitte bestätige deine Anmeldung über diesen Link:`,
+      `du hast dich für „${registration.trip}“ angemeldet. Bitte öffne diesen Link und tippe dort auf „Anmeldung bestätigen“:`,
       '',
       link,
       '',
-      'Der Link gilt 24 Stunden. Erst nach dem Klick kommt deine Anmeldung bei uns an.',
+      'Der Link gilt 24 Stunden. Erst nach dem Tipp auf den Knopf kommt deine Anmeldung bei uns an.',
       '',
-      'Hast du dich nicht angemeldet? Dann ignoriere diese Mail einfach; ohne Klick passiert nichts.',
+      'Hast du dich nicht angemeldet? Dann ignoriere diese Mail einfach; ohne Bestätigung passiert nichts.',
       '',
       'Viele Grüße',
       'Ski Club Piste&Prosecco',
@@ -45,7 +45,7 @@ export function confirmationMail(registration: Pick<PendingRegistration, 'email'
 }
 
 /**
- * Die Mail an Sebastian nach dem Klick auf den Link; „Antworten“ geht an die Person (S3, S4). Für denselben Link ist
+ * Die Mail an Sebastian nach dem Tipp auf „Anmeldung bestätigen“ (#78); „Antworten“ geht an die Person (S3, S4). Für denselben Link ist
  * sie bei jedem Klick Zeichen für Zeichen gleich, sonst lehnt Resend das gleiche Kennzeichen ab; deshalb steht hier
  * die Zeit des Formulars und nicht die des Klicks (#88).
  */

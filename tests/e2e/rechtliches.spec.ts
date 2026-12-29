@@ -72,6 +72,25 @@ test('Datenschutz erklärt die Anmeldung zur Fahrt: welche Angaben, Resend und C
   await expect(registration.getByRole('link', { name: 'kontakt@example.org' })).toHaveAttribute('href', 'mailto:kontakt@example.org');
 });
 
+// Issue #78, Nr. 6: Erst der Knopf schickt die Angaben ab, nicht das Öffnen des Links.
+test('Datenschutz sagt, dass erst der Tipp auf „Anmeldung bestätigen“ die Angaben abschickt (#78)', async ({ page }) => {
+  await page.goto('/datenschutz');
+  const registration = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Anmeldung zur Fahrt' }) });
+  await expect(registration.getByRole('listitem').filter({ hasText: 'Ablauf:' })).toContainText(
+    'Erst wenn du den Link öffnest und dort auf „Anmeldung bestätigen“ tippst, schickt sie deine Angaben per Mail an mich. Tust du das nicht, kommt nichts bei mir an.',
+  );
+});
+
+test('Datenschutz sagt, dass sich die Seite den Link erst nach dem Tipp auf den Knopf merkt (#78, unabhängige Prüfung, Befund 1)', async ({ page }) => {
+  await page.goto('/datenschutz');
+  const registration = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Anmeldung zur Fahrt' }) });
+  const protection = registration.getByRole('listitem').filter({ hasText: 'Schutz vor Missbrauch:' });
+  await expect(protection).toContainText(
+    'Nach dem Tipp auf „Anmeldung bestätigen“ merkt sie sich bis zu 24 Stunden eine Kennung des Links ohne deine Angaben, damit ein zweiter Tipp keine zweite Mail auslöst.',
+  );
+  await expect(registration).not.toContainText('Klick auf den Link');
+});
+
 test('Datenschutz nennt die Kontaktadresse für eine Löschung (S4)', async ({ page }) => {
   await page.goto('/datenschutz');
   const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
