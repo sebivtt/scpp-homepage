@@ -1,6 +1,6 @@
 # Erscheinungsbild
 
-Wie die Vereinsseite aussieht (NFA-04, Issue #4), damit neue Seiten und Inhalte (#5, #6, #7) gleich dazu passen. Die Werte selbst stehen nur in `src/styles/theme.css`; hier steht, wofür sie da sind. Einzige Ausnahme: Das Symbol im Browser-Tab (`public/favicon.svg`) trägt Dunkelblau und Creme als feste Werte, weil eine eigene Bilddatei die Farbnamen der Seite nicht lesen kann; ein Test prüft, dass sie mit `src/styles/theme.css` übereinstimmen. Warum es so ist: `docs/entscheidungen.md`, „Erscheinungsbild (#4)“ (04.12.2026) und „Echtes Vereinslogo (#17)“ (29.12.2026).
+Wie die Vereinsseite aussieht (NFA-04, Issue #4), damit neue Seiten und Inhalte (#5, #6, #7) gleich dazu passen. Die Werte selbst stehen nur in `src/styles/theme.css`; hier steht, wofür sie da sind. Ausgenommen sind zwei Dateien unter `public/`, das Symbol im Browser-Tab (`favicon.svg`, Dunkelblau und Creme) und das Vorschaubild für geteilte Links (`link-preview.png`, Dunkelblau und Sand): Sie tragen ihre Farben fest, weil eine eigene Bilddatei die Farbnamen der Seite nicht lesen kann; Tests prüfen, dass sie mit `src/styles/theme.css` übereinstimmen. Warum es so ist: `docs/entscheidungen.md`, „Erscheinungsbild (#4)“ (04.12.2026) und „Echtes Vereinslogo (#17)“ (29.12.2026).
 
 ## Farben
 
@@ -52,5 +52,13 @@ Seit der Anmeldung zur Fahrt (#34); die Werte stehen in `src/styles/theme.css` u
 
 ## Logo und Symbol im Tab
 
-- **Logo im Kopf** (`src/components/Logo.astro`, Datei `src/assets/logo.svg`): Berg, „SKI CLUB“, „Piste & Prosecco“, ohne „ESTD 2026“. Auf der Startseite 20rem (320 Pixel) breit, sonst 10rem (160 Pixel); auf schmaleren Bildschirmen wird es kleiner. Die Farbe kommt aus `--color-logo`, nicht aus der Datei. Beim Drucken steht statt des Logos der Vereinsname. Wer die Datei ersetzt, trägt ihr Seitenverhältnis in `Logo.astro` und in `tests/e2e/logo.spec.ts` ein und hält sie gepackt unter 30 KB.
+- **Logo im Kopf** (`src/components/Logo.astro`, Datei `src/assets/logo.svg`): Berg, „SKI CLUB“, „Piste & Prosecco“, ohne „ESTD 2026“. Auf der Startseite 20rem (320 Pixel) breit, sonst 10rem (160 Pixel); auf schmaleren Bildschirmen wird es kleiner. Die Farbe kommt aus `--color-logo`, nicht aus der Datei. Beim Drucken steht statt des Logos der Vereinsname. Wer die Datei ersetzt, trägt ihr Seitenverhältnis in `Logo.astro` und in `tests/e2e/logo.spec.ts` ein und hält sie gepackt unter 30 KB; das Vorschaubild (unten) wird dann neu erzeugt.
 - **Symbol im Browser-Tab** (`public/favicon.svg`): ein vereinfachter Berg ohne Fläche dahinter, weil der echte in 16 × 16 Pixeln nicht zu erkennen ist. Dunkelblau, bei dunkler Einstellung Creme. Schaltet ein Browser das nicht um, bleibt der Berg dunkelblau und ist in dunklen Tabs kaum zu sehen; das ist hingenommen (#17, S9).
+
+## Vorschau geteilter Links
+
+Schickt jemand einen Link auf die Seite, zeigen WhatsApp und ähnliche Programme darunter Bild, Titel und Beschreibung (#127). Warum es so ist: `docs/entscheidungen.md`, „Vorschau geteilter Links (#127)“ (30.12.2026).
+
+- **Welche Seiten:** nur die mit `<Base … linkPreview>`. Eine neue Seite hat ohne diese Angabe keine Vorschau.
+- **Beschreibung:** steht nur in `src/layouts/Base.astro`; der Titel ist der der Seite.
+- **Bild** (`public/link-preview.png`): das Logo in Dunkelblau auf Sand, 1200 × 630 Pixel, ohne dunkle Fassung. Das Logo ist 520 Pixel breit und steht in der Mitte, damit es auch im quadratischen Ausschnitt ganz zu sehen ist. Wer `src/assets/logo.svg` oder eine der beiden Farben ändert, erzeugt das Bild mit diesen Maßen neu; `tests/e2e/link-vorschau.spec.ts` meldet, wenn es nicht mehr passt.

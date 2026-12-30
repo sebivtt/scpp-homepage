@@ -448,3 +448,13 @@ Geklärt am 30.12.2026; Protokoll in #100, Kommentar „Protokoll der Klärung (
 Geklärt am 30.12.2026 (Kurzform); Protokoll in #94, Kommentar „Protokoll der Klärung (30.12.2026)“. **Ergänzt den Eintrag zu #47** (Sprachregel aus `CONTRIBUTING.md`, Abschnitt 1); der Rest gilt weiter. Anlass: Die unsichtbaren Kennungen (`id`) der Felder in `/redaktion` waren deutsch, und dass sie zu den Namen im Code zählen, stand nur im Protokoll von #84.
 
 1. **Auch Kennungen von Elementen im HTML sind englisch.** Der Wortlaut der Regel samt Ausnahme steht nur in `CONTRIBUTING.md`, Abschnitt 1. Für Pflegende und Besucher ändert sich nichts.
+
+## 2026-12-30 Vorschau geteilter Links (#127)
+
+Geklärt am 30.12.2026; Protokoll und Szenarien S1–S7 in #127, Kommentare „Protokoll der Klärung (30.12.2026)“ und „Szenarien (30.12.2026)“. Bild, Beschreibung und Aufbau beschreibt `docs/erscheinungsbild.md`, „Vorschau geteilter Links“.
+
+1. **Das Vorschaubild ist das Logo auf Sand, immer hell.** WhatsApp kennt nur ein Bild je Link. Nicht gewählt: Bergfoto, Bergfoto mit Logo.
+2. **Alle öffentlichen Seiten zeigen dasselbe Bild und dieselbe Beschreibung, jede mit ihrem eigenen Titel.** Nicht gewählt: eigene Beschreibungen je Seite.
+3. **Beides steht fest auf der Seite, nicht in `/redaktion`.** Geändert wird es über ein Issue.
+4. **Die Angaben sind nur für Link-Vorschauen** (Open Graph, `og:…`, das Format, das WhatsApp und ähnliche Programme lesen). Eine eigene Beschreibung für Suchmaschinen kommt nicht dazu, weil sie nicht Teil der Klärung war (technische Entscheidung der KI).
+5. **Das Bild ist eine fertige Datei und wird nicht bei jedem Bau erzeugt** (technische Entscheidung der KI): Logo und Farben ändern sich fast nie, und ein Test meldet, wenn das Bild nicht mehr dazu passt.

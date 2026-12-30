@@ -14,8 +14,15 @@ interface Props {
   home?: boolean;
   /** Nur /redaktion (#23) und die Seiten unter /anmeldung/… (#45, #78): Suchmaschinen sollen sie nicht aufnehmen. */
   noindex?: boolean;
+  /**
+   * Nur die vier öffentlichen Seiten (#127): Programme wie WhatsApp zeigen unter einem geteilten Link Bild und
+   * Beschreibung. Ohne die Angabe bleibt es beim Titel, damit eine neue Seite nicht versehentlich eine Vorschau bekommt.
+   */
+  linkPreview?: boolean;
 }
-const { title, home = false, noindex = false } = Astro.props;
+const { title, home = false, noindex = false, linkPreview = false } = Astro.props;
+// Der Bau nennt die Seiten index.html und impressum.html (astro.config.mjs); erreichbar sind sie unter / und /impressum.
+const address = new URL(Astro.url.pathname.replace(/(index)?\.html$/, ''), Astro.site);
 ---
 
 <!doctype html>
@@ -26,6 +33,20 @@ const { title, home = false, noindex = false } = Astro.props;
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     {noindex && <meta name="robots" content="noindex" />}
     <title>{title}</title>
+    {
+      linkPreview && (
+        <>
+          <meta property="og:type" content="website" />
+          <meta property="og:title" content={title} />
+          <meta property="og:description" content="Eine Freundesgruppe auf Skiern: erst die Piste, dann der Prosecco." />
+          <meta property="og:url" content={address} />
+          {/* Vollständige Adresse, weil WhatsApp das Bild von außen abholt; Besucher laden es nicht. */}
+          <meta property="og:image" content={new URL('/link-preview.png', Astro.site)} />
+          <meta property="og:image:width" content="1200" />
+          <meta property="og:image:height" content="630" />
+        </>
+      )
+    }
   </head>
   <body>
     <header class:list={[home ? 'tall' : 'slim']}>
