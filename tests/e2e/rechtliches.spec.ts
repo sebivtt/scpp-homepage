@@ -159,7 +159,8 @@ test('Datenschutz nennt die Grundlage für die USA nicht im Abschnitt „Bingo�
 test('Datenschutz: Bingo speichert, wer aus einem Spiel entfernt wurde; nur der Ersteller sieht es; wie lange (S1)', async ({ page }) => {
   await page.goto('/datenschutz');
   const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
-  const removed = bingo.getByRole('listitem').filter({ hasText: 'entfernt' }).filter({ hasText: 'Ersteller' });
+  // Über die Überschrift gesucht: „entfernt“ und „Ersteller“ stehen seit #111 auch unter „Wie lange“.
+  const removed = bingo.getByRole('listitem').filter({ has: page.getByText('Aus einem Spiel entfernt:', { exact: true }) });
   await expect(removed).toHaveCount(1);
   for (const text of [
     'speichert Bingo das',
@@ -181,11 +182,11 @@ test('Datenschutz: Beim Austreten oder Entfernen sind Spielstände, Fotos und Vi
   await expect(bingo).not.toContainText('Mail-Adresse, Anzeigename und Spielstände bleiben, bis du um Löschung bittest');
 });
 
-// Bis #106 stand hier „22.12.2026“ (#36); das Datum wechselt mit jeder Änderung am Abschnitt.
-test('Datenschutz: Bei „Stand:“ im Abschnitt „Bingo“ steht das Datum der Änderung (#36 S3, #106 S5)', async ({ page }) => {
+// Bis #106 stand hier „22.12.2026“ (#36), bis #111 „29.12.2026“; das Datum wechselt mit jeder Änderung am Abschnitt.
+test('Datenschutz: Bei „Stand:“ im Abschnitt „Bingo“ steht das Datum der Änderung (#36 S3, #106 S5, #111 S3)', async ({ page }) => {
   await page.goto('/datenschutz');
   const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
-  await expect(bingo).toContainText('Stand: 29.12.2026');
+  await expect(bingo).toContainText('Stand: 30.12.2026');
 });
 
 // Issue #106, Szenarien S1 bis S4 und S6 (Kommentare „Szenarien (29.12.2026)“ und „…, Ergänzung“): letzter Besuch und
@@ -245,6 +246,31 @@ test.describe('Datenschutz zu letztem Besuch und Bestätigungen in Bingo (#106)'
   test('Carla liest, dass dasselbe gilt, wenn ihr Konto gelöscht wird (S6)', async ({ page }) => {
     await expect(bingoItem(page, 'Wie lange:')).toContainText(
       'bis neu gefragt wird. All das gilt auch, wenn dein Konto gelöscht wird.',
+    );
+  });
+});
+
+// Issue #111, Szenarien S1 und S2 (Kommentar „Szenarien (30.12.2026)“): Mit dem Konto eines Erstellers verschwinden seine
+// Spiele für alle. S3 prüft der Test zu „Stand:“ oben.
+test.describe('Datenschutz zum gelöschten Konto eines Erstellers in Bingo (#111)', () => {
+  /** Der Punkt „Wie lange“ im Abschnitt „Bingo“. */
+  function howLong(page: Page) {
+    const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
+    return bingo.getByRole('listitem').filter({ has: page.getByText('Wie lange:', { exact: true }) });
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/datenschutz');
+  });
+
+  test('Anna liest, dass mit den Spielen eines gelöschten Erstellers auch ihre Spielstände, Fotos und Videos verschwinden (S1)', async ({ page }) => {
+    await expect(howLong(page)).toContainText('Damit verschwinden dort auch die Spielstände, Fotos und Videos aller Mitspieler.');
+  });
+
+  test('Tom liest als Ausnahme direkt nach „bis du um Löschung bittest“, dass alle seine Spiele gelöscht werden, laufende wie beendete (S2)', async ({ page }) => {
+    await expect(howLong(page)).toContainText(
+      'bis du um Löschung bittest. Ausnahme: Wird das Konto eines Erstellers gelöscht, werden auch alle Spiele gelöscht, ' +
+        'die er angelegt hat, laufende wie beendete.',
     );
   });
 });
