@@ -436,3 +436,9 @@ Geklärt am 30.12.2026; Protokoll und Szenarien S1–S4 in #122, Kommentare „P
 
 1. **Nachsehen bleibt erlaubt, aber nicht mit `ls` und `stat`.** Die Sperre weist beide auf geschützte Dateien selbst ab und nennt dabei die Wege, die gehen; welche das sind, steht nur in `.claude/hooks/sperren.py` (`ENV`). Nicht gewählt: nur den Hinweis ändern; `ls` und `stat` würden dann weiter ohne Hilfe abgewiesen, und die Tests könnten das nicht zeigen.
 2. **Die Leseregeln bleiben, wie sie sind.** Der Schutz vor dem Lesen ist unverändert.
+
+## 2026-12-30 `/redaktion`: Welcher Knopf gefüllt ist (#100)
+
+Geklärt am 30.12.2026; Protokoll in #100, Kommentar „Protokoll der Klärung (30.12.2026)“. Anlass: In der Beschreibung des Erscheinungsbilds fehlte der zweite, durchsichtige Knopf.
+
+1. **Für die Knöpfe in `/redaktion` gilt eine feste Regel, welcher gefüllt und welcher durchsichtig ist.** Der Wortlaut steht nur in `docs/erscheinungsbild.md`, „Knöpfe und Formulare“. Grund: Neue Knöpfe lassen sich damit einheitlich einordnen. Nicht gewählt: den zweiten Knopf nur beschreiben. Am Aussehen ändert sich nichts.
