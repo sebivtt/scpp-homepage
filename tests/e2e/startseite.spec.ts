@@ -125,13 +125,18 @@ test('Dirk findet den Spruch in /redaktion nicht, obwohl er auf der Startseite s
   expect(shown).not.toContain('Dann der Prosecco');
 });
 
-for (const colorScheme of ['light', 'dark'] as const) {
+// Schriftfarbe je Darstellung, wie bei der bisherigen Überschrift (unabhängige Prüfung zu #130, Befund 1).
+for (const [colorScheme, color] of [
+  ['light', 'rgb(84, 84, 84)'],
+  ['dark', 'rgb(250, 248, 242)'],
+] as const) {
   test.describe(`sehr schmales Handy, ${colorScheme === 'light' ? 'hell' : 'dunkel'}`, () => {
     test.use({ colorScheme, viewport: { width: 320, height: 568 } });
 
     test('Ben liest den Spruch gut und muss nicht seitlich wischen (#130 S6)', async ({ page }) => {
       await page.goto('/');
       expect(await mottoLines(page)).toEqual(['Erst die Piste.', 'Dann der Prosecco.']);
+      await expect(mottoOf(page)).toHaveCSS('color', color);
       expect(await contrastProblems(page)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     });
