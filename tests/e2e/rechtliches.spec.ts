@@ -1,6 +1,7 @@
 // Rauchtests für Impressum und Datenschutz (REC-01 bis REC-03, Issue #3, Szenarien S1–S11)
 // mit WebKit in iPhone-Größe, gegen den lokalen Bau mit erfundenen Angaben.
 import { expect, test, type Page } from '@playwright/test';
+import { expectHomeLinkAtEnd } from '../support/home-link.ts';
 
 const pages = ['/impressum', '/datenschutz'];
 
@@ -333,6 +334,11 @@ test.describe('Datenschutz zur nächtlichen Sicherung von Bingo (#107)', () => {
 });
 
 for (const path of pages) {
+  test(`${path} endet mit dem Link „Zur Startseite“ (#128, Kommentar „Szenarien (30.12.2026)“, S4)`, async ({ page }) => {
+    await page.goto(path);
+    await expectHomeLinkAtEnd(page);
+  });
+
   test(`${path} passt in iPhone-Breite ohne seitliches Wischen (S5)`, async ({ page }) => {
     expect((await page.goto(path))?.status()).toBe(200);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

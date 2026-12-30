@@ -4,6 +4,7 @@
 // gebaut ist). Ändert sich dort, welche Daten wo und wie lange liegen, kommt vorher ein Issue hierher (sebivtt/bingo#44).
 // Die Grundlage für Dienste in den USA steht nur im Abschnitt „Dienste in den USA“ und gilt für alle Abschnitte (#81).
 import Base from '../layouts/Base.astro';
+import { homeLinkHtml } from '../lib/home-link.ts';
 import { legalDetails } from '../lib/legal.ts';
 
 const { name, email } = legalDetails();
@@ -183,4 +184,5 @@ const bingoAsOf = '30.12.2026';
       Bundeslands.
     </p>
   </section>
+  <Fragment set:html={homeLinkHtml()} />
 </Base>

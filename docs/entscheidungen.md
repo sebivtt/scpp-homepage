@@ -458,3 +458,10 @@ Geklärt am 30.12.2026; Protokoll und Szenarien S1–S7 in #127, Kommentare „P
 3. **Beides steht fest auf der Seite, nicht in `/redaktion`.** Geändert wird es über ein Issue.
 4. **Die Angaben sind nur für Link-Vorschauen** (Open Graph, `og:…`, das Format, das WhatsApp und ähnliche Programme lesen). Eine eigene Beschreibung für Suchmaschinen kommt nicht dazu, weil sie nicht Teil der Klärung war (technische Entscheidung der KI).
 5. **Das Bild ist eine fertige Datei und wird nicht bei jedem Bau erzeugt** (technische Entscheidung der KI): Logo und Farben ändern sich fast nie, und ein Test meldet, wenn das Bild nicht mehr dazu passt.
+
+## 2026-12-30 Link „Zur Startseite“ (#128)
+
+Geklärt am 30.12.2026; Protokoll und Szenarien S1–S7 in #128, Kommentare „Protokoll der Klärung (30.12.2026)“ und „Szenarien (30.12.2026)“. Anlass: Von diesen Seiten führte nur das kleine Logo zurück, und dass man es antippen kann, sieht man nicht.
+
+1. **Den Link haben** `/anmeldung` bei geschlossener Anmeldung (auch nach dem Anmeldeschluss von selbst), alle Meldungen unter `/anmeldung/…`, `/impressum`, `/datenschutz` und wie bisher die Fehlerseite.
+2. **Das offene Formular und die Seite mit „Anmeldung bestätigen“ haben ihn bewusst nicht:** Er würde wegführen, Eingaben gingen verloren oder die Bestätigung bliebe aus.

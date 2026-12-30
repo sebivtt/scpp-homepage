@@ -1,6 +1,7 @@
 // Formular der Anmeldung zur Fahrt (Issue #34): Felder, Prüfen der Eingaben und das HTML dazu. Dasselbe HTML
 // nutzen die gebaute Seite /anmeldung und das Programm bei Cloudflare, das bei fehlenden Angaben das Formular mit
 // Meldungen und den bisherigen Eingaben zurückgibt. So funktioniert alles ohne JavaScript (S18).
+import { homeLinkHtml } from '../home-link.ts';
 import { formatGermanDate, type RegistrationSettings } from './settings.ts';
 import { confirmQuestion, escapeHtml, TEXTS } from './texts.ts';
 
@@ -99,8 +100,11 @@ export function renderForm(
   ].join('\n');
 }
 
-/** Was statt des Formulars steht, wenn die Anmeldung geschlossen ist (S10, S16). */
-export const closedHtml = (): string => `<p>${TEXTS.closed}</p>`;
+/**
+ * Was statt des Formulars steht, wenn die Anmeldung geschlossen ist (S10, S16), mit Link zur Startseite (#128). Das
+ * Formular selbst hat den Link bewusst nicht, damit nichts vom Abschicken ablenkt.
+ */
+export const closedHtml = (): string => `<p>${TEXTS.closed}</p>\n${homeLinkHtml()}`;
 
 /**
  * Zwischenseite zum Link aus der Mail (#78): Text und Knopf, der den Link als Formular abschickt. Zeigt bewusst nur
