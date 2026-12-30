@@ -1,10 +1,11 @@
 ---
 // Seite für Adressen, die es nicht gibt. Cloudflare zeigt sie mit Status 404 statt einer leeren Fehlerseite.
 import Base from '../layouts/Base.astro';
+import { homeLinkHtml } from '../lib/home-link.ts';
 ---
 
 <Base title="Seite nicht gefunden – Ski Club Piste&Prosecco">
   <h1>Seite nicht gefunden</h1>
   <p>Diese Adresse gibt es auf unserer Seite nicht.</p>
-  <p><a href="/">Zur Startseite</a></p>
+  <Fragment set:html={homeLinkHtml()} />
 </Base>

@@ -1,6 +1,7 @@
 ---
 // Impressum (REC-01, Issue #3). Gilt für die Vereinsseite und für Bingo; Bingo verlinkt auf diese feste Adresse.
 import Base from '../layouts/Base.astro';
+import { homeLinkHtml } from '../lib/home-link.ts';
 import { legalDetails } from '../lib/legal.ts';
 
 const { name, address, email } = legalDetails();
@@ -24,6 +25,7 @@ const { name, address, email } = legalDetails();
   </address>
 
   <p>Datenschutz: siehe <a href="/datenschutz">Datenschutzerklärung</a>.</p>
+  <Fragment set:html={homeLinkHtml()} />
 </Base>
 
 <style>

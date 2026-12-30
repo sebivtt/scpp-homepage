@@ -3,8 +3,10 @@
  * Meldungen der Anmeldung zur Fahrt (Issue #34), je eine Seite unter /anmeldung/<name>: „Fast geschafft“, „Danke“,
  * „Zu viele Anmeldungen“, „Link abgelaufen“ und „Das hat nicht geklappt“. Das Programm bei Cloudflare leitet nach dem
  * Absenden und nach dem Bestätigen hierher weiter. Wortlaut: src/lib/registration/texts.ts.
+ * Darunter führt ein Link zur Startseite (#128).
  */
 import Base from '../../layouts/Base.astro';
+import { homeLinkHtml } from '../../lib/home-link.ts';
 import { legalDetails } from '../../lib/legal.ts';
 import { RESULTS, resultHtml, type ResultPage } from '../../lib/registration/texts.ts';
 
@@ -18,4 +20,5 @@ const message = resultHtml(Astro.params.result as ResultPage, legalDetails().ema
 <Base title="Anmeldung – Ski Club Piste&Prosecco" noindex>
   <h1>Anmeldung</h1>
   <p set:html={message} />
+  <Fragment set:html={homeLinkHtml()} />
 </Base>
