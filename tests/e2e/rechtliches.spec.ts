@@ -159,7 +159,8 @@ test('Datenschutz nennt die Grundlage für die USA nicht im Abschnitt „Bingo�
 test('Datenschutz: Bingo speichert, wer aus einem Spiel entfernt wurde; nur der Ersteller sieht es; wie lange (S1)', async ({ page }) => {
   await page.goto('/datenschutz');
   const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
-  const removed = bingo.getByRole('listitem').filter({ hasText: 'entfernt' }).filter({ hasText: 'Ersteller' });
+  // Über die Überschrift gesucht: „entfernt“ und „Ersteller“ stehen seit #111 auch unter „Wie lange“.
+  const removed = bingo.getByRole('listitem').filter({ has: page.getByText('Aus einem Spiel entfernt:', { exact: true }) });
   await expect(removed).toHaveCount(1);
   for (const text of [
     'speichert Bingo das',
