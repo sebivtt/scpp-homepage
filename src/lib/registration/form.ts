@@ -120,7 +120,7 @@ export const confirmHtml = (trip: string, token: string): string =>
   ].join('\n');
 
 /** Der Knopf auf der Startseite (S1). */
-export const buttonHtml = (): string => `<p class="registration-cta"><a class="button" href="/anmeldung">${TEXTS.button}</a></p>`;
+export const buttonHtml = (): string => `<p class="section-button"><a class="button" href="/anmeldung">${TEXTS.button}</a></p>`;
 
 /** Stellen der gebauten Seiten, die das Programm bei Cloudflare austauschen darf. */
 export type Region = 'registration-form' | 'registration-button' | 'registration-confirm';

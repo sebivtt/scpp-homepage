@@ -127,7 +127,8 @@ main img {
   outline-offset: 2px;
 }
 
-.registration-cta {
+/* Zeile eines Knopfs am Ende eines Abschnitts der Startseite: „Jetzt anmelden“ (#34) und „Zum Pisten-Bingo“ (#129). */
+.section-button {
   margin: var(--space-m) 0 0;
 }
 

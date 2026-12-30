@@ -147,6 +147,33 @@ describe('Abschnitte der Startseite aus Textdateien', () => {
   });
 });
 
+// #129, Szenarien vom 30.12.2026: Den Knopf setzt die Seite selbst, deshalb kann ihn in /redaktion niemand löschen.
+describe('Knopf „Zum Pisten-Bingo“ (#129)', () => {
+  const bingoButton = '<a class="button" href="https://bingo.scpisteundprosecco.de">Zum Pisten-Bingo</a>';
+  /** Baut die Startseite mit einem Text für Pisten-Bingo, gespeichert wie aus /redaktion, und liefert dessen Abschnitt. */
+  const bingoSection = (body: string, files: Record<string, string> = {}) => {
+    const { status, output, html } = buildWith({ ...files, 'bingo.md': writeSectionFile({ title: 'Spiel', position: 1000, body }) });
+    assert.equal(status, 0, output);
+    const start = html.indexOf('id="bingo"');
+    return { html, section: html.slice(start, html.indexOf('</section>', start)) };
+  };
+
+  it('S2, S4: Der Knopf steht unter dem geänderten Text, auch wenn nur ein Satz übrig ist, und nur einmal auf der Seite', () => {
+    const { html, section } = bingoSection('Nur noch ein Satz.');
+    assert.ok(section.includes(bingoButton), section);
+    assert.ok(section.indexOf(bingoButton) > section.indexOf('Nur noch ein Satz.'), 'unter dem Text');
+    assert.equal(html.split('class="button"').length - 1, 1);
+  });
+
+  it('S5: Ein Link allein in einer Zeile bleibt in jedem Abschnitt ein Textlink', () => {
+    const link = '[Mehr dazu](https://example.org/mehr)';
+    const { html, section } = bingoSection(`Ein Satz.\n\n${link}`, { 'eigener.md': sectionFile('Eigener', 50, `Ein Satz.\n\n${link}`) });
+    assert.equal(html.split('<p><a href="https://example.org/mehr">Mehr dazu</a></p>').length - 1, 2);
+    assert.ok(section.indexOf(bingoButton) > section.indexOf('Mehr dazu'), 'Knopf unter dem eigenen Link');
+    assert.equal(html.split('class="button"').length - 1, 1);
+  });
+});
+
 // #92, Szenarien vom 21.12.2026: „Leer“ heißt, dass nach dem Bau weder Text noch Bild zu sehen wäre.
 describe('Ein Abschnitt, auf dem nichts zu sehen wäre, geht nicht online (#92)', () => {
   const rejected = (text: string) => {

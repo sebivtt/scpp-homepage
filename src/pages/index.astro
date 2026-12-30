@@ -5,13 +5,15 @@
  * Bei offener Anmeldung steht der Knopf „Jetzt anmelden“ am Ende des eingestellten Abschnitts der Fahrt (#34, S1,
  * Anmerkung aus der Vorschau); nach dem Anmeldeschluss nimmt ihn das Programm bei Cloudflare von selbst heraus (S16,
  * src/lib/registration/handler.ts).
+ * Unter dem Text von „Pisten-Bingo“ steht immer der Knopf „Zum Pisten-Bingo“. Er steht hier und nicht im Text, damit
+ * ihn in /redaktion niemand versehentlich löscht (#129).
  */
 import { getCollection, render } from 'astro:content';
 import settingsFile from '../content/registration.json' with { type: 'json' };
 import Base from '../layouts/Base.astro';
 import { buttonHtml, region } from '../lib/registration/form.ts';
 import { readRegistrationSettings, SECTION_MISSING } from '../lib/registration/settings.ts';
-import { orderSections } from '../lib/sections.ts';
+import { lastSectionId, orderSections } from '../lib/sections.ts';
 
 const sections = await Promise.all(
   orderSections(await getCollection('sections')).map(async (entry) => ({ entry, ...(await render(entry)) })),
@@ -30,6 +32,9 @@ const registrationButton = region('registration-button', buttonHtml());
       <section aria-labelledby={entry.id}>
         <h2 id={entry.id}>{entry.data.title}</h2>
         <Content />
+        {entry.id === lastSectionId && (
+          <p class="section-button"><a class="button" href="https://bingo.scpisteundprosecco.de">Zum Pisten-Bingo</a></p>
+        )}
         {entry.id === buttonSection && <Fragment set:html={registrationButton} />}
       </section>
     ))

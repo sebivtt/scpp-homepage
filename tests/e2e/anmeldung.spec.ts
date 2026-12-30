@@ -1,7 +1,8 @@
 // Rauchtests zur Anmeldung zur Fahrt (SPT-01, Issue #34, Teil A von #8) mit WebKit in iPhone-Größe.
 // Szenarien aus #8, Kommentar „Szenarien (06.12.2026)“: S1, S2, S3, S10–S13, S16–S18 (S4–S9, S14, S15 prüft
 // tests/unit/anmeldung.test.ts ohne Browser). Mit „#78“ davor: die Szenarien aus #78, Kommentar „Szenarien (21.12.2026)“;
-// mit „#128“ davor: die aus #128, Kommentar „Szenarien (30.12.2026)“ (S4 steht in tests/e2e/rechtliches.spec.ts).
+// mit „#128“ davor: die aus #128, Kommentar „Szenarien (30.12.2026)“ (S4 steht in tests/e2e/rechtliches.spec.ts);
+// mit „#129“ davor: die aus #129 (die übrigen stehen in tests/e2e/abschnitte.spec.ts und tests/unit/abschnitte.test.ts).
 // In den echten Einstellungen ist die Anmeldung geschlossen. Für die offene Anmeldung baut dieser Test eine Kopie der
 // Seite mit erfundener Fahrt und schickt jede Anfrage des Browsers durch das Programm von Cloudflare (src/worker.ts),
 // das hier im Test hinter einem kleinen Server auf dem Rechner läuft. Mails gehen an einen Ersatz für Resend; nichts verlässt den Rechner.
@@ -202,6 +203,20 @@ test.describe('offene Anmeldung', () => {
       const { backgroundColor, color, fontFamily, fontSize, fontWeight, padding, borderRadius } = getComputedStyle(element);
       return { backgroundColor, color, fontFamily, fontSize, fontWeight, padding, borderRadius };
     });
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`Startseite ${colorScheme === 'light' ? 'hell' : 'dunkel'}: „Jetzt anmelden“ und „Zum Pisten-Bingo“ sehen gleich aus, jeder in seinem Abschnitt (#129 S3)`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
+      const site = await serveOpenRegistration(page);
+      await page.goto(`${site.origin}/`);
+      const register = page.getByRole('region', { name: 'Testfahrt 2099' }).getByRole('link', { name: 'Jetzt anmelden' });
+      const bingo = page.getByRole('region', { name: 'Testspiel' }).getByRole('link', { name: 'Zum Pisten-Bingo' });
+      await expect(bingo).toBeVisible();
+      expect(await buttonLook(bingo)).toEqual(await buttonLook(register));
+      expect((await bingo.boundingBox())!.height).toBe((await register.boundingBox())!.height);
+      expect((await bingo.boundingBox())!.y).toBeGreaterThan((await register.boundingBox())!.y);
+    });
+  }
 
   test('Link aus der Mail: Überschrift, Text und Knopf, keine persönlichen Angaben; der Knopf meldet an (#78 S1, S2)', async ({ page, context }) => {
     const site = await openConfirmPage(page);
