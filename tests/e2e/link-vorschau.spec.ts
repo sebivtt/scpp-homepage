@@ -86,8 +86,9 @@ for (const [, path] of shared) {
 }
 
 /**
- * Misst das Vorschaubild im Browser: Maße, wo das Logo steht, ob der Rand reiner Sand ist, und welcher Anteil der
- * Logofläche vom echten Logo abweicht (`src/assets/logo.svg`, an dieselbe Stelle gemalt).
+ * Misst das Vorschaubild im Browser: Maße, wo das Logo steht, ob der Rand reiner Sand ist, und wie stark das
+ * Logo vom echten abweicht (`src/assets/logo.svg`, an dieselbe Stelle gemalt): Anteil falscher Bildpunkte im schlechtesten
+ * Feld von 40 × 40. Über das ganze Bild gemittelt fiele ein fehlendes „&“ nicht auf (unabhängige Prüfung, Befund 1).
  */
 async function measure(page: Page, imagePath: string) {
   return page.evaluate(async (imagePath) => {
@@ -145,14 +146,18 @@ async function measure(page: Page, imagePath: string) {
     [canvas.width, canvas.height] = [width, height];
     context.drawImage(logo, box.left - drawn.left * scaleX, box.top - drawn.top * scaleY, fileWidth * scaleX, fileHeight * scaleY);
     const expected = context.getImageData(0, 0, width, height).data;
-    let different = 0;
+    const TILE = 40;
+    const wrongPerTile = new Map<string, number>();
     for (let i = 0; i < actual.length; i += 4) {
       // Verglichen werden Stellen, die im echten Logo ganz voll oder ganz leer sind: Das Bild muss dort näher an der
       // richtigen der beiden Farben liegen. An weichen Kanten runden die Programme um einen Hauch verschieden.
       const isNavy = distance(actual, i, navy) < distance(actual, i, sand);
-      if ((expected[i + 3] === 255 && !isNavy) || (expected[i + 3] === 0 && isNavy)) different += 1;
+      if ((expected[i + 3] === 255 && !isNavy) || (expected[i + 3] === 0 && isNavy)) {
+        const tile = `${Math.floor(((i / 4) % width) / TILE)}/${Math.floor(i / 4 / width / TILE)}`;
+        wrongPerTile.set(tile, (wrongPerTile.get(tile) ?? 0) + 1);
+      }
     }
-    return { width, height, box, logoWidth, logoHeight, transparent, navyPixels, different: different / (logoWidth * logoHeight) };
+    return { width, height, box, logoWidth, logoHeight, transparent, navyPixels, worstTile: Math.max(0, ...wrongPerTile.values()) / TILE ** 2 };
   }, imagePath);
 }
 
@@ -195,9 +200,10 @@ test.describe('S7: dunkel eingestelltes Handy', () => {
   test.use({ colorScheme: 'dark' });
 
   test('Das Vorschaubild zeigt unser Logo trotzdem in Dunkelblau auf Sand', async ({ page }) => {
-    const { transparent, navyPixels, different, logoWidth, logoHeight } = await measure(page, await imagePathOf(page));
+    const { transparent, navyPixels, worstTile, logoWidth, logoHeight } = await measure(page, await imagePathOf(page));
     expect(transparent).toBe(0);
     expect(navyPixels / (logoWidth * logoHeight)).toBeGreaterThan(0.1);
-    expect(different).toBeLessThan(0.01);
+    // Gemessen: 1,1 % beim richtigen Bild (gerundete Kanten), 6,7 % ohne das „&“.
+    expect(worstTile).toBeLessThan(0.03);
   });
 });
