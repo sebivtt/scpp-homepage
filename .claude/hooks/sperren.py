@@ -537,7 +537,10 @@ def _check_env(words, command, cwd, feeds):
     if min(positions) < 0:
         raise Blocked(ENV_REASON, ENV)
     if _system_program(command[0]) in ("ls", "stat"):
-        raise Blocked(ENV_LISTING_REASON, ENV)
+        # Ein allgemeines Muster wie `ls .*` nennt keine `.env`-Datei; ohne Weitergabe geht es durch.
+        if feeds or any(".env" in command[index] for index in positions):
+            raise Blocked(ENV_LISTING_REASON, ENV)
+        return
     if not (_is_template_copy(command, positions) or (not feeds and _env_allowed(command, positions))):
         raise Blocked(ENV_REASON, ENV)
 
