@@ -388,3 +388,11 @@ Geklärt am 21.12.2026 (Kurzform); Protokoll und Szenarien S1–S11 in #92, Komm
 1. **Der Bau bricht ab, wenn von einem Abschnitt weder Text noch Bild zu sehen wäre.** Maßgeblich ist das fertige HTML, nicht der Rohtext; so sind auch fremde Bilder ohne Beschreibung und Links ohne Linktext abgedeckt. Die Meldung ist dieselbe wie bei leerem Text.
 2. **`/redaktion` fängt beim Speichern nur den Fall „nur Trennlinien“ ab,** mit der vorhandenen Markierung. Nicht gewählt: den ganzen Text schon im Browser übersetzen; das wäre für sehr seltene Fälle zu aufwendig, und der Bau fängt sie.
 3. **`/redaktion` schreibt die Zeilen `title:` und `position:` nur neu, wenn sich der Wert geändert hat;** ein Kommentar dahinter bleibt immer erhalten.
+
+## 2026-12-30 `/redaktion`: Gleichzeitiges erstes Speichern (#80)
+
+Geklärt am 21.12.2026; Protokoll und Szenarien S1–S7 in #80, Kommentare „Protokoll der Klärung (21.12.2026)“ und „Szenarien (21.12.2026)“. **Ergänzt Nr. 2 des Eintrags „Bearbeitungsbereich selbst gebaut (#23)“** (05.12.2026) und gilt auch für das neue Speichern nach Nr. 2 des Eintrags zu #29; der Rest beider Einträge gilt weiter. Anlass: Speicherten zwei fast gleichzeitig, während kein Vorschlag offen war, entstanden zwei Vorschläge, und `/redaktion` zeigte nur den neueren.
+
+1. **Es bleibt nur der Vorschlag, der zuerst bei GitHub angelegt wurde** (kleinste Nummer). Wer zu spät kommt, bekommt den bekannten Hinweis (S15 aus #9), auch bei verschiedenen Abschnitten; seine Eingaben bleiben stehen. Nicht gewählt: seine Änderung in den anderen Vorschlag aufnehmen; sie käme auf einen Stand, den er nie gesehen hat.
+2. **Nachgesehen wird erst nach dem Anlegen.** Gibt es dann einen älteren offenen Vorschlag, schließt das Programm den eigenen, erklärt das dort in einem Kommentar und löscht den Zweig. Nicht gewählt: noch einmal vor dem Anlegen nachsehen (die Lücke bliebe) oder ein fester Zweigname (ein übrig gebliebener Zweig würde jedes weitere Speichern blockieren).
+3. **Grenze:** Scheitert das Schließen, kommt „Speichern hat nicht geklappt. …“, und beide Vorschläge bleiben offen. Scheitern nur der Kommentar oder das Löschen des Zweigs, bleibt es beim Hinweis, weil der Vorschlag schon zu ist.
