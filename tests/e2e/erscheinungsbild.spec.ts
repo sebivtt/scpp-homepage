@@ -1,6 +1,6 @@
 // Rauchtests zum Erscheinungsbild (NFA-02, NFA-03, NFA-04, Issue #4) mit WebKit in iPhone-Größe, hell und dunkel.
 // Issue #4 hat keine Szenarien; geprüft werden die Akzeptanzkriterien: Farben je Darstellung, Schriften von der
-// eigenen Seite, Logo im Kopf, Symbol im Browser-Tab, Kontrast nach WCAG AA und kein seitliches Wischen.
+// eigenen Seite, Kontrast nach WCAG AA und kein seitliches Wischen. Logo und Symbol: tests/e2e/logo.spec.ts (#17).
 import { expect, test, type Page } from '@playwright/test';
 import { contrastProblems } from '../support/contrast.ts';
 import { createFakeGitHub } from '../support/fake-github.ts';
@@ -8,7 +8,6 @@ import { card, openAs, repoFiles, save, titleField } from '../support/redaktion-
 
 // /redaktion seit #45 (Punkt 3), wie docs/erscheinungsbild.md es für jede Seite verlangt; hier ohne Anmeldung.
 const pages = ['/', '/impressum', '/datenschutz', '/anmeldung', '/redaktion', '/gibt-es-nicht'];
-const subpages = pages.filter((path) => path !== '/');
 
 /** Erwartete Farben je Darstellung, wie im Issue #4 unter „Beispiel“ festgelegt. */
 const palettes = {
@@ -70,43 +69,10 @@ for (const path of pages) {
       await document.fonts.ready;
       return [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family.replaceAll('"', ''));
     });
-    expect(loaded).toEqual(expect.arrayContaining(['Playfair Display Variable', 'Montserrat Variable', 'Pinyon Script']));
+    // Genau diese beiden: Pinyon Script gab es nur für die alte Zeichnung des Logos (#17).
+    expect([...new Set(loaded)].sort()).toEqual(['Montserrat Variable', 'Playfair Display Variable']);
     expect(fontFiles.length).toBeGreaterThan(0);
     for (const url of fontFiles) expect(new URL(url).origin).toBe(new URL(baseURL ?? '').origin);
-  });
-
-  test(`${path}: Berg als Symbol im Browser-Tab`, async ({ page, request }) => {
-    await page.goto(path);
-    await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.svg');
-    const response = await request.get('/favicon.svg');
-    expect(response.status()).toBe(200);
-    expect(response.headers()['content-type']).toContain('image/svg+xml');
-    expect(await response.text()).toContain('<path');
-  });
-}
-
-test('Startseite: hoher Kopf mit großem Logo, das nicht verlinkt ist', async ({ page }) => {
-  await page.goto('/');
-  const header = page.getByRole('banner');
-  const logo = header.getByRole('img', { name: 'Ski Club Piste&Prosecco' });
-  await expect(logo).toBeVisible();
-  await expect(header.getByRole('link')).toHaveCount(0);
-  expect((await logo.boundingBox())?.width).toBeGreaterThanOrEqual(240);
-  expect((await header.boundingBox())?.height).toBeGreaterThanOrEqual(220);
-});
-
-for (const path of subpages) {
-  test(`${path}: schmaler Kopf mit kleinem Logo, das zur Startseite führt`, async ({ page }) => {
-    await page.goto(path);
-    const header = page.getByRole('banner');
-    const link = header.getByRole('link', { name: 'Ski Club Piste&Prosecco', exact: true });
-    await expect(link).toHaveAttribute('href', '/');
-    const logo = link.getByRole('img', { name: 'Ski Club Piste&Prosecco' });
-    await expect(logo).toBeVisible();
-    expect((await logo.boundingBox())?.width).toBeLessThanOrEqual(160);
-    expect((await header.boundingBox())?.height).toBeLessThanOrEqual(140);
-    await link.click();
-    await expect(page).toHaveURL('/');
   });
 }
 
@@ -190,13 +156,4 @@ test('in iPhone-Größe: Copyright oben, Impressum und Datenschutz darunter, bei
   const { copyright, imprint } = await footerBoxes(page);
   expect(imprint.y).toBeGreaterThanOrEqual(copyright.y + copyright.height - 1);
   expect(Math.abs(imprint.x - copyright.x)).toBeLessThanOrEqual(1);
-});
-
-// Aus der unabhängigen Prüfung (B1): Das Symbol im Tab kann die Farbnamen der Seite nicht lesen und trägt Karamell
-// deshalb als festen Wert. Dieser Test merkt, wenn Karamell in src/styles/theme.css geändert wird und das Symbol nicht.
-test('Symbol im Browser-Tab hat dasselbe Karamell wie Logo und Linien', async ({ page, request }) => {
-  await page.goto('/');
-  const caramel = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--caramel').trim());
-  const svg = await (await request.get('/favicon.svg')).text();
-  expect(svg.toLowerCase()).toContain(`stroke="${caramel.toLowerCase()}"`);
 });

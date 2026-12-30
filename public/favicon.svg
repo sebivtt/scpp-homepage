@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Vereinfachter Berg für den Browser-Tab (#17). Farben gleich „navy“ und „cream“ in src/styles/theme.css: Eine eigene
+       Bilddatei kann die Farbnamen der Seite nicht lesen; tests/e2e/logo.spec.ts vergleicht sie. -->
+  <style>@media (prefers-color-scheme: dark) { path { fill: #faf8f2 } }</style>
+  <path fill="#1e2050" fill-rule="evenodd" d="M0 78 L22 58 L32 56 L50 22 L56 22 L70 44 L78 50 L100 78Z M51 34 L40 56 L49 51 L54 62 L60 50 L66 53Z"/>
+</svg>
