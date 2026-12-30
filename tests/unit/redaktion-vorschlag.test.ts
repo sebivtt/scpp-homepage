@@ -105,7 +105,8 @@ describe('Offener Vorschlag und Änderungen auf main (#42)', () => {
     const dirk = await loadAs(fake, 'token-dirk');
     assert.equal(bodies(dirk.files).Willkommen, 'Text von der Seite.');
     assert.equal(bodies(dirk.files)['Testfahrt 2099'], 'Annas Fahrt.');
-    assert.deepEqual(dirk.notices, [{ kind: 'section', id: 'willkommen', title: 'Willkommen', copy: 'Annas Text.' }]);
+    // Seit #89 nennt der Hinweis, was ersetzt wurde.
+    assert.deepEqual(dirk.notices, [{ kind: 'section', id: 'willkommen', title: 'Willkommen', replaced: ['body'], othersKept: false, copy: 'Annas Text.' }]);
     // Gleich beim Öffnen gespeichert: Der Vorschlag passt wieder zu main und kann übernommen werden.
     const branch = openBranch(fake);
     assert.equal(fake.filesOn(branch)[WILLKOMMEN], online);

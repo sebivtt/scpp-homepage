@@ -3,7 +3,8 @@
  * Abschnitte bearbeiten und speichern, Bilder einfügen (#33), die Anmeldung zur Fahrt öffnen und schließen (#35),
  * Hinweise, wo die Fassung von der Seite den offenen Vorschlag ersetzt hat (#42), Rückfrage vor dem Löschen und Anzeige
  * beim Vorbereiten eines Fotos (#46) und ganz oben der Hinweis, wenn der offene Vorschlag wegen einer roten Prüfung nicht
- * online geht (#60; verschwindet erst mit dem Neuladen nach erfolgreichem Speichern). Die Regeln stehen in `editor.ts`,
+ * online geht (#60; verschwindet erst mit dem Neuladen nach erfolgreichem Speichern). Während des Speicherns ist alles
+ * gesperrt (#87). Die Regeln stehen in `editor.ts`,
  * `images.ts` und `registration.ts`, das Verkleinern der Bilder in `image-file.ts`, das Laden und Speichern in
  * `github.ts`, das Zusammenführen mit `main` in `proposal-merge.ts`. Laden und Speichern laufen seit #43 über das
  * Programm bei Cloudflare (`editor-client.ts`), das auch prüft, wer bearbeiten darf.
@@ -42,6 +43,8 @@ const TOKEN_KEY = 'redaktion-token';
 /** Fehlen bei Cloudflare die Angaben der GitHub App (`docs/betrieb.md`, Schritt D), beim Anmelden wie beim Laden (#43). */
 const SETUP_MISSING = 'Die Anmeldung ist noch nicht eingerichtet. Sebastian richtet sie einmalig ein.';
 const STATE_KEY = 'redaktion-state';
+/** Kennung des Rahmens um alle Felder und Knöpfe, der sich während des Speicherns sperren lässt (#87). */
+const EDITOR_AREA = 'bearbeitung';
 
 type Loaded = EditorState;
 
@@ -59,7 +62,7 @@ let imagesWithoutFile: string[] = [];
 let registration: RegistrationArea | undefined;
 /** Fotos, die gerade verkleinert werden (#46). Solange eins läuft, ist „Speichern“ ausgegraut. */
 const preparingImages = new Set<Promise<PreparedImage | undefined>>();
-/** Ob gerade gespeichert wird; dann bleibt „Speichern“ ausgegraut, auch wenn ein Foto fertig wird. */
+/** Ob gerade gespeichert wird; dann ist der ganze Bearbeitungsbereich gesperrt (#87). */
 let saving = false;
 
 // Wortlaut aus der Klärung von #25 (Protokoll, Frage 6 und Ergänzungen der KI).
@@ -244,10 +247,21 @@ function placeImage(section: EditorSection, image: PreparedImage, description: s
   field.dispatchEvent(new Event('input'));
 }
 
-/** Graut „Speichern“ aus, solange gespeichert oder ein Foto vorbereitet wird (#46, S4), sonst nicht. */
+/** Graut „Speichern“ aus, solange ein Foto vorbereitet wird (#46, S4), sonst nicht. */
 function refreshSaveButton() {
   const button = document.getElementById('speichern') as HTMLButtonElement | null;
-  if (button) button.disabled = saving || preparingImages.size > 0;
+  if (button) button.disabled = preparingImages.size > 0;
+}
+
+/**
+ * Sperrt den Bearbeitungsbereich während des Speicherns und gibt ihn danach frei (#87): Nach dem Speichern ersetzt der
+ * gespeicherte Stand alle Felder; was in der Zwischenzeit eingegeben würde, ginge still verloren. Gesperrt wird der
+ * Rahmen um alles, nicht jedes Feld einzeln: So bleibt danach ausgegraut, was es vorher schon war.
+ */
+function setSaving(next: boolean) {
+  saving = next;
+  const area = document.getElementById(EDITOR_AREA) as HTMLFieldSetElement | null;
+  if (area) area.disabled = next;
 }
 
 /** Merkt sich ein Foto in Vorbereitung, bis es fertig oder gescheitert ist; so lange ist „Speichern“ ausgegraut. */
@@ -428,7 +442,9 @@ function renderEditor(message?: string) {
   // Neu gezeichnet ist jedes offene „Bild einfügen“ weg; ein Foto in Vorbereitung hält „Speichern“ nicht mehr auf.
   preparingImages.clear();
   const registrationNotice = loaded.notices.find((notice) => notice.kind === 'registration');
-  show(
+  const area = h(
+    'fieldset',
+    { id: EDITOR_AREA, class: 'editor-area', disabled: saving },
     loaded.checksFailed === true && checksFailedNotice(),
     h('p', { class: 'account' }, `Angemeldet als ${loaded.login} `, logoutButton()),
     pendingNote(),
@@ -439,10 +455,11 @@ function renderEditor(message?: string) {
     registrationNotice && noticeHint(registrationNotice),
     registration?.render(sections),
     registrationNotice && noticeCopy(registrationNotice, 'vorschlag-anmeldung'),
-    h('p', { class: 'actions' }, h('button', { type: 'button', id: 'speichern', disabled: saving, click: save }, 'Speichern')),
+    h('p', { class: 'actions' }, h('button', { type: 'button', id: 'speichern', click: save }, 'Speichern')),
     h('p', { role: 'status', id: 'meldung' }, message ?? ''),
     h('div', { role: 'alert', id: 'warnung' }),
   );
+  show(area);
 }
 
 function setMessage(text: string) {
@@ -501,14 +518,14 @@ function readyToSave(): boolean {
 /**
  * Prüft die Pflichtfelder (S13, #35) und die Zahl der Bilder (#33, S7) und speichert Texte, Bilder und die Anmeldung
  * zusammen über einen Pull Request; bei veraltetem Stand ein Hinweis (S15). Während ein Foto vorbereitet wird, nicht
- * (#46, S4): Sonst käme „Es gibt nichts zu speichern.“, obwohl gerade ein Foto eingefügt wird.
+ * (#46, S4): Sonst käme „Es gibt nichts zu speichern.“, obwohl gerade ein Foto eingefügt wird. Solange gespeichert
+ * wird, ist alles gesperrt, danach in jedem Fall wieder frei (#87).
  */
 async function save() {
   if (!loaded || saving || preparingImages.size > 0 || !readyToSave()) return;
   const plan = fullPlan(loaded);
   if (plan.writes.length === 0 && plan.deletes.length === 0) return setMessage('Es gibt nichts zu speichern.');
-  saving = true;
-  refreshSaveButton();
+  setSaving(true);
   setMessage('Speichere …');
   try {
     const result = await saveEditor(sessionStorage.getItem(TOKEN_KEY) ?? '', loaded.base, plan);
@@ -520,8 +537,7 @@ async function save() {
   } catch (error) {
     setMessage(saveFailedMessage(error));
   } finally {
-    saving = false;
-    refreshSaveButton();
+    setSaving(false);
   }
 }
 
