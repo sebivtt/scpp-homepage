@@ -5,10 +5,10 @@
  * nur für dieses Repo und nur für Inhalte und Pull Requests gilt und nach einer Stunde abläuft. Der Schlüssel steht
  * nur bei Cloudflare (`docs/betrieb.md`, Schritt D).
  */
+import { fromBase64, toBase64Url } from '../base64.ts';
 import { createApi, REPO, type GitHubApi } from './github.ts';
 
-const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const textBase64url = (text: string) => base64url(new TextEncoder().encode(text));
+const textToBase64Url = (text: string) => toBase64Url(new TextEncoder().encode(text));
 
 /** Länge eines Teils in der Form, in der Schlüsseldateien sie schreiben (DER). */
 function derLength(length: number): number[] {
@@ -38,19 +38,19 @@ function wrapRsaKey(rsaKey: Uint8Array): Uint8Array<ArrayBuffer> {
 async function importKey(pem: string): Promise<CryptoKey> {
   const match = /-----BEGIN (RSA )?PRIVATE KEY-----([\s\S]*?)-----END (RSA )?PRIVATE KEY-----/.exec(pem);
   if (!match) throw new Error('Der Schlüssel der GitHub App bei Cloudflare ist keine Datei „.pem“.');
-  const bytes = Uint8Array.from(atob(match[2].replace(/\\n|\s/g, '')), (char) => char.charCodeAt(0));
+  const bytes = fromBase64(match[2].replace(/\\n|\s/g, ''));
   const pkcs8 = match[1] ? wrapRsaKey(bytes) : bytes;
   return crypto.subtle.importKey('pkcs8', pkcs8, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
 }
 
 /** Die unterschriebene Anmeldung der App; `clientId` ist die Client ID der App, die GitHub dafür annimmt. */
 async function appJwt(clientId: string, privateKey: string, now: number): Promise<string> {
-  const header = textBase64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const header = textToBase64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
   // Eine Minute zurück, falls die Uhr bei GitHub etwas nachgeht; GitHub erlaubt höchstens 10 Minuten.
-  const payload = textBase64url(JSON.stringify({ iat: now - 60, exp: now + 9 * 60, iss: clientId }));
+  const payload = textToBase64Url(JSON.stringify({ iat: now - 60, exp: now + 9 * 60, iss: clientId }));
   const key = await importKey(privateKey);
   const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(`${header}.${payload}`));
-  return `${header}.${payload}.${base64url(new Uint8Array(signature))}`;
+  return `${header}.${payload}.${toBase64Url(new Uint8Array(signature))}`;
 }
 
 /** Rechte, die ein Zugang der App verlangt (Namen wie in der Doku von GitHub). */

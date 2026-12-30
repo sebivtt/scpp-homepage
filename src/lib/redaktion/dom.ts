@@ -3,7 +3,8 @@
  * (`registration-area.ts`, #35). Texte kommen nur als Text auf die Seite, nie als HTML (S18 aus #9).
  */
 
-type Props = Record<string, string | boolean | ((event: Event) => void)>;
+/** Angaben eines Elements: Text und Ja/Nein als Attribute, Funktionen als Reaktion auf das gleichnamige Ereignis. */
+export type Props = Record<string, string | boolean | ((event: Event) => void)>;
 
 /** Baut ein Element; Texte immer als Text, nie als HTML. */
 export function h(tag: string, props: Props = {}, ...children: (Node | string | false | undefined)[]): HTMLElement {

@@ -26,18 +26,23 @@ export interface EditorRegistration {
 /** Pflichtangaben der offenen Anmeldung, in der Reihenfolge auf dem Bildschirm. */
 export type RegistrationField = 'trip' | 'deadline' | 'section';
 
-const CLOSED: EditorRegistration = { open: false, trip: '', deadline: '', section: '' };
+/** Die Angaben in der Datei, in der Reihenfolge, in der sie dort stehen. */
+export const REGISTRATION_KEYS = ['open', 'trip', 'deadline', 'section'] as const satisfies (keyof EditorRegistration)[];
 
-/** Liest die Datei; was fehlt oder kaputt ist, gilt als leer, damit sich die Anmeldung trotzdem bearbeiten lässt. */
-function readFile(text: string | undefined): Record<string, unknown> {
+/** Liest die Angaben aus dem Inhalt der Datei; `undefined`, wenn sie fehlt oder kaputt ist. */
+export function parseRegistration(text: string | undefined): Record<string, unknown> | undefined {
+  if (text === undefined) return undefined;
   try {
-    const value: unknown = JSON.parse(text ?? '');
-    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+    const value: unknown = JSON.parse(text);
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
   } catch {
-    // Kaputte Datei: Der Bau lehnt sie ohnehin ab; hier zählt, dass Dirk sie mit „Speichern“ wieder heil machen kann.
-    return {};
+    // Kaputte Datei: Der Bau lehnt sie ohnehin ab. Beim Bearbeiten gilt sie als leer, beim Zusammenführen die von der Seite.
+    return undefined;
   }
 }
+
+/** Wie `parseRegistration`; eine kaputte Datei gilt als leer, damit jemand sie mit „Speichern“ wieder heil machen kann. */
+const readFile = (text: string | undefined) => parseRegistration(text) ?? {};
 
 /** Ob zwei gelesene Dateien dieselben Angaben haben, egal in welcher Reihenfolge. */
 function sameValues(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
@@ -54,7 +59,7 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '');
 export function registrationFromFile(fileText: string | undefined, sections: EditorSection[]): EditorRegistration {
   const raw = readFile(fileText);
   const section = sections.find((entry) => entry.id !== undefined && entry.id === raw.section);
-  return { ...CLOSED, open: raw.open === true, trip: text(raw.trip), deadline: text(raw.deadline), section: section?.key ?? '' };
+  return { open: raw.open === true, trip: text(raw.trip), deadline: text(raw.deadline), section: section?.key ?? '' };
 }
 
 /**
@@ -71,18 +76,14 @@ export function findMissingRegistration(registration: EditorRegistration, sectio
 }
 
 /**
- * Die Datei, wie sie gespeichert wird: eine Angabe je Zeile, in der Reihenfolge `open`, `trip`, `deadline`, `section`.
+ * Die Datei, wie sie gespeichert wird: eine Angabe je Zeile, in der Reihenfolge von `REGISTRATION_KEYS`.
  * Leere Angaben fallen weg. Geschlossen bleiben Fahrt, Anmeldeschluss und Abschnitt stehen (S6), damit man später
  * nur wieder einschalten muss; ein gelöschter Abschnitt fällt dabei heraus.
  */
 function writeRegistrationFile(registration: EditorRegistration, sectionId: string | undefined): string {
-  const values: Record<string, string | boolean> = { open: registration.open };
-  const trip = registration.trip.trim();
-  const deadline = registration.deadline.trim();
-  if (trip) values.trip = trip;
-  if (deadline) values.deadline = deadline;
-  if (sectionId) values.section = sectionId;
-  return `${JSON.stringify(values, null, 2)}\n`;
+  const values = { open: registration.open, trip: registration.trip.trim(), deadline: registration.deadline.trim(), section: sectionId };
+  const filled = REGISTRATION_KEYS.filter((key) => key === 'open' || values[key]).map((key) => [key, values[key]]);
+  return `${JSON.stringify(Object.fromEntries(filled), null, 2)}\n`;
 }
 
 /**
@@ -97,7 +98,7 @@ export function planRegistration(
 ): ChangePlan {
   const sectionId = sectionIds(sections, files).get(registration.section);
   const content = writeRegistrationFile(registration, sectionId);
-  // Steht in der Datei dasselbe in anderer Schreibweise oder Reihenfolge, bleibt sie unberührt (Prüfung, Befund 3).
+  // Steht in der Datei dasselbe in anderer Schreibweise oder Reihenfolge, bleibt sie unberührt (Prüfung zu #35, Befund 3).
   const unchanged = original !== undefined && sameValues(readFile(original), readFile(content));
   return { writes: unchanged ? [] : [{ path: REGISTRATION_PATH, content }], deletes: [] };
 }

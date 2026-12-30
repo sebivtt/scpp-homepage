@@ -14,8 +14,9 @@
  * (`editor-server.ts`); wer bearbeiten darf, entscheidet dort die Liste, nicht das Schreibrecht im Repo.
  * Warum so: `docs/entscheidungen.md`, Einträge zu #23, #29, #33, #35, #42, #43, #80 und #89.
  */
+import { fromBase64 } from '../base64.ts';
 import { IMAGE_DIR, isImageFileName } from '../section-images.ts';
-import { SECTIONS_DIR, type ChangePlan, type SectionFileEntry } from './editor.ts';
+import { isSectionPath, sectionIdOf, SECTIONS_DIR, type ChangePlan, type SectionFileEntry } from './editor.ts';
 import { mergeContent, type ContentFiles, type MergedContent, type ProposalNotice } from './proposal-merge.ts';
 import { REGISTRATION_PATH } from './registration.ts';
 
@@ -50,7 +51,7 @@ export interface Base {
 }
 
 /** Nummer und Adresse eines Pull Requests, für den Hinweis im Bearbeitungsbereich. */
-export interface PullRequestInfo {
+interface PullRequestInfo {
   number: number;
   url: string;
 }
@@ -114,8 +115,7 @@ export function createApi(token: string, fetcher: typeof fetch = (input, init) =
 
 /** Text aus Base64 (so liefert GitHub Dateien), als UTF-8 gelesen, damit Umlaute stimmen. */
 function decodeBase64(content: string): string {
-  const bytes = Uint8Array.from(atob(content.replace(/\s/g, '')), (char) => char.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
+  return new TextDecoder().decode(fromBase64(content));
 }
 
 /** Inhalt einer Textdatei über ihre Kennung. */
@@ -284,20 +284,18 @@ export async function checksFailed(api: GitHubApi, commitSha: string): Promise<b
 
 /**
  * Liest die Abschnitts-Dateien und die Namen der Bilddateien (#33) im Ordner der Abschnitte. `recursive` liefert
- * auch den Inhalt des Bilder-Ordners, mit Pfaden wie `bilder/berg.jpg`; Abschnitte sind nur Dateien direkt im Ordner.
+ * auch den Inhalt des Bilder-Ordners, mit Pfaden wie `bilder/berg.jpg`; was ein Abschnitt ist, sagt `isSectionPath`.
  */
 async function readSections(api: GitHubApi, treeSha: string): Promise<{ files: SectionFileEntry[]; images: string[] }> {
   const tree = await api<{ tree: { path: string; type: string; sha: string }[] }>('GET', `/repos/${REPO}/git/trees/${treeSha}?recursive=1`);
   const blobs = tree.tree.filter((entry) => entry.type === 'blob');
-  const sections = blobs.filter((entry) => !entry.path.includes('/') && entry.path.endsWith('.md'));
+  const sections = blobs.map(({ path, sha }) => ({ path: `${SECTIONS_DIR}/${path}`, sha })).filter(({ path }) => isSectionPath(path));
   const images = blobs
     .map((entry) => entry.path)
     .filter((path) => path.startsWith(`${IMAGE_DIR}/`) && isImageFileName(path.slice(IMAGE_DIR.length + 1)))
     .map((path) => path.slice(IMAGE_DIR.length + 1));
   const files = await Promise.all(
-    sections.map(async (entry) => {
-      return { id: entry.path.replace(/\.md$/, ''), text: await readBlob(api, entry.sha) };
-    }),
+    sections.map(async ({ path, sha }) => ({ id: sectionIdOf(path), text: await readBlob(api, sha) })),
   );
   return { files, images };
 }
@@ -388,17 +386,6 @@ async function currentTarget(api: GitHubApi, base: Base): Promise<Target | undef
   if (pull) return undefined;
   const parent = base.pullRequest ? await parentAfterMerge(api, base) : await mainIfContent(api, base.contentKey);
   return parent ? { parent } : undefined;
-}
-
-/**
- * Ob ein Pfad eine Abschnitts-Datei ist: eine Markdown-Datei direkt im Ordner der Abschnitte. Bestehende Dateien
- * dürfen beliebig heißen (z. B. mit Unterstrich, Prüfung zu #23, Befund 4); nur Unterordner, versteckte Dateien und
- * `..` sind ausgeschlossen. Dieselbe Regel entscheidet, was der Bearbeitungsbereich schreibt (#23) und welche Pull
- * Requests automatisch übernommen werden (#24).
- */
-export function isSectionPath(path: string): boolean {
-  const name = path.startsWith(`${SECTIONS_DIR}/`) ? path.slice(SECTIONS_DIR.length + 1) : '';
-  return /^[^/\\]+\.md$/.test(name) && !name.startsWith('.');
 }
 
 /**

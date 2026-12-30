@@ -7,11 +7,9 @@
  * Bei der Anmeldung zählt auch jede Angabe einzeln; widerspricht sich eine, kommen aber alle von der Seite, weil sie
  * zusammenhängen. Warum so: `docs/entscheidungen.md`, Einträge zu #42 und #89.
  */
-import { SECTIONS_DIR } from './editor.ts';
-// Ringbezug mit github.ts, der dort nur beim Aufruf zählt, nicht beim Laden: Die Regel für Abschnitts-Dateien steht so an einer Stelle.
-import { isSectionPath } from './github.ts';
+import { isSectionPath, sectionIdOf, SECTIONS_DIR } from './editor.ts';
 import { IMAGE_DIR, sectionImageNames } from '../section-images.ts';
-import { REGISTRATION_PATH } from './registration.ts';
+import { parseRegistration, REGISTRATION_KEYS, REGISTRATION_PATH } from './registration.ts';
 import { parseSectionFile, writeSectionFile, type SectionContent } from './section-file.ts';
 
 /** Inhalte eines Stands: Pfad im Repo → Kennung der Datei (bei GitHub gleich, wenn der Inhalt gleich ist). */
@@ -52,9 +50,7 @@ export interface MergedContent {
 }
 
 /** Liest den Text einer Datei über ihre Kennung. */
-export type ReadFile = (sha: string) => Promise<string>;
-
-const REGISTRATION_ORDER = ['open', 'trip', 'deadline', 'section'];
+type ReadFile = (sha: string) => Promise<string>;
 
 /** Wert nach der Regel „wer geändert hat, gewinnt“; `conflict`, wenn beide dieselbe Angabe verschieden geändert haben. */
 function pick<T>(base: T, ours: T, theirs: T, same: (a: T, b: T) => boolean): { value: T } | 'conflict' {
@@ -71,17 +67,6 @@ function parseSection(text: string | undefined): SectionContent | undefined {
     return parseSectionFile(text);
   } catch {
     // Kaputte Datei: Dann lässt sich nichts einzeln zusammenführen, und die Fassung von der Seite gilt.
-    return undefined;
-  }
-}
-
-function parseRegistration(text: string | undefined): Record<string, unknown> | undefined {
-  if (text === undefined) return undefined;
-  try {
-    const value: unknown = JSON.parse(text);
-    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
-  } catch {
-    // Kaputte Datei: wie oben, die Fassung von der Seite gilt.
     return undefined;
   }
 }
@@ -127,7 +112,7 @@ function replacedText(section: SectionContent, replaced: SectionField[]): string
 function mergeRegistration(base: string, ours: string, theirs: string): MergedFile | undefined {
   const [b, o, t] = [parseRegistration(base), parseRegistration(ours), parseRegistration(theirs)];
   if (!b || !o || !t) return undefined;
-  const keys = [...new Set([...REGISTRATION_ORDER, ...Object.keys(t), ...Object.keys(o)])];
+  const keys = [...new Set([...REGISTRATION_KEYS, ...Object.keys(t), ...Object.keys(o)])];
   const merged: Record<string, unknown> = {};
   for (const key of keys) {
     const result = pick(b[key], o[key], t[key], sameJson);
@@ -136,8 +121,6 @@ function mergeRegistration(base: string, ours: string, theirs: string): MergedFi
   }
   return { content: `${JSON.stringify(merged, null, 2)}\n` };
 }
-
-const sectionId = (path: string) => path.slice(SECTIONS_DIR.length + 1).replace(/\.md$/, '');
 
 /** Text des Abschnitts zum Kopieren; mit Überschrift davor, wenn sie im Vorschlag anders war. */
 function sectionCopy(section: SectionContent, shownTitle: string): string {
@@ -167,15 +150,15 @@ async function noticeFor(path: string, sides: { ours?: string; theirs?: string }
   }
   if (!isSectionPath(path)) return undefined;
   const [proposal, online] = [parseSection(await text(sides.ours)), parseSection(await text(sides.theirs))];
-  const title = online?.title ?? proposal?.title ?? sectionId(path);
-  const notice: ProposalNotice = { kind: 'section', id: sectionId(path), title };
+  const title = online?.title ?? proposal?.title ?? sectionIdOf(path);
+  const notice: ProposalNotice = { kind: 'section', id: sectionIdOf(path), title };
   return proposal ? { ...notice, copy: sectionCopy(proposal, title) } : notice;
 }
 
 /** Führt eine Datei zusammen, die beide Seiten verschieden geändert haben; `undefined`: Die ganze Fassung von der Seite gilt. */
 async function mergeBoth(path: string, base: string | undefined, ours: string | undefined, theirs: string | undefined, read: ReadFile) {
   if (base === undefined || ours === undefined || theirs === undefined) return undefined;
-  if (isSectionPath(path)) return mergeSection(sectionId(path), await read(base), await read(ours), await read(theirs));
+  if (isSectionPath(path)) return mergeSection(sectionIdOf(path), await read(base), await read(ours), await read(theirs));
   if (path === REGISTRATION_PATH) return mergeRegistration(await read(base), await read(ours), await read(theirs));
   return undefined;
 }

@@ -32,7 +32,7 @@ import { GitHubError, type EditorState } from './github.ts';
 import { prepareImage, type PreparedImage } from './image-file.ts';
 import { h, markField } from './dom.ts';
 import { symbolButton, type ButtonSymbol } from './icons.ts';
-import { insertImage, newImageName } from './images.ts';
+import { insertImage, MAX_UPLOAD_BYTES, newImageName, UPLOAD_ACCEPT } from './images.ts';
 import { checksFailedNotice, detachedNotice, noticeCopy, noticeHint } from './proposal-notices.ts';
 import { registrationArea, type RegistrationArea } from './registration-area.ts';
 import { planRegistration, registrationFromFile } from './registration.ts';
@@ -42,14 +42,13 @@ import { lastSectionId } from '../sections.ts';
 const TOKEN_KEY = 'redaktion-token';
 /** Fehlen bei Cloudflare die Angaben der GitHub App (`docs/betrieb.md`, Schritt D), beim Anmelden wie beim Laden (#43). */
 const SETUP_MISSING = 'Die Anmeldung ist noch nicht eingerichtet. Sebastian richtet sie einmalig ein.';
+const LOGIN_FAILED = 'Die Anmeldung hat nicht geklappt. Bitte noch einmal versuchen.';
 const STATE_KEY = 'redaktion-state';
 /** Kennung des Rahmens um alle Felder und Knöpfe, der sich während des Speicherns sperren lässt (#87). */
 const EDITOR_AREA = 'bearbeitung';
 
-type Loaded = EditorState;
-
 let root: HTMLElement;
-let loaded: Loaded | undefined;
+let loaded: EditorState | undefined;
 let sections: EditorSection[] = [];
 let missing: MissingField[] = [];
 /** Eingefügte, noch nicht gespeicherte Bilder: Dateiname → Inhalt in Base64 (#33). */
@@ -67,7 +66,7 @@ let saving = false;
 
 // Wortlaut aus der Klärung von #25 (Protokoll, Frage 6 und Ergänzungen der KI).
 const TOO_MANY_IMAGES = `Höchstens ${MAX_IMAGES_PER_SECTION} Bilder je Abschnitt.`;
-const UNUSABLE_IMAGE = 'Dieses Bild lässt sich nicht verwenden. Erlaubt sind Fotos im Format JPEG, PNG oder HEIC bis 20 MB.';
+const UNUSABLE_IMAGE = `Dieses Bild lässt sich nicht verwenden. Erlaubt sind Fotos im Format JPEG, PNG oder HEIC bis ${MAX_UPLOAD_BYTES / 1024 / 1024} MB.`;
 const NO_PERSON = 'Auf diesem Bild ist keine Person zu erkennen.';
 // Wortlaut von Sebastian, Issue #33, Kommentar „Frage beim Umsetzen (06.12.2026)“.
 const IMAGE_WITHOUT_FILE = 'Ein Bild in diesem Text fehlt. Bitte die Zeile mit dem Bild löschen und das Foto mit „Bild“ neu einfügen.';
@@ -95,7 +94,7 @@ function showLogin(message?: string) {
 const imageFiles = (): ImageFiles => ({ existing: loaded?.images ?? [], pending: pendingImages });
 
 /** Alles, was „Speichern“ schreiben würde: Abschnitte, Bilder und die Anmeldung (#35) in einem Vorschlag. */
-function fullPlan(state: Loaded) {
+function fullPlan(state: EditorState) {
   const plan = planChanges(sections, state.files, imageFiles());
   if (!registration) return plan;
   const extra = planRegistration(registration.value, sections, state.files, state.registration);
@@ -108,7 +107,7 @@ const hasUnsavedChanges = () => {
   return plan.writes.length > 0 || plan.deletes.length > 0;
 };
 
-/** Meldet ab; mit ungespeicherten Änderungen erst nach Rückfrage, weil sie sonst ohne Warnung weg wären (Befund 2). */
+/** Meldet ab; mit ungespeicherten Änderungen erst nach Rückfrage, weil sie sonst ohne Warnung weg wären (Prüfung zu #23, Befund 2). */
 function logout() {
   if (hasUnsavedChanges() && !confirm('Deine Änderungen sind noch nicht gespeichert und gehen beim Abmelden verloren. Trotzdem abmelden?')) return;
   sessionStorage.removeItem(TOKEN_KEY);
@@ -205,19 +204,20 @@ function onFieldInput(section: EditorSection, field: MissingField['field']) {
   };
 }
 
-function formatButton(label: string, symbol: ButtonSymbol, textarea: () => HTMLTextAreaElement, section: EditorSection, apply: (edit: Edit) => Edit) {
+/** Ändert den Text eines Felds an der Schreibmarke; `input` meldet die Änderung, als hätte jemand sie getippt. */
+function editField(field: HTMLTextAreaElement, apply: (edit: Edit) => Edit) {
+  const result = apply({ text: field.value, start: field.selectionStart, end: field.selectionEnd });
+  field.value = result.text;
+  field.focus();
+  field.setSelectionRange(result.start, result.end);
+  field.dispatchEvent(new Event('input'));
+}
+
+function formatButton(label: string, symbol: ButtonSymbol, textarea: () => HTMLTextAreaElement, apply: (edit: Edit) => Edit) {
   return symbolButton(label, symbol, {
     type: 'button',
     class: 'secondary small',
-    click: () => {
-      const field = textarea();
-      const result = apply({ text: field.value, start: field.selectionStart, end: field.selectionEnd });
-      field.value = result.text;
-      section.body = result.text;
-      field.focus();
-      field.setSelectionRange(result.start, result.end);
-      field.dispatchEvent(new Event('input'));
-    },
+    click: () => editField(textarea(), apply),
   });
 }
 
@@ -226,10 +226,10 @@ function toolbar(section: EditorSection) {
   return h(
     'div',
     { role: 'toolbar', 'aria-label': 'Gestaltung', class: 'toolbar' },
-    formatButton('Fett', 'bold', textarea, section, (edit) => wrapSelection(edit, '**', 'fett')),
-    formatButton('Kursiv', 'italic', textarea, section, (edit) => wrapSelection(edit, '_', 'kursiv')),
-    formatButton('Link', 'link', textarea, section, insertLink),
-    formatButton('Aufzählung', 'list', textarea, section, bulletLines),
+    formatButton('Fett', 'bold', textarea, (edit) => wrapSelection(edit, '**', 'fett')),
+    formatButton('Kursiv', 'italic', textarea, (edit) => wrapSelection(edit, '_', 'kursiv')),
+    formatButton('Link', 'link', textarea, insertLink),
+    formatButton('Aufzählung', 'list', textarea, bulletLines),
     symbolButton('Bild', 'image', { type: 'button', class: 'secondary small', click: () => openImagePanel(section) }),
   );
 }
@@ -240,11 +240,7 @@ function placeImage(section: EditorSection, image: PreparedImage, description: s
   const field = document.getElementById(fieldId(section.key, 'body')) as HTMLTextAreaElement;
   const name = newImageName(image.extension, [...loaded.images, ...pendingImages.keys()]);
   pendingImages.set(name, image.base64);
-  const result = insertImage({ text: field.value, start: field.selectionStart, end: field.selectionEnd }, name, description);
-  field.value = result.text;
-  field.focus();
-  field.setSelectionRange(result.start, result.end);
-  field.dispatchEvent(new Event('input'));
+  editField(field, (edit) => insertImage(edit, name, description));
 }
 
 /** Graut „Speichern“ aus, solange ein Foto vorbereitet wird (#46, S4), sonst nicht. */
@@ -282,7 +278,7 @@ function forgetPreparation(preparation?: Promise<PreparedImage | undefined>) {
  */
 function photoField(id: (part: string) => string) {
   let prepared: Promise<PreparedImage | undefined> | undefined;
-  const file = h('input', { id: id('datei'), type: 'file', accept: 'image/jpeg,image/png,image/heic,image/heif,.jpg,.jpeg,.png,.heic,.heif' }) as HTMLInputElement;
+  const file = h('input', { id: id('datei'), type: 'file', accept: UPLOAD_ACCEPT }) as HTMLInputElement;
   // Der Bereich für die Anzeige steht von Anfang an da und bekommt nur Text: So lesen Bildschirmleser die Änderung
   // sicherer vor als bei einem neu eingesetzten Absatz (unabhängige Prüfung, Befund 3).
   const status = h('p', { id: id('vorbereitung'), role: 'status', class: 'note' });
@@ -431,7 +427,7 @@ function pendingNote() {
 }
 
 /** Hinweise zu Abschnitten, die nicht in der Liste stehen, z. B. weil sie auf der Seite gelöscht wurden (#42, S4). */
-function detachedNotices(state: Loaded) {
+function detachedNotices(state: EditorState) {
   return state.notices
     .filter((notice) => notice.kind === 'section' && !sections.some((section) => section.id === notice.id))
     .map(detachedNotice);
@@ -475,8 +471,8 @@ function showConflict() {
 }
 
 /**
- * Meldung, wenn Speichern scheitert. Nach 8 Stunden läuft der Zugang ab; dann hilft nur neu anmelden (Befund 2). Wer
- * inzwischen von der Liste genommen wurde, sieht die Meldung dazu; die Eingaben bleiben stehen (#43, S5).
+ * Meldung, wenn Speichern scheitert. Nach 8 Stunden läuft der Zugang ab; dann hilft nur neu anmelden (Prüfung zu #23,
+ * Befund 2). Wer inzwischen von der Liste genommen wurde, sieht die Meldung dazu; die Eingaben bleiben stehen (#43, S5).
  */
 function saveFailedMessage(error: unknown) {
   if (error instanceof NotUnlockedError) return notUnlockedMessage(error.login);
@@ -557,11 +553,11 @@ export async function start(element: HTMLElement) {
     // Abgebrochen oder abgelehnt bei GitHub (unabhängige Prüfung zu #23, Befund 3).
     history.replaceState(null, '', '/redaktion');
     sessionStorage.removeItem(STATE_KEY);
-    return showLogin('Die Anmeldung hat nicht geklappt. Bitte noch einmal versuchen.');
+    return showLogin(LOGIN_FAILED);
   }
   if (params.has('code')) {
     const token = await finishLogin(params);
-    if (!token) return showLogin('Die Anmeldung hat nicht geklappt. Bitte noch einmal versuchen.');
+    if (!token) return showLogin(LOGIN_FAILED);
   } else if (params.get('fehler') === 'einrichtung') {
     history.replaceState(null, '', '/redaktion');
     return showLogin(SETUP_MISSING);

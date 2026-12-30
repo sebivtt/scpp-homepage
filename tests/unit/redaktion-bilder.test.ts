@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import {
+  isSectionPath,
   planChanges,
   removeSection,
   sectionsFromFiles,
@@ -12,9 +13,9 @@ import {
   sectionsWithMissingImages,
   type SectionFileEntry,
 } from '../../src/lib/redaktion/editor.ts';
-import { createApi, isSectionImagePath, isSectionPath, saveChanges } from '../../src/lib/redaktion/github.ts';
+import { createApi, isSectionImagePath, saveChanges } from '../../src/lib/redaktion/github.ts';
 import { loadAs } from '../support/load-state.ts';
-import { insertImage, newImageName, scaledSize, uploadKind } from '../../src/lib/redaktion/images.ts';
+import { insertImage, newImageName, scaledSize, UPLOAD_ACCEPT, uploadKind } from '../../src/lib/redaktion/images.ts';
 import { sectionImageNames } from '../../src/lib/section-images.ts';
 import { createFakeGitHub, type FakeGitHub } from '../support/fake-github.ts';
 import { buildCopy, sectionFile, testPng } from '../support/site-copy.ts';
@@ -44,6 +45,10 @@ describe('Welche Dateien sich hochladen lassen (S3, S8)', () => {
     assert.equal(uploadKind({ name: 'IMG_0001.HEIC', type: 'image/heic', size: 3 * MB }), 'heic');
     assert.equal(uploadKind({ name: 'IMG_0002.heif', type: '', size: 3 * MB }), 'heic');
     assert.equal(uploadKind({ name: 'genau.jpg', type: 'image/jpeg', size: 20 * MB }), 'jpeg');
+  });
+
+  it('die Dateiauswahl bietet genau diese Arten und Endungen an (#84, Punkt 5)', () => {
+    assert.equal(UPLOAD_ACCEPT, 'image/jpeg,image/png,image/heic,image/heif,.jpg,.jpeg,.png,.heic,.heif');
   });
 
   it('Videos, PDF, andere Bildarten und Fotos über 20 MB sind nicht erlaubt (S8)', () => {

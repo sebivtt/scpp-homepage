@@ -6,6 +6,7 @@
  * `main`, und übernehmen kann es nicht. Geprüft wird bei jeder Anfrage, damit das Austragen aus der Liste ab dem
  * nächsten Veröffentlichen sofort wirkt (S5). Warum so: `docs/entscheidungen.md`, Eintrag zu #43.
  */
+import { jsonResponse } from '../json-response.ts';
 import { appApi } from './app-token.ts';
 import type { ChangePlan } from './editor.ts';
 import { mayEdit } from './editors.ts';
@@ -18,9 +19,6 @@ export interface EditorEnv {
   GITHUB_APP_PRIVATE_KEY?: string;
   REDAKTION_EDITORS?: string;
 }
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 const isString = (value: unknown): value is string => typeof value === 'string';
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
@@ -91,12 +89,12 @@ async function proposalChecksFailed(state: EditorState, env: AppEnv, fetcher: ty
 async function act(path: string, request: Request, login: string, env: AppEnv, fetcher: typeof fetch) {
   if (path === '/redaktion/laden') {
     const state = await loadState(await appApi(env.GITHUB_CLIENT_ID, env.GITHUB_APP_PRIVATE_KEY, fetcher), login);
-    return json(200, { ...state, checksFailed: await proposalChecksFailed(state, env, fetcher) });
+    return jsonResponse(200, { ...state, checksFailed: await proposalChecksFailed(state, env, fetcher) });
   }
   const save = readSaveRequest(await request.json().catch(() => undefined));
-  if (!save) return json(400, { error: 'Die Anfrage zum Speichern ist unvollständig.' });
+  if (!save) return jsonResponse(400, { error: 'Die Anfrage zum Speichern ist unvollständig.' });
   const api = await appApi(env.GITHUB_CLIENT_ID, env.GITHUB_APP_PRIVATE_KEY, fetcher);
-  return json(200, await saveChanges(api, save.base, save.plan, login));
+  return jsonResponse(200, await saveChanges(api, save.base, save.plan, login));
 }
 
 /**
@@ -107,12 +105,12 @@ async function act(path: string, request: Request, login: string, env: AppEnv, f
 export function createEditorServer(fetcher: typeof fetch) {
   return async (request: Request, url: URL, env: EditorEnv): Promise<Response | undefined> => {
     if (request.method !== 'POST' || (url.pathname !== '/redaktion/laden' && url.pathname !== '/redaktion/speichern')) return undefined;
-    if (request.headers.get('origin') !== url.origin) return json(403, { error: 'Nur von der eigenen Seite.' });
+    if (request.headers.get('origin') !== url.origin) return jsonResponse(403, { error: 'Nur von der eigenen Seite.' });
     try {
       return await answer(request, url, env, fetcher);
     } catch (error) {
-      if (error instanceof OutsideSectionsError) return json(400, { error: error.message });
-      return json(502, { error: error instanceof Error ? error.message : 'GitHub hat nicht geantwortet.' });
+      if (error instanceof OutsideSectionsError) return jsonResponse(400, { error: error.message });
+      return jsonResponse(502, { error: error instanceof Error ? error.message : 'GitHub hat nicht geantwortet.' });
     }
   };
 }
@@ -120,10 +118,10 @@ export function createEditorServer(fetcher: typeof fetch) {
 /** Erkennt die Person, prüft die Liste und die Einrichtung, dann lädt oder speichert es. */
 async function answer(request: Request, url: URL, env: EditorEnv, fetcher: typeof fetch): Promise<Response> {
   const { GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, GITHUB_APP_PRIVATE_KEY } = env;
-  if (!GITHUB_CLIENT_ID || !GITHUB_CLIENT_SECRET || !GITHUB_APP_PRIVATE_KEY) return json(503, { error: 'Das Speichern ist noch nicht eingerichtet.' });
+  if (!GITHUB_CLIENT_ID || !GITHUB_CLIENT_SECRET || !GITHUB_APP_PRIVATE_KEY) return jsonResponse(503, { error: 'Das Speichern ist noch nicht eingerichtet.' });
   const token = (request.headers.get('authorization') ?? '').replace(/^Bearer /, '');
   const login = token ? await whoIs(token, { id: GITHUB_CLIENT_ID, secret: GITHUB_CLIENT_SECRET }, fetcher) : undefined;
-  if (!login) return json(401, { error: 'Die Anmeldung ist abgelaufen.' });
-  if (!mayEdit(login, env.REDAKTION_EDITORS)) return json(403, { error: 'Nicht zum Bearbeiten freigeschaltet.', login });
+  if (!login) return jsonResponse(401, { error: 'Die Anmeldung ist abgelaufen.' });
+  if (!mayEdit(login, env.REDAKTION_EDITORS)) return jsonResponse(403, { error: 'Nicht zum Bearbeiten freigeschaltet.', login });
   return act(url.pathname, request, login, { GITHUB_CLIENT_ID, GITHUB_APP_PRIVATE_KEY }, fetcher);
 }

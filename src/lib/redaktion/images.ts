@@ -9,10 +9,10 @@ import type { Edit } from './formatting.ts';
 /** Größte erlaubte Datei beim Hochladen (Klärung von #25, Frage 6). */
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 /** Breiter wird kein Bild gespeichert (Klärung von #25, Frage 6). */
-export const MAX_IMAGE_WIDTH = 1600;
+const MAX_IMAGE_WIDTH = 1600;
 
 /** Erlaubte Fotos: JPEG, PNG und HEIC (so speichern iPhones). */
-export type UploadKind = 'jpeg' | 'png' | 'heic';
+type UploadKind = 'jpeg' | 'png' | 'heic';
 
 const kindByType: Record<string, UploadKind> = {
   'image/jpeg': 'jpeg',
@@ -21,6 +21,9 @@ const kindByType: Record<string, UploadKind> = {
   'image/heif': 'heic',
 };
 const kindByExtension: Record<string, UploadKind> = { jpg: 'jpeg', jpeg: 'jpeg', png: 'png', heic: 'heic', heif: 'heic' };
+
+/** Erlaubte Arten und Endungen für die Dateiauswahl im Browser (`accept`); die Endungen, weil nicht jeder HEIC als Art kennt. */
+export const UPLOAD_ACCEPT = [...Object.keys(kindByType), ...Object.keys(kindByExtension).map((extension) => `.${extension}`)].join(',');
 
 /**
  * Welche Art Foto eine gewählte Datei ist, oder `undefined`, wenn sie sich nicht verwenden lässt (S8): andere Art,

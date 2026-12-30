@@ -4,7 +4,7 @@
  * von beiden zu sehen ist, entscheidet `redaktion.astro`. Die Symbole sind Teil der Seite, nichts kommt von einem
  * fremden Server (NFA-03).
  */
-import { h } from './dom.ts';
+import { h, type Props } from './dom.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -37,7 +37,7 @@ function drawn(path: string) {
  * Baut einen Knopf mit Wort und Symbol. Vorgelesen wird immer das Wort (`aria-label`), auch wenn auf dem Handy nur das
  * Symbol zu sehen ist; so finden auch die Tests den Knopf weiter über sein Wort.
  */
-export function symbolButton(label: string, symbol: ButtonSymbol, props: Record<string, string | boolean | ((event: Event) => void)>) {
+export function symbolButton(label: string, symbol: ButtonSymbol, props: Props) {
   const icon = symbol in LETTERS
     ? h('span', { class: `icon icon-${symbol}`, 'aria-hidden': 'true' }, LETTERS[symbol as keyof typeof LETTERS])
     : drawn(DRAWN[symbol as keyof typeof DRAWN]);
