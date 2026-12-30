@@ -46,6 +46,7 @@ Jede Seite nutzt `src/layouts/Base.astro`; das bringt Kopf, Fußzeile und Stil m
 Seit der Anmeldung zur Fahrt (#34); die Werte stehen in `src/styles/theme.css` unter „Anmeldung zur Fahrt“, die des Bearbeitungsbereichs in `src/pages/redaktion.astro`.
 
 - **Knopf** (z. B. „Jetzt anmelden“, „Anmelden“): Fläche in der Linkfarbe, Schrift in der Farbe der Seite, leicht abgerundet. Hell wie dunkel mindestens Kontrast 4,5.
+- **Zweiter Knopf, nur in `/redaktion`:** durchsichtig, Schrift und Rand in der Linkfarbe. **Gefüllt ist, was den eigentlichen Schritt ausführt; durchsichtig ist alles andere.** Gefüllt sind z. B. „Anmelden mit GitHub“, „Speichern“ und „Einfügen“, durchsichtig z. B. „Abmelden“, „Abbrechen“, „Löschen“ und „Fett“.
 - **Eingabefelder:** volle Breite der Textspalte, dünner Rand, auf öffentlichen Seiten (`/anmeldung`) in der Schriftfarbe, im Bearbeitungsbereich `/redaktion` in Karamell (Farbe der Linien), Schrift mindestens 16 Pixel (sonst zoomt das iPhone beim Antippen heran). Die Beschriftung steht fett darüber.
 - **Meldungen am Feld** (z. B. „Bitte ausfüllen“) stehen fett direkt unter dem Feld, das Feld bekommt einen dickeren Rand. Keine eigene Warnfarbe, damit der Kontrast hell wie dunkel stimmt.
 
