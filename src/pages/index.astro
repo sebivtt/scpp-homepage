@@ -1,12 +1,13 @@
 ---
 /**
- * Startseite: fester Titel, darunter die Abschnitte aus `src/content/sections/` (SPT-02 Teil A, Issue #22).
+ * Startseite: fester Spruch, darunter die Abschnitte aus `src/content/sections/` (SPT-02 Teil A, Issue #22).
  * Reihenfolge nach Position, „Pisten-Bingo“ immer zuletzt (Klärung von #7 und #9).
  * Bei offener Anmeldung steht der Knopf „Jetzt anmelden“ am Ende des eingestellten Abschnitts der Fahrt (#34, S1,
  * Anmerkung aus der Vorschau); nach dem Anmeldeschluss nimmt ihn das Programm bei Cloudflare von selbst heraus (S16,
  * src/lib/registration/handler.ts).
  * Unter dem Text von „Pisten-Bingo“ steht immer der Knopf „Zum Pisten-Bingo“. Er steht hier und nicht im Text, damit
  * ihn in /redaktion niemand versehentlich löscht (#129).
+ * Der Spruch ist normaler Text und steht fest hier, nicht in /redaktion; Hauptüberschrift ist das Logo im Kopf (#130).
  */
 import { getCollection, render } from 'astro:content';
 import settingsFile from '../content/registration.json' with { type: 'json' };
@@ -26,7 +27,7 @@ const registrationButton = region('registration-button', buttonHtml());
 ---
 
 <Base title="Ski Club Piste&Prosecco" home linkPreview>
-  <h1>Ski Club Piste&amp;Prosecco</h1>
+  <p class="motto"><span>Erst die Piste.</span> <span>Dann der Prosecco.</span></p>
   {
     sections.map(({ entry, Content }) => (
       <section aria-labelledby={entry.id}>

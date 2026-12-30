@@ -2,7 +2,7 @@
 /**
  * Grundgerüst jeder Seite: Sprache, Titel, Erscheinungsbild des Vereins (NFA-04, Issue #4), Kopf mit Logo und unten
  * die Links zu Impressum und Datenschutz (REC-03) neben dem Copyright-Hinweis. Auch die Fehlerseite nutzt es, damit die Links dort nicht fehlen.
- * Die Startseite hat einen hohen Kopf mit großem Logo; alle anderen Seiten einen schmalen, dessen Logo zur
+ * Die Startseite hat einen hohen Kopf mit großem Logo, das dort die Hauptüberschrift ist (#130); alle anderen Seiten einen schmalen, dessen Logo zur
  * Startseite führt.
  */
 import Logo from '../components/Logo.astro';
@@ -52,7 +52,9 @@ const address = new URL(Astro.url.pathname.replace(/(index)?\.html$/, ''), Astro
     <header class:list={[home ? 'tall' : 'slim']}>
       {
         home ? (
-          <Logo size="large" />
+          <h1>
+            <Logo size="large" />
+          </h1>
         ) : (
           <a href="/">
             <Logo size="small" />
@@ -82,6 +84,11 @@ const address = new URL(Astro.url.pathname.replace(/(index)?\.html$/, ''), Astro
   }
   .slim {
     padding: var(--space-s);
+  }
+  /* Ohne min-width bliebe die Überschrift auf sehr schmalen Handys so breit wie das volle Logo. */
+  header h1 {
+    margin: 0;
+    min-width: 0;
   }
   header a {
     display: block;

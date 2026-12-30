@@ -37,7 +37,7 @@ Die Schriftzüge im Logo sind gezeichnet und brauchen keine Schriftdatei.
 
 Jede Seite nutzt `src/layouts/Base.astro`; das bringt Kopf, Fußzeile und Stil mit.
 
-- **Startseite** (`<Base … home>`): hoher Sand-Kopf mit großem Logo.
+- **Startseite** (`<Base … home>`): hoher Sand-Kopf mit großem Logo, das dort die Hauptüberschrift ist. Darunter, auf dem Grund des Inhalts, der Spruch (`.motto` in `src/styles/theme.css`): sieht aus wie eine Hauptüberschrift, ist aber normaler Text, und bricht zwischen den beiden Sätzen um; innerhalb eines Satzes nur, wenn er allein nicht in eine Zeile passt. Warum: `docs/entscheidungen.md`, „Spruch auf der Startseite (#130)“ (30.12.2026).
 - **Alle anderen Seiten:** schmaler Sand-Kopf mit kleinem Logo, das zur Startseite führt.
 - Darunter der Inhalt auf Creme, unten die Fußzeile mit einer dünnen Karamell-Linie darüber: links „© 2026 Ski Club Piste&Prosecco“, rechts „Impressum · Datenschutz“; reicht der Platz nicht (iPhone), untereinander und linksbündig. Sie steht immer ganz unten, auch wenn die Seite kürzer als der Bildschirm ist.
 - **„Zur Startseite“** (`src/lib/home-link.ts`, #128): einfacher Textlink, kein Knopf, in einer eigenen Zeile am Ende des Inhalts. Welche Seiten ihn haben und welche bewusst nicht: `docs/entscheidungen.md`, „Link „Zur Startseite“ (#128)“ (30.12.2026).

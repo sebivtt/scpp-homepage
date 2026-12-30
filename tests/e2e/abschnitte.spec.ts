@@ -8,13 +8,14 @@ import { testTitles } from '../support/site-copy.ts';
 
 const sections = (page: Page) => page.getByRole('main').locator('section');
 
-test('Die Abschnitte stehen direkt unter der Hauptüberschrift, jeder mit Überschrift und Inhalt', async ({ page }) => {
+test('Die Abschnitte stehen direkt unter dem Spruch, jeder mit Überschrift und Inhalt', async ({ page }) => {
   await page.goto('/');
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { level: 2 })).toHaveText(testTitles);
   for (const title of testTitles) await expect(main.getByRole('region', { name: title })).not.toBeEmpty();
-  const afterTitle = await main.evaluate((element) => element.querySelector('h1')?.nextElementSibling?.tagName);
-  expect(afterTitle).toBe('SECTION');
+  // Bis #130 stand dort die Hauptüberschrift; sie ist jetzt das Logo im Kopf.
+  const afterMotto = await main.evaluate((element) => element.querySelector(':scope > p')?.nextElementSibling?.tagName);
+  expect(afterMotto).toBe('SECTION');
 });
 
 // Regel aus #7 und #9: Pisten-Bingo (Datei bingo.md) steht immer zuletzt, egal wie sein Abschnitt heißt.

@@ -472,3 +472,12 @@ Geklärt am 30.12.2026; Protokoll und Szenarien S1–S6 in #129, Kommentare „P
 
 1. **Die Seite setzt den Knopf „Zum Pisten-Bingo“ fest unter den Text des Abschnitts.** In `/redaktion` lässt er sich weder entfernen noch ändern, nur über ein Issue. Nicht gewählt: ein Knopf in jedem Abschnitt; zu viele Knöpfe schwächen die wichtigen.
 2. **Er ist gefüllt wie „Jetzt anmelden“, auch wenn beide auf der Startseite stehen.** Nicht gewählt: nur mit Rand oder wechselnd.
+
+## 2026-12-30 Spruch auf der Startseite (#130)
+
+Geklärt am 30.12.2026; Protokoll und Szenarien S1–S6 in #130, Kommentare „Protokoll der Klärung (30.12.2026)“ und „Szenarien (30.12.2026)“. Anlass: Das Logo enthält den Clubnamen, und direkt darunter stand er als Überschrift noch einmal.
+
+1. **Unter dem Logo steht „Erst die Piste. Dann der Prosecco.“ statt des Clubnamens.** Nicht gewählt: „Mit oder ohne Prosecco.“ (steht fast wörtlich in „Über uns“) und gar kein Spruch.
+2. **Er steht über dem ersten Abschnitt, nicht im Kopf in Sand.** So bleibt er lesbar, auch wenn in den Kopf ein Bergfoto kommt (#131).
+3. **Er steht fest auf der Seite, nicht in `/redaktion`.** Geändert wird er über ein Issue.
+4. **Hauptüberschrift der Startseite ist das Logo mit dem Clubnamen;** der Spruch ist normaler Text.
