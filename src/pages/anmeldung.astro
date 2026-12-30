@@ -14,7 +14,7 @@ const settings = readRegistrationSettings(settingsFile);
 const content = region('registration-form', settings.open ? renderForm(settings) : closedHtml());
 ---
 
-<Base title="Anmeldung – Ski Club Piste&Prosecco">
+<Base title="Anmeldung – Ski Club Piste&Prosecco" linkPreview>
   <h1>Anmeldung</h1>
   <Fragment set:html={content} />
 </Base>

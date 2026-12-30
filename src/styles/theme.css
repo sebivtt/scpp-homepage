@@ -12,12 +12,12 @@
   color-scheme: light;
 
   /* Farben aus der Anmeldebestätigung. Kontrast steht dabei, wo eine Farbe Schrift trägt (WCAG AA: 4,5). */
-  --sand: #ebe0d1;
+  --sand: #ebe0d1; /* auch in public/link-preview.png */
   --cream: #faf8f2;
   --ink: #545454; /* auf Creme 7,1, auf Sand 5,8 */
   --caramel: #b2855b; /* auf Creme nur 3,1: Linien, nie für normale Schrift */
   --caramel-dark: #8a6440; /* auf Creme 5,0; auf Sand nur 4,1, dort nicht für Schrift */
-  --navy: #1e2050; /* nur für Logo und Symbol im Tab, auf Sand 11,7; auch in public/favicon.svg, ebenso --cream */
+  --navy: #1e2050; /* nur für Logo und Symbol im Tab, auf Sand 11,7; auch in public/favicon.svg, ebenso --cream, und in public/link-preview.png */
 
   /* Rollen: Seiten verwenden nur diese Namen, damit hell und dunkel an einer Stelle umschalten. */
   --color-page: var(--cream);
