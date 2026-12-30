@@ -131,7 +131,7 @@ export function createFakeGitHub(
    */
   let beforeRequest: ((request: string) => void | Promise<void>) | undefined;
   /** Mit welchem Fehler GitHub Anfragen („METHODE pfad“) ablehnt, die auf das Muster passen (#80, S6). */
-  let refusal: { pattern: RegExp; status: number } | undefined;
+  let refusal: { pattern: RegExp; status: number; times: number } | undefined;
 
   function addCommit(files: Map<string, string>, message: string, ...parents: (string | undefined)[]) {
     const known = parents.filter((parent): parent is string => parent !== undefined);
@@ -348,7 +348,10 @@ export function createFakeGitHub(
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     requests.push(`${request.method} ${url.pathname}`);
     await beforeRequest?.(`${request.method} ${url.pathname}`);
-    if (refusal?.pattern.test(`${request.method} ${url.pathname}`)) return json(refusal.status, { message: 'Abgelehnt' });
+    if (refusal && refusal.times > 0 && refusal.pattern.test(`${request.method} ${url.pathname}`)) {
+      refusal.times -= 1;
+      return json(refusal.status, { message: 'Abgelehnt' });
+    }
     // Wie beim echten GitHub: Ohne Header `user-agent` lehnt es jede Anfrage ab. Browser und Node setzen ihn beim
     // Abschicken selbst, das Programm bei Cloudflare nicht (#62); hier kommt die Anfrage ohne diesen Zusatz an.
     if (!request.headers.get('user-agent')) {
@@ -489,9 +492,9 @@ export function createFakeGitHub(
     setBeforeRequest: (hook: typeof beforeRequest) => {
       beforeRequest = hook;
     },
-    /** Ab jetzt lehnt GitHub Anfragen, die auf `pattern` passen, mit `status` ab (#80, S6). */
-    refuse: (pattern: RegExp, status: number) => {
-      refusal = { pattern, status };
+    /** Ab jetzt lehnt GitHub Anfragen, die auf `pattern` passen, mit `status` ab, höchstens `times`-mal (#80, S6). */
+    refuse: (pattern: RegExp, status: number, times = Infinity) => {
+      refusal = { pattern, status, times };
     },
     requests,
     writes,

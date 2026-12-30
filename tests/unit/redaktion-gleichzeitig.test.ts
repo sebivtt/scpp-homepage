@@ -207,6 +207,26 @@ describe('Zwei Personen speichern fast gleichzeitig zum ersten Mal (#80)', () =>
     assert.match(fake.filesOn(annas.head)[WILLKOMMEN], /Annas Text\./);
   });
 
+  for (const [name, times] of [['einmal', 1], ['dauerhaft', Infinity]] as const) {
+    it(`antwortet GitHub nach dem Anlegen ${name} nicht auf das Nachsehen, bleibt es für Anna allein bei „Gespeichert“ (Prüfung, Befund 1)`, async () => {
+      const { fake, anna, annaState } = await annaAndBen();
+      once(fake, CREATE_PULL, () => fake.refuse(LIST_PULLS, 502, times));
+      const result = await save(anna, annaState, AT_WILLKOMMEN, 'Annas Text.');
+      assert.equal(result.status === 'saved' && result.pullRequest.number, fake.openPulls()[0].number);
+      assert.equal(fake.allPulls().length, 1);
+    });
+  }
+
+  it('scheitert Bens Nachsehen nur einmal, bleibt trotzdem nur Annas Vorschlag (Prüfung, Befund 1)', async () => {
+    const { fake, anna, ben, annaState, benState } = await annaAndBen();
+    once(fake, CREATE_BRANCH, async () => {
+      await save(anna, annaState, AT_WILLKOMMEN, 'Annas Text.');
+      once(fake, CREATE_PULL, () => fake.refuse(LIST_PULLS, 502, 1));
+    });
+    assert.deepEqual(await save(ben, benState, AT_WILLKOMMEN, 'Bens Text.'), { status: 'conflict' });
+    assertOnlyAnnasProposal(fake);
+  });
+
   it('speichert Anna allein, bleibt ihr Vorschlag offen, ohne Kommentar', async () => {
     const { fake, anna, annaState } = await annaAndBen();
     const result = await save(anna, annaState, AT_WILLKOMMEN, 'Annas Text.');
