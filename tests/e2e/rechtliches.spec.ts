@@ -183,7 +183,8 @@ test('Datenschutz: Beim Austreten oder Entfernen sind Spielstände, Fotos und Vi
 });
 
 // Bis #106 stand hier „22.12.2026“ (#36), bis #111 „29.12.2026“; das Datum wechselt mit jeder Änderung am Abschnitt.
-test('Datenschutz: Bei „Stand:“ im Abschnitt „Bingo“ steht das Datum der Änderung (#36 S3, #106 S5, #111 S3)', async ({ page }) => {
+// #111 und #107 fallen auf denselben Tag.
+test('Datenschutz: Bei „Stand:“ im Abschnitt „Bingo“ steht das Datum der Änderung (#36 S3, #106 S5, #111 S3, #107 S5)', async ({ page }) => {
   await page.goto('/datenschutz');
   const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
   await expect(bingo).toContainText('Stand: 30.12.2026');
@@ -272,6 +273,62 @@ test.describe('Datenschutz zum gelöschten Konto eines Erstellers in Bingo (#111
       'bis du um Löschung bittest. Ausnahme: Wird das Konto eines Erstellers gelöscht, werden auch alle Spiele gelöscht, ' +
         'die er angelegt hat, laufende wie beendete.',
     );
+  });
+});
+
+// Issue #107, Szenarien S1 bis S4 und G4 (Kommentar „Szenarien (30.12.2026)“): nächtliche Sicherung nach sebivtt/bingo#23.
+// S5 prüft der Test zu „Stand:“ oben.
+test.describe('Datenschutz zur nächtlichen Sicherung von Bingo (#107)', () => {
+  /** Der Abschnitt mit dieser Überschrift. */
+  function section(page: Page, name: string) {
+    return page.locator('section', { has: page.getByRole('heading', { level: 2, name, exact: true }) });
+  }
+
+  /** Ein Punkt der Liste im Abschnitt „Bingo“, gefunden über seine fett gesetzte Überschrift. */
+  function bingoItem(page: Page, title: string) {
+    return section(page, 'Bingo').getByRole('listitem').filter({ has: page.getByText(title, { exact: true }) });
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/datenschutz');
+  });
+
+  test('Anna liest direkt nach „Wo“, dass die Sicherung bei Supabase in Frankfurt entsteht; GitHub kommt bei Bingo nicht vor (S1)', async ({ page }) => {
+    await expect(bingoItem(page, 'Sicherung:')).toContainText(
+      'Sicherung: Damit keine Spielstände verloren gehen, entsteht jede Nacht eine Sicherung ohne Fotos und Videos; ' +
+        'deine Mail-Adresse ist darin enthalten. Sie entsteht bei Supabase in Frankfurt, wo die Daten ohnehin liegen.',
+    );
+    const titles = await section(page, 'Bingo').locator('li > strong').allInnerTexts();
+    expect(titles.indexOf('Sicherung:')).toBe(titles.indexOf('Wo:') + 1);
+    await expect(section(page, 'Bingo')).not.toContainText('GitHub');
+  });
+
+  test('Anna liest, dass die Sicherung danach 30 Tage nicht öffentlich in der EU bei Cloudflare liegt, und warum (S2)', async ({ page }) => {
+    const backup = bingoItem(page, 'Sicherung:');
+    await expect(backup).toContainText(
+      'Danach liegt sie nicht öffentlich bei Cloudflare, in einem auf die EU festgelegten Speicher, und wird nach 30 Tagen gelöscht.',
+    );
+    await expect(backup).toContainText(
+      'Grund: mein berechtigtes Interesse, Spielstände vor Verlust zu schützen (Art. 6 Abs. 1 lit. f DSGVO).',
+    );
+  });
+
+  test('Ben liest, dass Gelöschtes spätestens 30 Tage später auch aus den Sicherungen verschwunden ist (S3)', async ({ page }) => {
+    await expect(bingoItem(page, 'Sicherung:')).toContainText(
+      'Was bei Bingo gelöscht wird, ist deshalb spätestens 30 Tage später auch aus den Sicherungen verschwunden.',
+    );
+  });
+
+  test('Carla liest unter „Dienste in den USA“ die Sicherung bei Cloudflare, bei GitHub nur den Bearbeitungsbereich (S4)', async ({ page }) => {
+    await expect(section(page, 'Dienste in den USA')).toContainText(
+      'Cloudflare (liefert die Seiten aus, führt ihr Programm aus, leitet Mails weiter und speichert die nächtliche ' +
+        'Sicherung von Bingo in der EU), GitHub (Bearbeitungsbereich), Resend',
+    );
+  });
+
+  test('Die Sicherung steht bei Bingo nur in ihrem eigenen Punkt, nicht mehr unter „Wie lange“ (G4)', async ({ page }) => {
+    await expect(section(page, 'Bingo').getByRole('listitem').filter({ hasText: /Sicherung/ })).toHaveCount(1);
+    await expect(bingoItem(page, 'Wie lange:')).not.toContainText('Sicherung');
   });
 });
 
