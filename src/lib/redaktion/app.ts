@@ -45,7 +45,7 @@ const SETUP_MISSING = 'Die Anmeldung ist noch nicht eingerichtet. Sebastian rich
 const LOGIN_FAILED = 'Die Anmeldung hat nicht geklappt. Bitte noch einmal versuchen.';
 const STATE_KEY = 'redaktion-state';
 /** Kennung des Rahmens um alle Felder und Knöpfe, der sich während des Speicherns sperren lässt (#87). */
-const EDITOR_AREA = 'bearbeitung';
+const EDITOR_AREA = 'editor-area';
 
 let root: HTMLElement;
 let loaded: EditorState | undefined;
@@ -183,7 +183,7 @@ function fieldHint(section: EditorSection, field: MissingField['field']) {
 }
 
 const markSectionField = (input: HTMLElement, section: EditorSection, field: MissingField['field']) =>
-  markField(input, `${fieldId(section.key, field)}-hinweis`, fieldHint(section, field));
+  markField(input, `${fieldId(section.key, field)}-hint`, fieldHint(section, field));
 
 /** Nimmt die Hinweise zu Bildern eines Abschnitts weg, sobald sein Text wieder passt (S7, Prüfung zu #33, Befund 1). */
 function refreshImageHints(section: EditorSection) {
@@ -245,7 +245,7 @@ function placeImage(section: EditorSection, image: PreparedImage, description: s
 
 /** Graut „Speichern“ aus, solange ein Foto vorbereitet wird (#46, S4), sonst nicht. */
 function refreshSaveButton() {
-  const button = document.getElementById('speichern') as HTMLButtonElement | null;
+  const button = document.getElementById('save') as HTMLButtonElement | null;
   if (button) button.disabled = preparingImages.size > 0;
 }
 
@@ -278,10 +278,10 @@ function forgetPreparation(preparation?: Promise<PreparedImage | undefined>) {
  */
 function photoField(id: (part: string) => string) {
   let prepared: Promise<PreparedImage | undefined> | undefined;
-  const file = h('input', { id: id('datei'), type: 'file', accept: UPLOAD_ACCEPT }) as HTMLInputElement;
+  const file = h('input', { id: id('file'), type: 'file', accept: UPLOAD_ACCEPT }) as HTMLInputElement;
   // Der Bereich für die Anzeige steht von Anfang an da und bekommt nur Text: So lesen Bildschirmleser die Änderung
   // sicherer vor als bei einem neu eingesetzten Absatz (unabhängige Prüfung, Befund 3).
-  const status = h('p', { id: id('vorbereitung'), role: 'status', class: 'note' });
+  const status = h('p', { id: id('status'), role: 'status', class: 'note' });
   const showProblem = (problem?: string) => {
     document.getElementById(id('problem'))?.remove();
     if (problem) file.after(h('p', { id: id('problem'), role: 'alert', class: 'hint' }, problem));
@@ -313,18 +313,18 @@ function photoField(id: (part: string) => string) {
  * eingefügt wird (S6). Hat der Abschnitt schon 3 Bilder, kommt stattdessen der Hinweis (S7).
  */
 function openImagePanel(section: EditorSection) {
-  const slot = document.getElementById(fieldId(section.key, 'bild'));
+  const slot = document.getElementById(fieldId(section.key, 'image'));
   if (!slot) return;
   if (sectionImageNames(section.body).length >= MAX_IMAGES_PER_SECTION) {
     slot.replaceChildren(h('p', { role: 'alert', class: 'hint' }, TOO_MANY_IMAGES));
     return;
   }
-  const id = (part: string) => fieldId(section.key, `bild-${part}`);
+  const id = (part: string) => fieldId(section.key, `image-${part}`);
   const photo = photoField(id);
-  const description = h('input', { id: id('beschreibung'), type: 'text' }) as HTMLInputElement;
-  const confirmed = h('input', { id: id('ohne-personen'), type: 'checkbox', change: () => confirmed.checked && markField(confirmed, id('bestaetigen')) }) as HTMLInputElement;
+  const description = h('input', { id: id('description'), type: 'text' }) as HTMLInputElement;
+  const confirmed = h('input', { id: id('no-person'), type: 'checkbox', change: () => confirmed.checked && markField(confirmed, id('confirm')) }) as HTMLInputElement;
   const insert = async () => {
-    markField(confirmed, id('bestaetigen'), confirmed.checked ? undefined : 'Bitte bestätigen');
+    markField(confirmed, id('confirm'), confirmed.checked ? undefined : 'Bitte bestätigen');
     if (!confirmed.checked) return;
     const prepared = photo.prepared();
     if (!prepared) return photo.showProblem('Bitte ein Foto wählen.');
@@ -405,10 +405,10 @@ function card(section: EditorSection) {
     titleInput,
     h('label', { for: textArea.id }, 'Text'),
     toolbar(section),
-    h('div', { id: fieldId(section.key, 'bild') }),
+    h('div', { id: fieldId(section.key, 'image') }),
     textArea,
     cardActions(section),
-    notice && noticeCopy(notice, fieldId(section.key, 'vorschlag')),
+    notice && noticeCopy(notice, fieldId(section.key, 'proposal')),
   );
   markSectionField(titleInput, section, 'title');
   markSectionField(textArea, section, 'body');
@@ -450,21 +450,21 @@ function renderEditor(message?: string) {
     h('p', { class: 'actions' }, h('button', { type: 'button', class: 'secondary', click: () => update(addSection(sections)) }, 'Neuer Abschnitt')),
     registrationNotice && noticeHint(registrationNotice),
     registration?.render(sections),
-    registrationNotice && noticeCopy(registrationNotice, 'vorschlag-anmeldung'),
-    h('p', { class: 'actions' }, h('button', { type: 'button', id: 'speichern', click: save }, 'Speichern')),
-    h('p', { role: 'status', id: 'meldung' }, message ?? ''),
-    h('div', { role: 'alert', id: 'warnung' }),
+    registrationNotice && noticeCopy(registrationNotice, 'proposal-registration'),
+    h('p', { class: 'actions' }, h('button', { type: 'button', id: 'save', click: save }, 'Speichern')),
+    h('p', { role: 'status', id: 'message' }, message ?? ''),
+    h('div', { role: 'alert', id: 'warning' }),
   );
   show(area);
 }
 
 function setMessage(text: string) {
-  const status = document.getElementById('meldung');
+  const status = document.getElementById('message');
   if (status) status.textContent = text;
 }
 
 function showConflict() {
-  document.getElementById('warnung')?.replaceChildren(
+  document.getElementById('warning')?.replaceChildren(
     h('p', { class: 'hint' }, 'Jemand hat inzwischen gespeichert. Deine Änderungen sind nicht gespeichert. Lade neu, um den neuen Stand zu sehen; kopiere vorher, was du behalten willst.'),
     h('p', {}, h('button', { type: 'button', click: () => openEditor() }, 'Neu laden')),
   );

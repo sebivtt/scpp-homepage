@@ -75,7 +75,7 @@ export function sectionsFromFiles(files: SectionFileEntry[]): EditorSection[] {
     const { title, position, body } = parseSectionFile(text);
     return { id, body, data: { title, position } };
   });
-  return orderSections(entries).map(({ id, body, data }) => ({ key: `datei-${id}`, id, title: data.title, body }));
+  return orderSections(entries).map(({ id, body, data }) => ({ key: `file-${id}`, id, title: data.title, body }));
 }
 
 /** Ob sich ein Abschnitt um eine Stelle nach oben (-1) oder unten (1) verschieben lässt; nie hinter Pisten-Bingo. */
@@ -102,7 +102,7 @@ export function removeSection(list: EditorSection[], key: string): EditorSection
 /** Hängt einen leeren Abschnitt an, direkt vor Pisten-Bingo (S4). */
 export function addSection(list: EditorSection[]): EditorSection[] {
   newKeys += 1;
-  const added: EditorSection = { key: `neu-${newKeys}`, title: '', body: '' };
+  const added: EditorSection = { key: `new-${newKeys}`, title: '', body: '' };
   const lastIndex = list.findIndex(isLast);
   return lastIndex < 0 ? [...list, added] : [...list.slice(0, lastIndex), added, ...list.slice(lastIndex)];
 }

@@ -83,5 +83,5 @@ export function checksFailedNotice(): HTMLElement {
 
 /** Hinweis zu einem Abschnitt, den es auf der Seite nicht mehr gibt (S4): eigener Kasten über den Abschnitten. */
 export function detachedNotice(notice: ProposalNotice): HTMLElement {
-  return h('section', { class: 'card', 'aria-label': notice.title }, noticeHint(notice), noticeCopy(notice, `vorschlag-${notice.id}`));
+  return h('section', { class: 'card', 'aria-label': notice.title }, noticeHint(notice), noticeCopy(notice, `proposal-${notice.id}`));
 }

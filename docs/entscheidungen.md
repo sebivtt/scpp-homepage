@@ -442,3 +442,9 @@ Geklärt am 30.12.2026; Protokoll und Szenarien S1–S4 in #122, Kommentare „P
 Geklärt am 30.12.2026; Protokoll in #100, Kommentar „Protokoll der Klärung (30.12.2026)“. Anlass: In der Beschreibung des Erscheinungsbilds fehlte der zweite, durchsichtige Knopf.
 
 1. **Für die Knöpfe in `/redaktion` gilt eine feste Regel, welcher gefüllt und welcher durchsichtig ist.** Der Wortlaut steht nur in `docs/erscheinungsbild.md`, „Knöpfe und Formulare“. Grund: Neue Knöpfe lassen sich damit einheitlich einordnen. Nicht gewählt: den zweiten Knopf nur beschreiben. Am Aussehen ändert sich nichts.
+
+## 2026-12-30 Kennungen im HTML sind Namen im Code (#94)
+
+Geklärt am 30.12.2026 (Kurzform); Protokoll in #94, Kommentar „Protokoll der Klärung (30.12.2026)“. **Ergänzt den Eintrag zu #47** (Sprachregel aus `CONTRIBUTING.md`, Abschnitt 1); der Rest gilt weiter. Anlass: Die unsichtbaren Kennungen (`id`) der Felder in `/redaktion` waren deutsch, und dass sie zu den Namen im Code zählen, stand nur im Protokoll von #84.
+
+1. **Auch Kennungen von Elementen im HTML sind englisch.** Der Wortlaut der Regel samt Ausnahme steht nur in `CONTRIBUTING.md`, Abschnitt 1. Für Pflegende und Besucher ändert sich nichts.

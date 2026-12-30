@@ -21,7 +21,7 @@ export interface RegistrationArea {
   fieldId(field: RegistrationField): string;
 }
 
-const IDS: Record<RegistrationField, string> = { trip: 'anmeldung-fahrt', deadline: 'anmeldung-schluss', section: 'anmeldung-abschnitt' };
+const IDS: Record<RegistrationField, string> = { trip: 'registration-trip', deadline: 'registration-deadline', section: 'registration-section' };
 const FILL = 'Bitte ausfüllen';
 const NO_TITLE = 'Neuer Abschnitt ohne Überschrift';
 
@@ -43,7 +43,7 @@ function input(tag: 'input' | 'select', props: Record<string, string>, event: 'i
 
 /** Die Felder des Bereichs, gefüllt mit `value`; jede Änderung landet in `value` und ruft danach `changed` auf. */
 function buildFields(value: EditorRegistration, sections: EditorSection[], changed: () => void) {
-  const open = h('input', { id: 'anmeldung-offen', type: 'checkbox' }) as HTMLInputElement;
+  const open = h('input', { id: 'registration-open', type: 'checkbox' }) as HTMLInputElement;
   open.checked = value.open;
   open.addEventListener('change', () => {
     value.open = open.checked;
@@ -68,7 +68,7 @@ export function registrationArea(value: EditorRegistration): RegistrationArea {
   let current: EditorSection[] = [];
 
   const mark = (name: RegistrationField, element = document.getElementById(IDS[name])) => {
-    if (element) markField(element, `${IDS[name]}-hinweis`, missing.includes(name) ? FILL : undefined);
+    if (element) markField(element, `${IDS[name]}-hint`, missing.includes(name) ? FILL : undefined);
   };
   /** Nimmt beim Tippen Hinweise weg, die nicht mehr stimmen; neue kommen erst beim nächsten Speichern dazu. */
   const refresh = () => {
