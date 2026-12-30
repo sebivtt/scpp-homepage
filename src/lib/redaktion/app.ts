@@ -197,7 +197,7 @@ function onFieldInput(section: EditorSection, field: MissingField['field']) {
     const input = event.target as HTMLInputElement | HTMLTextAreaElement;
     section[field] = input.value;
     const hadHint = fieldHint(section, field);
-    if (input.value.trim()) missing = missing.filter((entry) => !(entry.key === section.key && entry.field === field));
+    if (!findMissing([section]).some((entry) => entry.field === field)) missing = missing.filter((entry) => !(entry.key === section.key && entry.field === field));
     if (field === 'body') refreshImageHints(section);
     // Die Wahl des Abschnitts in „Anmeldung“ zeigt Überschriften; eine neue soll dort gleich erscheinen (#35).
     else registration?.showSections(sections);

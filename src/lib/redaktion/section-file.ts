@@ -2,8 +2,8 @@
  * Lesen und Schreiben einer Abschnitts-Datei für den Bearbeitungsbereich (SPT-02 Teil B, Issue #23). Aufbau der
  * Dateien: `docs/entscheidungen.md`, 05.12.2026, Nr. 3 (oben `title` und `position`, darunter der Text).
  * Bewusst ohne YAML-Paket: Der Bearbeitungsbereich ändert nur diese zwei Zeilen und den Text; alles andere im Kopf
- * der Datei (z. B. Erklärungen mit `#`) bleibt Zeichen für Zeichen stehen. Ob die Datei gültig ist, prüft danach der
- * Bau mit Astro.
+ * der Datei (z. B. Erklärungen mit `#`, auch hinter einem Wert) bleibt Zeichen für Zeichen stehen. Ob die Datei
+ * gültig ist, prüft danach der Bau mit Astro.
  */
 
 /** Was der Bearbeitungsbereich von einem Abschnitt kennt. */
@@ -15,12 +15,27 @@ export interface SectionContent {
 
 const FRONT_MATTER = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/;
 
-/** Liest einen YAML-Wert in einer Zeile: ohne, mit einfachen oder mit doppelten Anführungszeichen. */
-function readScalar(raw: string): string {
-  const value = raw.trim();
-  if (value.startsWith("'") && value.endsWith("'") && value.length >= 2) return value.slice(1, -1).replaceAll("''", "'");
-  if (value.startsWith('"') && value.endsWith('"') && value.length >= 2) return JSON.parse(value) as string;
-  return value.replace(/\s+#.*$/, '');
+// Wert in Anführungszeichen, dahinter höchstens ein Kommentar. Ein `#` innerhalb der Anführungszeichen gehört zum Wert.
+const SINGLE_QUOTED = /^\s*'((?:[^']|'')*)'(\s+#.*|\s*)$/;
+const DOUBLE_QUOTED = /^\s*("(?:[^"\\]|\\.)*")(\s+#.*|\s*)$/;
+
+/**
+ * Liest einen YAML-Wert in einer Zeile wie Astro: ohne, mit einfachen oder mit doppelten Anführungszeichen. `comment`
+ * ist ein Kommentar dahinter, samt dem Leerraum davor (z. B. ` # Info`), sonst leer.
+ */
+function readScalar(raw: string): { value: string; comment: string } {
+  const single = raw.match(SINGLE_QUOTED);
+  if (single) return { value: single[1].replaceAll("''", "'"), comment: single[2].trimEnd() };
+  const double = raw.match(DOUBLE_QUOTED);
+  if (double) return { value: JSON.parse(double[1]) as string, comment: double[2].trimEnd() };
+  const comment = raw.match(/\s+#.*$/)?.[0] ?? '';
+  return { value: raw.slice(0, raw.length - comment.length).trim(), comment: comment.trimEnd() };
+}
+
+/** Zerlegt eine Zeile `title: …` oder `position: …` aus dem Kopf; `undefined` bei jeder anderen Zeile. */
+function readField(line: string) {
+  const field = line.match(/^(title|position):(.*)$/);
+  return field ? { key: field[1] as 'title' | 'position', ...readScalar(field[2]) } : undefined;
 }
 
 /** Schreibt eine Überschrift so, dass YAML sie als Text liest; mit `:`, `#` oder `-` am Anfang in einfachen Anführungszeichen. */
@@ -38,23 +53,28 @@ export function parseSectionFile(text: string): SectionContent {
   if (!match) throw new Error('Die Datei hat keinen Kopf mit Überschrift und Position.');
   const fields = new Map<string, string>();
   for (const line of match[1].split('\n')) {
-    const field = line.match(/^(title|position):(.*)$/);
-    if (field) fields.set(field[1], readScalar(field[2]));
+    const field = readField(line);
+    if (field) fields.set(field.key, field.value);
   }
   return { title: fields.get('title') ?? '', position: Number(fields.get('position')), body: match[2].trim() };
 }
 
 /**
- * Baut den Inhalt einer Abschnitts-Datei. Mit `original` bleiben dessen übrige Kopfzeilen stehen; Überschrift und
- * Position werden ersetzt (oder ergänzt, falls sie fehlen). Der Text wird nicht verändert, nur außen getrimmt.
+ * Baut den Inhalt einer Abschnitts-Datei. Mit `original` bleiben dessen übrige Kopfzeilen stehen. Haben sich
+ * Überschrift oder Position nicht geändert, bleibt auch ihre Zeile Zeichen für Zeichen; sonst wird sie neu geschrieben,
+ * und ein Kommentar dahinter bleibt (#92). Fehlt eine der beiden, kommt sie dazu. Der Text wird nur außen getrimmt.
  */
 export function writeSectionFile(section: SectionContent, original?: string): string {
   const head = original?.replaceAll('\r\n', '\n').match(FRONT_MATTER)?.[1].split('\n') ?? [];
   const lines = { title: `title: ${writeTitle(section.title)}`, position: `position: ${section.position}` };
+  const missing = new Set(['title', 'position'] as const);
   const kept = head.map((line) => {
-    const key = line.match(/^(title|position):/)?.[1] as keyof typeof lines | undefined;
-    return key ? lines[key] : line;
+    const field = readField(line);
+    if (!field) return line;
+    missing.delete(field.key);
+    const unchanged = field.key === 'title' ? field.value === section.title : Number(field.value) === section.position;
+    return unchanged ? line : lines[field.key] + field.comment;
   });
-  for (const key of ['title', 'position'] as const) if (!kept.includes(lines[key])) kept.push(lines[key]);
+  for (const key of missing) kept.push(lines[key]);
   return `---\n${kept.join('\n')}\n---\n\n${section.body.trim()}\n`;
 }

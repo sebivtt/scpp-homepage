@@ -380,3 +380,11 @@ Geklärt mit `grill-me` am 30.12.2026 (Kurzform); Protokoll und Szenarien in #11
 2. **Auch Fotos und Videos der Mitspieler werden mit gelöscht,** weil ohne das Spiel niemand mehr an sie herankommt. Gebaut sind sie noch nicht; die Vorgabe steht als Kommentar in `sebivtt/bingo#9` und `sebivtt/bingo#10`.
 3. **Beschrieben ist, wie Bingo heute löscht.** Ob es Spiele künftig behält, klären `sebivtt/bingo#27` und `sebivtt/bingo#45`; ändert sich das, kommt vorher ein Issue hierher.
 4. **Eigener Pull Request vor #107,** weil die Lücke schon heute besteht und #107 noch auf `sebivtt/bingo#23` wartet.
+
+## 2026-12-30 Abschnitte: „leer“ heißt „nach dem Bau nichts zu sehen“ (#92)
+
+Geklärt am 21.12.2026 (Kurzform); Protokoll und Szenarien S1–S11 in #92, Kommentare „Protokoll der Klärung (21.12.2026)“ und „Szenarien (21.12.2026)“. **Ergänzt Nr. 3 des Eintrags „Bearbeitungsbereich für die Startseite (#9)“** (05.12.2026); der Rest gilt weiter. Anlass: Ein Abschnitt, dessen Text nur aus einer Trennlinie bestand, ging mit leerer Fläche online.
+
+1. **Der Bau bricht ab, wenn von einem Abschnitt weder Text noch Bild zu sehen wäre.** Maßgeblich ist das fertige HTML, nicht der Rohtext; so sind auch fremde Bilder ohne Beschreibung und Links ohne Linktext abgedeckt. Die Meldung ist dieselbe wie bei leerem Text.
+2. **`/redaktion` fängt beim Speichern nur den Fall „nur Trennlinien“ ab,** mit der vorhandenen Markierung. Nicht gewählt: den ganzen Text schon im Browser übersetzen; das wäre für sehr seltene Fälle zu aufwendig, und der Bau fängt sie.
+3. **`/redaktion` schreibt die Zeilen `title:` und `position:` nur neu, wenn sich der Wert geändert hat;** ein Kommentar dahinter bleibt immer erhalten.
