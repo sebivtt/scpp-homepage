@@ -263,6 +263,8 @@ class NachsehenOhneLsUndStat(HookTestCase):
 
     def test_s4_ls_ohne_geschuetzte_datei(self):
         self.assert_allowed("ls", "ls -la", "ls -a tests", "ls .env.example", "stat .env.example", "ls -la | grep '.env'")
+        # Allgemeine Muster für versteckte Dateien nennen keine `.env`-Datei, auch wenn sie eine treffen könnten.
+        self.assert_allowed("ls .*", "ls -d .*", "git status && ls -d .*", "ls -d .[a-z]*")
 
 
 class Grenzfaelle(HookTestCase):
