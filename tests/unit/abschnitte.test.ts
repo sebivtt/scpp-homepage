@@ -49,6 +49,12 @@ describe('Abschnitte der Startseite aus Textdateien', () => {
     assert.equal(list.at(-2), 'Nächste Fahrt 2028');
   });
 
+  it('eine versteckte Datei „.entwurf.md“ erscheint nicht auf der Startseite (#84, V1)', () => {
+    const { status, output, html } = buildWith({ '.entwurf.md': '---\ntitle: Entwurf\nposition: 5\n---\n\nNoch nicht fertig.\n' });
+    assert.equal(status, 0, output);
+    assert.deepEqual(headings(html), testTitles);
+  });
+
   it('Absätze, Links, fett, kursiv und Aufzählungen wirken; HTML und Skripte im Text nicht (S18)', () => {
     const text = [
       'Erster Absatz mit **fettem Datum** und *kursivem Wort*.',
