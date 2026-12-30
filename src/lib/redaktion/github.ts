@@ -9,9 +9,10 @@
  * (#35) gehören wie die Abschnitte zum Inhalt: Sie werden mitgeladen, mitgespeichert und beim Vergleich mitgezählt.
  * Hat sich der Inhalt von `main` geändert, seit der offene Pull Request seinen Stand bekommen hat, holt das Laden ihn
  * hinein und speichert gleich (#42); was dem Pull Request widerspricht, kommt von `main`, mit Hinweis (#89).
+ * Speichern mehrere fast gleichzeitig zum ersten Mal, bleibt nur der zuerst angelegte Pull Request offen (#80).
  * Seit #43 laufen Laden und Speichern im Programm bei Cloudflare mit dem Zugang der GitHub App
  * (`editor-server.ts`); wer bearbeiten darf, entscheidet dort die Liste, nicht das Schreibrecht im Repo.
- * Warum so: `docs/entscheidungen.md`, Einträge zu #23, #29, #33, #35, #42, #43 und #89.
+ * Warum so: `docs/entscheidungen.md`, Einträge zu #23, #29, #33, #35, #42, #43, #80 und #89.
  */
 import { IMAGE_DIR, isImageFileName } from '../section-images.ts';
 import { SECTIONS_DIR, type ChangePlan, type SectionFileEntry } from './editor.ts';
@@ -36,7 +37,7 @@ export class GitHubError extends Error {
 }
 
 /** Eine Anfrage an die Schnittstelle von GitHub mit einem Zugang (seit #43 der der GitHub App). */
-export type GitHubApi = <T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT', path: string, body?: unknown) => Promise<T>;
+export type GitHubApi = <T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown) => Promise<T>;
 
 /** Wovon der geladene Stand stammt: von `main` oder vom offenen Pull Request des Bearbeitungsbereichs. */
 export interface Base {
@@ -85,7 +86,7 @@ interface PullJson {
 
 /**
  * Baut den Zugang zur Schnittstelle von GitHub; `fetcher` ersetzen nur Tests. Antworten ohne Inhalt (204, z. B. beim
- * Starten eines Ablaufs für #24) ergeben `undefined`.
+ * Starten eines Ablaufs für #24 oder beim Löschen eines Zweigs für #80) ergeben `undefined`.
  */
 export function createApi(token: string, fetcher: typeof fetch = (input, init) => fetch(input, init)): GitHubApi {
   return async <T>(method: string, path: string, body?: unknown) => {
@@ -122,12 +123,17 @@ async function readBlob(api: GitHubApi, sha: string): Promise<string> {
   return decodeBase64((await api<{ content: string }>('GET', `/repos/${REPO}/git/blobs/${sha}`)).content);
 }
 
-/** Der neueste offene Pull Request des Bearbeitungsbereichs, falls es einen gibt. */
-async function openEditorPull(api: GitHubApi): Promise<PullJson | undefined> {
+/** Alle offenen Pull Requests des Bearbeitungsbereichs, der neueste zuerst. */
+async function openEditorPulls(api: GitHubApi): Promise<PullJson[]> {
   const pulls = await api<PullJson[]>('GET', `/repos/${REPO}/pulls?state=open&per_page=100`);
   return pulls
     .filter((pull) => pull.head.ref.startsWith(BRANCH_PREFIX) && pull.head.repo?.full_name === REPO)
-    .sort((a, b) => b.number - a.number)[0];
+    .sort((a, b) => b.number - a.number);
+}
+
+/** Der neueste offene Pull Request des Bearbeitungsbereichs, falls es einen gibt. */
+async function openEditorPull(api: GitHubApi): Promise<PullJson | undefined> {
+  return (await openEditorPulls(api))[0];
 }
 
 /** Kennungen des Ordners mit den Abschnitten und der Datei der Anmeldung (falls es sie gibt) in einem Stand. */
@@ -462,7 +468,8 @@ async function createCommit(api: GitHubApi, parent: string, plan: ChangePlan, lo
 /** Ein abgelehntes Weiterschieben des Zweigs heißt: Jemand war schneller (S15). */
 const isConflict = (error: unknown) => error instanceof GitHubError && error.status === 422;
 
-async function openPull(api: GitHubApi, commitSha: string, login: string): Promise<PullRequestInfo> {
+/** Legt für den Stand `commitSha` einen Zweig und darauf den Pull Request an. */
+async function openPull(api: GitHubApi, commitSha: string, login: string): Promise<PullRequestInfo & { branch: string }> {
   const branch = `${BRANCH_PREFIX}${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}`;
   await api('POST', `/repos/${REPO}/git/refs`, { ref: `refs/heads/${branch}`, sha: commitSha });
   const pull = await api<PullJson>('POST', `/repos/${REPO}/pulls`, {
@@ -475,18 +482,57 @@ async function openPull(api: GitHubApi, commitSha: string, login: string): Promi
       'Ändert nur Texte und Bilder der Startseite (`src/content/sections/`) und die Anmeldung zur Fahrt (`src/content/registration.json`). Sind alle Prüfungen grün, wird er automatisch übernommen und veröffentlicht (#24, #35, `docs/betrieb.md`).',
     ].join('\n'),
   });
-  return { number: pull.number, url: pull.html_url };
+  return { number: pull.number, url: pull.html_url, branch };
 }
 
-/** Speichert die Änderung als neuen Pull Request auf `parent`; ein schon vorhandener Zweig gleichen Namens heißt S15. */
+/**
+ * Schließt den eigenen, gerade angelegten Pull Request, weil `winner` früher da war (#80). Scheitert das Schließen, wirft
+ * es, und beide bleiben offen (S6). Geschlossen wird zuerst, damit niemand unnötig lange auf ihm weiterarbeitet (S5).
+ */
+async function closeLatePull(api: GitHubApi, late: { number: number; branch: string }, winner: number) {
+  await api('PATCH', `/repos/${REPO}/pulls/${late.number}`, { state: 'closed' });
+  const body = `Automatisch geschlossen: Gleichzeitig wurde #${winner} aus dem Bearbeitungsbereich angelegt. Diese Änderung ist nicht übernommen; Hinweis in \`/redaktion\` (#80).`;
+  // Ab hier steht fest, dass die Änderung nicht online geht, und das meldet das Speichern (S15). Fehlt danach nur der
+  // Kommentar oder bleibt der Zweig liegen, wäre eine Fehlermeldung falsch; deshalb werden diese Fehler übergangen.
+  await Promise.allSettled([
+    api('POST', `/repos/${REPO}/issues/${late.number}/comments`, { body }),
+    api('DELETE', `/repos/${REPO}/git/refs/heads/${late.branch}`),
+  ]);
+}
+
+/**
+ * Die Nummer eines offenen Pull Requests des Bearbeitungsbereichs, der vor `number` angelegt wurde, sonst `undefined`
+ * (#80). Antwortet GitHub nicht, wird einmal wiederholt und dann „keiner“ angenommen: Der eigene ist schon angelegt und
+ * geht online, eine Fehlermeldung wäre für alle falsch, die allein speichern (unabhängige Prüfung, Befund 1).
+ */
+async function earlierPull(api: GitHubApi, number: number): Promise<number | undefined> {
+  const pulls = await openEditorPulls(api).catch(() => openEditorPulls(api)).catch(() => []);
+  const oldest = pulls.at(-1)?.number;
+  return oldest !== undefined && oldest < number ? oldest : undefined;
+}
+
+/**
+ * Speichert die Änderung als neuen Pull Request auf `parent`; ein schon vorhandener Zweig gleichen Namens heißt S15.
+ * Hat jemand anderes fast gleichzeitig auch einen angelegt, bleibt nur der mit der kleinsten Nummer; der eigene wird
+ * sonst wieder geschlossen, und es gibt ebenfalls S15 (#80). Nachgesehen wird erst nach dem Anlegen: GitHub vergibt die
+ * Nummern nacheinander, also sieht der Spätere den Früheren; davor bliebe immer eine Lücke.
+ */
 async function saveAsNewPull(api: GitHubApi, parent: string, plan: ChangePlan, login: string): Promise<SaveResult> {
   const commitSha = await createCommit(api, parent, plan, login);
+  let own: Awaited<ReturnType<typeof openPull>>;
   try {
-    return { status: 'saved', pullRequest: await openPull(api, commitSha, login) };
+    own = await openPull(api, commitSha, login);
   } catch (error) {
     if (isConflict(error)) return { status: 'conflict' };
     throw error;
   }
+  // Außerhalb von `try`: Ein 422 beim Schließen heißt nicht „jemand war schneller“, sondern ist ein Fehler (S6).
+  const winner = await earlierPull(api, own.number);
+  if (winner !== undefined) {
+    await closeLatePull(api, own, winner);
+    return { status: 'conflict' };
+  }
+  return { status: 'saved', pullRequest: { number: own.number, url: own.url } };
 }
 
 /**
@@ -513,7 +559,8 @@ async function retryAfterMerge(api: GitHubApi, base: Base, plan: ChangePlan, log
  * Speichert die Änderungen: auf dem offenen Pull Request des Bearbeitungsbereichs oder in einem neuen, auch wenn der
  * vorige vor oder während des Speicherns übernommen wurde (#29). Hat seit dem Laden jemand anderes gespeichert oder
  * Abschnitte geändert, oder wurde der Pull Request ohne Übernahme geschlossen, wird nichts geschrieben und `conflict`
- * gemeldet (S15). `base` kommt aus dem Browser; geschrieben wird trotzdem nur auf Stände und Zweige, die GitHub selbst
+ * gemeldet (S15). Legt jemand fast gleichzeitig den ersten Pull Request an, kann der eigene kurz entstehen und wird
+ * wieder geschlossen, ebenfalls mit `conflict` (#80, `saveAsNewPull`). `base` kommt aus dem Browser; geschrieben wird trotzdem nur auf Stände und Zweige, die GitHub selbst
  * nennt, und nur Inhalte (#43, S4); ein Plan mit anderen Dateien wirft `OutsideSectionsError`.
  */
 export async function saveChanges(api: GitHubApi, base: Base, plan: ChangePlan, login: string): Promise<SaveResult> {

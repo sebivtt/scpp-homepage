@@ -8,6 +8,8 @@
 // Commits können wie bei Git zwei Vorgänger haben; so lässt sich nachstellen, dass der Bearbeitungsbereich den Stand
 // von `main` in den offenen Vorschlag holt (#42). Prüfergebnisse (Check Runs) lassen sich an einen Stand hängen; lesen
 // darf sie nur ein Zugang der App mit dem Recht „Checks: Read-only“ (#60).
+// Pull Requests lassen sich schließen und kommentieren und Zweige löschen, wie es der Bearbeitungsbereich beim
+// gleichzeitigen ersten Speichern tut (#80).
 import { createHash, verify } from 'node:crypto';
 import { REPO } from '../../src/lib/redaktion/github.ts';
 import { TEST_APP_CLIENT_ID, TEST_APP_CLIENT_SECRET, testAppPublicKey } from './test-app-key.ts';
@@ -73,6 +75,8 @@ interface Pull {
   user: string;
   state: 'open' | 'closed';
   merged: boolean;
+  /** Kommentare unter dem Pull Request, ältere zuerst (#80). */
+  comments: string[];
 }
 
 const sha = (text: string) => createHash('sha1').update(text).digest('hex');
@@ -82,7 +86,7 @@ const BINARY = 'binary:';
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': 'authorization, content-type, accept, x-github-api-version',
-  'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS',
+  'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS',
 };
 
 function json(status: number, body: unknown) {
@@ -121,8 +125,13 @@ export function createFakeGitHub(
   const writes: string[] = [];
   /** Was das Programm beim Ausstellen des Zugangs der App verlangt hat (Repos und Rechte, #43). */
   const appTokenRequests: unknown[] = [];
-  /** Läuft vor jeder Anfrage; so lässt sich etwas genau zwischen zwei Schritten des Speicherns einschieben (#29, S2). */
-  let beforeRequest: ((request: string) => void) | undefined;
+  /**
+   * Läuft vor jeder Anfrage; so lässt sich etwas genau zwischen zwei Schritten des Speicherns einschieben (#29, S2), auch
+   * das ganze Speichern einer anderen Person (#80): Die Anfrage wartet, bis es fertig ist.
+   */
+  let beforeRequest: ((request: string) => void | Promise<void>) | undefined;
+  /** Mit welchem Fehler GitHub Anfragen („METHODE pfad“) ablehnt, die auf das Muster passen (#80, S6). */
+  let refusal: { pattern: RegExp; status: number; times: number } | undefined;
 
   function addCommit(files: Map<string, string>, message: string, ...parents: (string | undefined)[]) {
     const known = parents.filter((parent): parent is string => parent !== undefined);
@@ -276,10 +285,26 @@ export function createFakeGitHub(
         user: user.login,
         state: 'open',
         merged: false,
+        comments: [],
       };
       pulls.push(pull);
       return json(201, pullJson(pull));
     }],
+    // Schließen ohne Übernahme, Kommentar und Löschen des Zweigs (#80).
+    ['PATCH', /^\/repos\/[^/]+\/[^/]+\/pulls\/(\d+)$/, (m, body) => {
+      const pull = pulls.find((candidate) => candidate.number === Number(m[1]));
+      if (!pull) return json(404, { message: 'Not Found' });
+      if (body.state === 'closed') pull.state = 'closed';
+      return json(200, pullJson(pull));
+    }],
+    ['POST', /^\/repos\/[^/]+\/[^/]+\/issues\/(\d+)\/comments$/, (m, body) => {
+      const pull = pulls.find((candidate) => candidate.number === Number(m[1]));
+      if (!pull) return json(404, { message: 'Not Found' });
+      pull.comments.push(String(body.body));
+      return json(201, { id: pull.comments.length });
+    }],
+    ['DELETE', /^\/repos\/[^/]+\/[^/]+\/git\/refs\/heads\/(.+)$/, (m) =>
+      refs.delete(m[1]) ? new Response(null, { status: 204, headers: CORS }) : json(422, { message: 'Reference does not exist' })],
   ];
 
   function pullJson(pull: Pull) {
@@ -317,12 +342,21 @@ export function createFakeGitHub(
     return rights.contents || rights.pull_requests ? undefined : refused;
   }
 
+  /** Die Ablehnung, die ein Test mit `refuse` für diese Anfrage bestellt hat; sonst `undefined` (#80). */
+  function refusedByTest(request: string): Response | undefined {
+    if (!refusal || refusal.times <= 0 || !refusal.pattern.test(request)) return undefined;
+    refusal.times -= 1;
+    return json(refusal.status, { message: 'Abgelehnt' });
+  }
+
   /** Beantwortet eine Anfrage an `https://api.github.com` wie GitHub, soweit nachgebaut. */
   async function handle(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     requests.push(`${request.method} ${url.pathname}`);
-    beforeRequest?.(`${request.method} ${url.pathname}`);
+    await beforeRequest?.(`${request.method} ${url.pathname}`);
+    const refused = refusedByTest(`${request.method} ${url.pathname}`);
+    if (refused) return refused;
     // Wie beim echten GitHub: Ohne Header `user-agent` lehnt es jede Anfrage ab. Browser und Node setzen ihn beim
     // Abschicken selbst, das Programm bei Cloudflare nicht (#62); hier kommt die Anfrage ohne diesen Zusatz an.
     if (!request.headers.get('user-agent')) {
@@ -341,7 +375,7 @@ export function createFakeGitHub(
   /** Beantwortet eine Anfrage einer bekannten Person oder der App über die nachgebauten Wege. */
   async function answerFor(request: Request, url: URL, user: { login: string; push: boolean }): Promise<Response> {
     const writing = request.method !== 'GET';
-    const body = writing ? ((await request.json()) as Record<string, unknown>) : {};
+    const body = writing && request.method !== 'DELETE' ? ((await request.json()) as Record<string, unknown>) : {};
     if (writing) writes.push(`${user.login} ${request.method} ${url.pathname}`);
     if (writing && !user.push) return json(404, { message: 'Not Found' });
     for (const [method, pattern, answer] of routes) {
@@ -460,14 +494,20 @@ export function createFakeGitHub(
     changeMain,
     changeBranch,
     /** Setzt, was vor jeder weiteren Anfrage passiert (`undefined`: nichts). */
-    setBeforeRequest: (hook: ((request: string) => void) | undefined) => {
+    setBeforeRequest: (hook: typeof beforeRequest) => {
       beforeRequest = hook;
+    },
+    /** Ab jetzt lehnt GitHub Anfragen, die auf `pattern` passen, mit `status` ab, höchstens `times`-mal (#80, S6). */
+    refuse: (pattern: RegExp, status: number, times = Infinity) => {
+      refusal = { pattern, status, times };
     },
     requests,
     writes,
     appTokenRequests,
     openPulls: () => pulls.filter((pull) => pull.state === 'open').map(pullJson),
     pullBody: (number: number) => pulls.find((pull) => pull.number === number)?.body ?? '',
+    /** Alle Pull Requests, auch geschlossene, mit Zweig, Zustand und Kommentaren (#80). */
+    allPulls: () => pulls.map(({ number, head, state, merged, comments }) => ({ number, head, state, merged, comments: [...comments] })),
     /** Die Nachricht des letzten Schritts (Commit) auf einem Zweig. */
     lastMessage: (branch: string) => commits.get(refs.get(branch) ?? '')?.message ?? '',
     branches: () => [...refs.keys()],
