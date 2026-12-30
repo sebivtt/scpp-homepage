@@ -465,3 +465,10 @@ Geklärt am 30.12.2026; Protokoll und Szenarien S1–S7 in #128, Kommentare „P
 
 1. **Den Link haben** `/anmeldung` bei geschlossener Anmeldung (auch nach dem Anmeldeschluss von selbst), alle Meldungen unter `/anmeldung/…`, `/impressum`, `/datenschutz` und wie bisher die Fehlerseite.
 2. **Das offene Formular und die Seite mit „Anmeldung bestätigen“ haben ihn bewusst nicht:** Er würde wegführen, Eingaben gingen verloren oder die Bestätigung bliebe aus.
+
+## 2026-12-30 Knopf zum Pisten-Bingo (#129)
+
+Geklärt am 30.12.2026; Protokoll und Szenarien S1–S6 in #129, Kommentare „Protokoll der Klärung (30.12.2026)“ und „Szenarien (30.12.2026)“. Anlass: Der Weg zu Bingo war nur ein kleiner Textlink am Seitenende, den man in `/redaktion` auch löschen konnte.
+
+1. **Die Seite setzt den Knopf „Zum Pisten-Bingo“ fest unter den Text des Abschnitts.** In `/redaktion` lässt er sich weder entfernen noch ändern, nur über ein Issue. Nicht gewählt: ein Knopf in jedem Abschnitt; zu viele Knöpfe schwächen die wichtigen.
+2. **Er ist gefüllt wie „Jetzt anmelden“, auch wenn beide auf der Startseite stehen.** Nicht gewählt: nur mit Rand oder wechselnd.
