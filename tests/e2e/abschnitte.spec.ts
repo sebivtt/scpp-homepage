@@ -3,6 +3,7 @@
 // Wortlaut, Überschriften, Zahl und Reihenfolge der echten Abschnitte ändert man unter /redaktion, sie stehen in keinem
 // Test. Geprüft werden nur Regeln, die für jeden Inhalt gelten.
 import { expect, test, type Page } from '@playwright/test';
+import { contrastProblems } from '../support/contrast.ts';
 import { testTitles } from '../support/site-copy.ts';
 
 const sections = (page: Page) => page.getByRole('main').locator('section');
@@ -41,6 +42,24 @@ test('Ein Link in einem Abschnitt öffnet im selben Fenster, „Zurück“ führ
   await expect(page).toHaveURL('/');
 });
 
+const bingoButton = (page: Page) => page.getByRole('region', { name: testTitles.at(-1) }).getByRole('link', { name: 'Zum Pisten-Bingo', exact: true });
+
+// #129, Szenarien vom 30.12.2026. Den Abschnitt findet der Test über die erfundene Überschrift; der Knopf ist fest.
+test('Anna tippt auf den Knopf „Zum Pisten-Bingo“ und landet im selben Fenster bei Bingo, „Zurück“ führt zurück (#129 S1)', async ({ page, context }) => {
+  // Bingo wird nicht wirklich aufgerufen: Der Test soll nicht von einer anderen Seite abhängen.
+  await page.route('https://bingo.scpisteundprosecco.de/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Bingo</title><p>Bingo</p>' }),
+  );
+  await page.goto('/');
+  const button = bingoButton(page);
+  await expect(button).toBeVisible();
+  await button.tap();
+  await expect(page).toHaveURL('https://bingo.scpisteundprosecco.de/');
+  expect(context.pages()).toHaveLength(1);
+  await page.goBack();
+  await expect(page).toHaveURL('/');
+});
+
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`iPhone SE, ${scheme === 'light' ? 'hell' : 'dunkel'}`, () => {
     test.use({ viewport: { width: 320, height: 568 }, colorScheme: scheme });
@@ -54,6 +73,24 @@ for (const scheme of ['light', 'dark'] as const) {
         const box = await section.boundingBox();
         expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= 320).toBe(true);
       }
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+
+    test('Der Knopf „Zum Pisten-Bingo“ ist gefüllt, gut lesbar, groß genug zum Antippen und ragt nicht hinaus (#129 S6)', async ({ page }) => {
+      await page.goto('/');
+      const button = bingoButton(page);
+      await expect(button).toBeVisible();
+      const look = await button.evaluate((element) => ({
+        background: getComputedStyle(element).backgroundColor,
+        link: getComputedStyle(document.querySelector('footer a')!).color,
+      }));
+      expect(look.background).toBe(look.link);
+      const box = (await button.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+      expect(await contrastProblems(page)).toEqual([]);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });
