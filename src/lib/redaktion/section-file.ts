@@ -16,8 +16,21 @@ export interface SectionContent {
 const FRONT_MATTER = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/;
 
 // Wert in Anführungszeichen, dahinter höchstens ein Kommentar. Ein `#` innerhalb der Anführungszeichen gehört zum Wert.
-const SINGLE_QUOTED = /^\s*'((?:[^']|'')*)'(\s+#.*|\s*)$/;
-const DOUBLE_QUOTED = /^\s*("(?:[^"\\]|\\.)*")(\s+#.*|\s*)$/;
+// Vor einem Kommentar zählen in YAML nur Leerzeichen und Tabulator, kein geschütztes Leerzeichen.
+const SINGLE_QUOTED = /^\s*'((?:[^']|'')*)'([ \t]+#.*|\s*)$/;
+const DOUBLE_QUOTED = /^\s*("(?:[^"\\]|\\.)*")([ \t]+#.*|\s*)$/;
+
+/**
+ * Liest einen Wert in doppelten Anführungszeichen. YAML kennt darin seltene Schreibweisen, die JSON nicht kennt (z. B.
+ * `\x20`); so ein Wert bleibt roh stehen, damit eine einzelne Zeile nicht das Laden aller Abschnitte aufhält.
+ */
+function readDoubleQuoted(quoted: string): string {
+  try {
+    return JSON.parse(quoted) as string;
+  } catch {
+    return quoted;
+  }
+}
 
 /**
  * Liest einen YAML-Wert in einer Zeile wie Astro: ohne, mit einfachen oder mit doppelten Anführungszeichen. `comment`
@@ -27,8 +40,8 @@ function readScalar(raw: string): { value: string; comment: string } {
   const single = raw.match(SINGLE_QUOTED);
   if (single) return { value: single[1].replaceAll("''", "'"), comment: single[2].trimEnd() };
   const double = raw.match(DOUBLE_QUOTED);
-  if (double) return { value: JSON.parse(double[1]) as string, comment: double[2].trimEnd() };
-  const comment = raw.match(/\s+#.*$/)?.[0] ?? '';
+  if (double) return { value: readDoubleQuoted(double[1]), comment: double[2].trimEnd() };
+  const comment = raw.match(/[ \t]+#.*$/)?.[0] ?? '';
   return { value: raw.slice(0, raw.length - comment.length).trim(), comment: comment.trimEnd() };
 }
 
