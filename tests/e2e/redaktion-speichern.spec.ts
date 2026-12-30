@@ -7,7 +7,7 @@ import { card, expectTitles, openAs, repoFiles, save, savedFiles, startTitles, t
 import { sectionFile, testPng } from '../support/site-copy.ts';
 
 const WILLKOMMEN = 'src/content/sections/willkommen.md';
-const message = (page: Page) => page.getByRole('status').and(page.locator('#meldung'));
+const message = (page: Page) => page.getByRole('status').and(page.locator('#message'));
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 /** Hält jedes Speichern an, bis `release` aufgerufen wird; so bleibt „Speichere …“ stehen wie bei langsamem Netz. */
