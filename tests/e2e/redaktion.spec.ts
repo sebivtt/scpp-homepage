@@ -241,6 +241,21 @@ test.describe('angemeldet', () => {
     await expect(textField(added)).not.toHaveAttribute('aria-invalid', 'true');
   });
 
+  test('Nur eine Trennlinie als Text zählt wie ein leeres Feld, auch während des Tippens danach (#92, S5)', async ({ page }) => {
+    const fake = createFakeGitHub(repoFiles());
+    await openAs(page, fake, 'token-anna');
+    const field = textField(card(page, 0));
+    await field.fill('---');
+    await save(page);
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByText('Bitte die markierten Felder ausfüllen.')).toBeVisible();
+    expect(fake.openPulls()).toEqual([]);
+    await field.fill('***');
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await field.fill('Treffpunkt am Lift\n\n***');
+    await expect(field).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
   test('Speichert Dirk nach Anna auf dem alten Stand, bekommt er einen Hinweis und muss neu laden (S15)', async ({ browser }) => {
     const fake = createFakeGitHub(repoFiles());
     const anna = await (await browser.newContext()).newPage();

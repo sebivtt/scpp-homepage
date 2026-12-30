@@ -4,12 +4,12 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import { writeSectionFile } from '../../src/lib/redaktion/section-file.ts';
-import { buildCopy, testTitles } from '../support/site-copy.ts';
+import { buildCopy, sectionFile, testPng, testTitles } from '../support/site-copy.ts';
 
 const copies: (() => void)[] = [];
 
 /** Baut eine Kopie der Seite mit den angegebenen Abschnitts-Dateien (`tests/support/site-copy.ts`). */
-function buildWith(files: Record<string, string>) {
+function buildWith(files: Record<string, string | Uint8Array>) {
   const build = buildCopy(files);
   copies.push(build.remove);
   return build;
@@ -138,5 +138,43 @@ describe('Abschnitte der Startseite aus Textdateien', () => {
     const { status, output, html } = buildWith(files);
     assert.equal(status, 0, output);
     assert.deepEqual(headings(html).slice(2, 5), titles);
+  });
+});
+
+// #92, Szenarien vom 21.12.2026: „Leer“ heißt, dass nach dem Bau weder Text noch Bild zu sehen wäre.
+describe('Ein Abschnitt, auf dem nichts zu sehen wäre, geht nicht online (#92)', () => {
+  const rejected = (text: string) => {
+    const { status, output } = buildWith({ 'test.md': sectionFile('Nur Überschrift', 5, text) });
+    assert.notEqual(status, 0, 'Der Bau hätte abbrechen müssen.');
+    assert.match(output, /Der Text fehlt im Abschnitt \S*test\.md\. Bitte unter der Überschrift Text ergänzen\./);
+  };
+  /** Der Abschnitt „Test“ aus dem fertigen HTML, der als erster auf der Seite steht. */
+  const built = (files: Record<string, string | Uint8Array>) => {
+    const { status, output, html } = buildWith(files);
+    assert.equal(status, 0, output);
+    return html.slice(html.indexOf('>Test</h2>'), html.indexOf(`>${testTitles[0]}</h2>`));
+  };
+
+  for (const line of ['***', '---', '___']) {
+    it(`S1: nur die Trennlinie „${line}“ als Text: Der Bau bricht ab und nennt die Datei`, () => rejected(line));
+  }
+
+  it('S2: nur ein Bild von einem fremden Server ohne Beschreibung: Der Bau bricht mit derselben Meldung ab', () => {
+    rejected('![](https://example.org/x.jpg)');
+  });
+
+  it('S2: nur Links ohne Linktext, mit sicherer und mit unsicherer Adresse: Der Bau bricht mit derselben Meldung ab', () => {
+    rejected('[](https://example.org/x.jpg)\n\n[](javascript:alert(1))');
+  });
+
+  it('S3: Trennlinie und darunter Text: Der Bau klappt und zeigt den Text ohne Trennlinie', () => {
+    const section = built({ 'test.md': sectionFile('Test', 5, '***\n\nHallo zusammen') });
+    assert.match(section, /<p>Hallo zusammen<\/p>/);
+    assert.doesNotMatch(section, /<hr/);
+  });
+
+  it('S4: nur ein Bild aus dem Bilder-Ordner: Der Bau klappt und zeigt das Bild', () => {
+    const section = built({ 'test.md': sectionFile('Test', 5, '![](bilder/lift.png)'), 'bilder/lift.png': testPng(160, 90) });
+    assert.match(section, /<img [^>]*src="\/_astro\//);
   });
 });

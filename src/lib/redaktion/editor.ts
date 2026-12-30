@@ -93,11 +93,25 @@ export function addSection(list: EditorSection[]): EditorSection[] {
   return lastIndex < 0 ? [...list, added] : [...list.slice(0, lastIndex), added, ...list.slice(lastIndex)];
 }
 
-/** Alle leeren Überschriften und Texte, in der Reihenfolge auf dem Bildschirm (S13). */
+// Eine Trennlinie in Markdown: mindestens drei gleiche Zeichen `*`, `-` oder `_`, auch mit Leerzeichen dazwischen.
+const ruleLine = /^ {0,3}([*_-])(?:[ \t]*\1){2,}[ \t]*$/;
+
+/**
+ * Ob ein Text nur aus Trennlinien und Leerraum besteht; die Startseite zeigt davon nichts (#92, S5). Seltenere Fälle
+ * ohne sichtbaren Inhalt, z. B. nur ein fremdes Bild ohne Beschreibung, fängt erst der Bau (`orderSections`).
+ */
+function isBlankBody(body: string): boolean {
+  return body
+    .trim()
+    .split('\n')
+    .every((line) => !line.trim() || ruleLine.test(line));
+}
+
+/** Alle leeren Überschriften und Texte, in der Reihenfolge auf dem Bildschirm (S13); ein Text nur aus Trennlinien zählt als leer. */
 export function findMissing(list: EditorSection[]): MissingField[] {
   return list.flatMap((section) =>
     (['title', 'body'] as const)
-      .filter((field) => !section[field].trim())
+      .filter((field) => (field === 'body' ? isBlankBody(section.body) : !section.title.trim()))
       .map((field) => ({ key: section.key, field })),
   );
 }

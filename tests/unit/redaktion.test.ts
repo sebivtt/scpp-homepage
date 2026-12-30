@@ -128,6 +128,22 @@ describe('Abschnitte bearbeiten', () => {
     added.body = 'Text';
     assert.deepEqual(findMissing(list), [{ key: added.key, field: 'title' }]);
   });
+
+  it('nur Trennlinien als Text zählen wie ein leerer Text (#92, S5)', () => {
+    const list = start();
+    for (const body of ['---', '***', '___', ' - - - \n\n*****\n']) {
+      list[0].body = body;
+      assert.deepEqual(findMissing(list), [{ key: list[0].key, field: 'body' }], body);
+    }
+  });
+
+  it('Text mit einer Trennlinie darunter ist ausgefüllt (#92, S6)', () => {
+    const list = start();
+    for (const body of ['Treffpunkt am Lift\n\n***', '--', '**', '- Punkt\n---']) {
+      list[0].body = body;
+      assert.deepEqual(findMissing(list), [], body);
+    }
+  });
 });
 
 describe('Was beim Speichern in die Dateien kommt', () => {
@@ -195,6 +211,62 @@ describe('Was beim Speichern in die Dateien kommt', () => {
     assert.ok(files.includes('src/lib/redaktion/app.ts'));
     const offenders = files.filter((file) => file !== 'src/lib/sections.ts' && literal.test(readFileSync(new URL(file, root), 'utf8')));
     assert.deepEqual(offenders, []);
+  });
+});
+
+// #92, Szenarien vom 21.12.2026.
+describe('Kommentar hinter Überschrift oder Position (#92)', () => {
+  const headFile = (title: string, position = '10') => `---\n# Erklärung\ntitle: ${title}\nposition: ${position}\n---\n\nAlter Text.\n`;
+  const files = (text: string) => [{ id: 'ski', text }, ...testFiles.filter(({ id }) => id !== 'willkommen')];
+  /** Ändert den Abschnitt aus `text` wie in /redaktion und gibt, was danach in seiner Datei steht. */
+  const saved = (text: string, next: Partial<EditorSection>) => {
+    const list = sectionsFromFiles(files(text)).map((section) => (section.id === 'ski' ? { ...section, ...next } : section));
+    return planChanges(list, files(text)).writes.find(({ path }) => path.endsWith('/ski.md'))?.content;
+  };
+
+  it('S7: die Überschrift steht ohne Hochkommas im Bearbeitungsbereich', () => {
+    assert.equal(sectionsFromFiles(files(headFile("'Ski: Club' # Info")))[0].title, 'Ski: Club');
+    assert.equal(parseSectionFile(headFile("'Anna''s #1' # Annas 'Info'")).title, "Anna's #1");
+  });
+
+  it('S8: nur der Text geändert: Die Zeile der Überschrift bleibt Zeichen für Zeichen', () => {
+    const text = headFile("'Ski: Club' # Info");
+    assert.equal(saved(text, { body: 'Neuer Text.' }), text.replace('Alter', 'Neuer'));
+  });
+
+  it('S9: dasselbe mit doppelten Anführungszeichen', () => {
+    const text = headFile('"Ski: Club" # Info');
+    assert.equal(sectionsFromFiles(files(text))[0].title, 'Ski: Club');
+    assert.equal(saved(text, { body: 'Neuer Text.' }), text.replace('Alter', 'Neuer'));
+    assert.equal(parseSectionFile(headFile('"Sag \\"Hallo\\" #1" # Annas "Info"')).title, 'Sag "Hallo" #1');
+  });
+
+  it('S10: Überschrift geändert: Der Kommentar bleibt hinter der neuen', () => {
+    assert.equal(saved(headFile("'Ski: Club' # Info"), { title: 'Ski und Club' }), headFile('Ski und Club # Info'));
+    assert.equal(saved(headFile('Ski # Info'), { title: 'Ski: Rot' }), headFile("'Ski: Rot' # Info"));
+  });
+
+  it('S11: Position mit Kommentar: ohne Verschieben unverändert, nach dem Verschieben mit Kommentar dahinter', () => {
+    const text = headFile('Ski', '10 # vorne');
+    assert.equal(saved(text, { body: 'Neuer Text.' }), text.replace('Alter', 'Neuer'));
+    const list = sectionsFromFiles(files(text));
+    const moved = planChanges(moveSection(list, keyOf(list, 'Ski'), 1), files(text)).writes;
+    assert.equal(moved.find(({ path }) => path.endsWith('/ski.md'))?.content, headFile('Ski', '20 # vorne'));
+  });
+
+  it('seltene Schreibweisen in doppelten Anführungszeichen halten das Laden nicht auf; die Zeile bleibt (Prüfung zu #92, Befund 1)', () => {
+    for (const title of ['"Ski\\x20Club" # Info', '"Ski\\x20Club"']) {
+      const text = headFile(title);
+      assert.equal(sectionsFromFiles(files(text)).length, 3);
+      assert.equal(saved(text, { body: 'Neuer Text.' }), text.replace('Alter', 'Neuer'));
+      assert.equal(saved(text, { title: 'Ski' }), headFile(title.endsWith('Info') ? 'Ski # Info' : 'Ski'));
+    }
+  });
+
+  it('nach einem geschützten Leerzeichen gehört „#“ wie bei Astro zur Überschrift (Prüfung zu #92)', () => {
+    const text = headFile('Ski\u00a0#1');
+    assert.equal(sectionsFromFiles(files(text))[0].title, 'Ski\u00a0#1');
+    assert.equal(saved(text, { title: 'Ski' }), headFile('Ski'));
   });
 });
 
