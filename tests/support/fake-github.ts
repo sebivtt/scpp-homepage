@@ -342,16 +342,21 @@ export function createFakeGitHub(
     return rights.contents || rights.pull_requests ? undefined : refused;
   }
 
+  /** Die Ablehnung, die ein Test mit `refuse` für diese Anfrage bestellt hat; sonst `undefined` (#80). */
+  function refusedByTest(request: string): Response | undefined {
+    if (!refusal || refusal.times <= 0 || !refusal.pattern.test(request)) return undefined;
+    refusal.times -= 1;
+    return json(refusal.status, { message: 'Abgelehnt' });
+  }
+
   /** Beantwortet eine Anfrage an `https://api.github.com` wie GitHub, soweit nachgebaut. */
   async function handle(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     requests.push(`${request.method} ${url.pathname}`);
     await beforeRequest?.(`${request.method} ${url.pathname}`);
-    if (refusal && refusal.times > 0 && refusal.pattern.test(`${request.method} ${url.pathname}`)) {
-      refusal.times -= 1;
-      return json(refusal.status, { message: 'Abgelehnt' });
-    }
+    const refused = refusedByTest(`${request.method} ${url.pathname}`);
+    if (refused) return refused;
     // Wie beim echten GitHub: Ohne Header `user-agent` lehnt es jede Anfrage ab. Browser und Node setzen ihn beim
     // Abschicken selbst, das Programm bei Cloudflare nicht (#62); hier kommt die Anfrage ohne diesen Zusatz an.
     if (!request.headers.get('user-agent')) {

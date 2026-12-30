@@ -501,6 +501,17 @@ async function closeLatePull(api: GitHubApi, late: { number: number; branch: str
 }
 
 /**
+ * Die Nummer eines offenen Pull Requests des Bearbeitungsbereichs, der vor `number` angelegt wurde, sonst `undefined`
+ * (#80). Antwortet GitHub nicht, wird einmal wiederholt und dann „keiner“ angenommen: Der eigene ist schon angelegt und
+ * geht online, eine Fehlermeldung wäre für alle falsch, die allein speichern (unabhängige Prüfung, Befund 1).
+ */
+async function earlierPull(api: GitHubApi, number: number): Promise<number | undefined> {
+  const pulls = await openEditorPulls(api).catch(() => openEditorPulls(api)).catch(() => []);
+  const oldest = pulls.at(-1)?.number;
+  return oldest !== undefined && oldest < number ? oldest : undefined;
+}
+
+/**
  * Speichert die Änderung als neuen Pull Request auf `parent`; ein schon vorhandener Zweig gleichen Namens heißt S15.
  * Hat jemand anderes fast gleichzeitig auch einen angelegt, bleibt nur der mit der kleinsten Nummer; der eigene wird
  * sonst wieder geschlossen, und es gibt ebenfalls S15 (#80). Nachgesehen wird erst nach dem Anlegen: GitHub vergibt die
@@ -516,9 +527,9 @@ async function saveAsNewPull(api: GitHubApi, parent: string, plan: ChangePlan, l
     throw error;
   }
   // Außerhalb von `try`: Ein 422 beim Schließen heißt nicht „jemand war schneller“, sondern ist ein Fehler (S6).
-  const oldest = (await openEditorPulls(api)).at(-1);
-  if (oldest && oldest.number < own.number) {
-    await closeLatePull(api, own, oldest.number);
+  const winner = await earlierPull(api, own.number);
+  if (winner !== undefined) {
+    await closeLatePull(api, own, winner);
     return { status: 'conflict' };
   }
   return { status: 'saved', pullRequest: { number: own.number, url: own.url } };
@@ -548,7 +559,8 @@ async function retryAfterMerge(api: GitHubApi, base: Base, plan: ChangePlan, log
  * Speichert die Änderungen: auf dem offenen Pull Request des Bearbeitungsbereichs oder in einem neuen, auch wenn der
  * vorige vor oder während des Speicherns übernommen wurde (#29). Hat seit dem Laden jemand anderes gespeichert oder
  * Abschnitte geändert, oder wurde der Pull Request ohne Übernahme geschlossen, wird nichts geschrieben und `conflict`
- * gemeldet (S15). `base` kommt aus dem Browser; geschrieben wird trotzdem nur auf Stände und Zweige, die GitHub selbst
+ * gemeldet (S15). Legt jemand fast gleichzeitig den ersten Pull Request an, kann der eigene kurz entstehen und wird
+ * wieder geschlossen, ebenfalls mit `conflict` (#80, `saveAsNewPull`). `base` kommt aus dem Browser; geschrieben wird trotzdem nur auf Stände und Zweige, die GitHub selbst
  * nennt, und nur Inhalte (#43, S4); ein Plan mit anderen Dateien wirft `OutsideSectionsError`.
  */
 export async function saveChanges(api: GitHubApi, base: Base, plan: ChangePlan, login: string): Promise<SaveResult> {
