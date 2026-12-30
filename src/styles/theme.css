@@ -62,16 +62,23 @@ body {
 
 h1,
 h2,
-h3 {
+h3,
+.motto {
   font-family: var(--font-heading);
   font-weight: 500;
   line-height: 1.2;
   margin: var(--space-l) 0 var(--space-s);
 }
 
-h1 {
+h1,
+.motto {
   font-size: 2rem;
   margin-top: 0;
+}
+
+/* Spruch der Startseite (#130): Jeder Satz bleibt zusammen, damit die Zeile nur zwischen den Sätzen umbricht. */
+.motto span {
+  display: inline-block;
 }
 
 h2 {
