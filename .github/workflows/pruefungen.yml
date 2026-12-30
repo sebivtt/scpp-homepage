@@ -53,6 +53,9 @@ jobs:
         run: npm run lint
       - name: Einzeltests
         run: npm test
+      # Sperren für die KI (.claude/hooks/sperren.py, #86); braucht nur das Python, das GitHub mitbringt.
+      - name: Tests der Sperren für die KI
+        run: npm run test:sperren
       # Die Rauchtests bauen eine Testseite mit erfundenen Abschnitten (#41). Ob die echten Abschnitte einen Bau
       # ergeben (Text vorhanden, Bilder da, höchstens drei je Abschnitt), prüft dieser Schritt.
       - name: Bau mit den echten Inhalten

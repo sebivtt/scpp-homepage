@@ -3,6 +3,9 @@
     "deny": [
       "Read(./.env)",
       "Read(./**/.env)",
+      "Read(./.env.*)",
+      "Read(./**/.env.*)",
+      "Read(!.env.example)",
       "Bash(gh pr merge:*)"
     ]
   },

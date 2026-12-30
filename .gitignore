@@ -8,5 +8,6 @@ dist/
 lokal/
 .DS_Store
 playwright-report/
+__pycache__/
 test-results/
 .claude/settings.local.json
