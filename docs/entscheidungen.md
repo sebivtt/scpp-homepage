@@ -429,3 +429,10 @@ Geklärt mit `grill-me` am 29.12.2026, für den neuen Weg der Sicherung am 30.12
 2. **Grundlage ist das „berechtigte Interesse“** (Art. 6 Abs. 1 lit. f DSGVO). Nicht gewählt: „nötig zum Mitspielen“ (lit. b), weil Mitspielen auch ohne Sicherung ginge.
 3. **Unter „Dienste in den USA“ steht die Sicherung bei Cloudflare,** obwohl sie in der EU liegt, damit die Aufzählung vollständig ist. Bei GitHub steht sie nicht: GitHub fragt nur Zeitpunkt und Zustand der letzten Sicherung ab und erfährt nichts über Mitspieler.
 4. **Der Text geht online, bevor die Sicherung mit echten Daten läuft.** Klappt der Weg über Supabase beim Bau doch nicht, wird der Text vorher neu geklärt.
+
+## 2026-12-30 Sperren für die KI: nachsehen nur ohne `ls` und `stat` (#122)
+
+Geklärt am 30.12.2026; Protokoll und Szenarien S1–S4 in #122, Kommentare „Protokoll der Klärung (30.12.2026)“ und „Szenarien (30.12.2026)“. **Ergänzt Nr. 3 des Eintrags zu #86** (Nachsehen, ob eine `.env`-Datei da ist, geht weiter); der Rest gilt weiter. Anlass: Der Hinweis der Sperre empfahl `ls` und `stat`, Claude Code weist beide auf geschützte Dateien aber wegen der Leseregeln in `.claude/settings.json` ab.
+
+1. **Nachsehen bleibt erlaubt, aber nicht mit `ls` und `stat`.** Die Sperre weist beide auf geschützte Dateien selbst ab und nennt dabei die Wege, die gehen; welche das sind, steht nur in `.claude/hooks/sperren.py` (`ENV`). Nicht gewählt: nur den Hinweis ändern; `ls` und `stat` würden dann weiter ohne Hilfe abgewiesen, und die Tests könnten das nicht zeigen.
+2. **Die Leseregeln bleiben, wie sie sind.** Der Schutz vor dem Lesen ist unverändert.

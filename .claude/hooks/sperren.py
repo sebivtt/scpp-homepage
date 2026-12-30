@@ -16,7 +16,8 @@ nicht. Das ist ein Schutz vor Versehen und Gewohnheit, keiner gegen absichtliche
 Geschützt sind `.env` und jede Datei, deren Name mit `.env.` beginnt, außer der Vorlage
 `.env.example`. Für sie gilt eine Erlaubtliste: Ein Befehl, der eine davon als Datei nennt, geht nur
 durch, wenn er nachsieht, ob die Datei da ist, `git check-ignore` aufruft oder sie aus der Vorlage
-anlegt; der Name nur als Text (Commit-Nachricht, `echo`) oder als Suchbegriff von `grep`, `rg` und
+anlegt. `ls` und `stat` gehören nicht dazu: Claude Code weist sie wegen seiner Leseregeln ohnehin ab,
+aber ohne zu sagen, wie es stattdessen geht; das sagt hier der Hinweis (#122). Der Name nur als Text (Commit-Nachricht, `echo`) oder als Suchbegriff von `grep`, `rg` und
 `git log` nennt sie nicht, solange davor nur bekannte Optionen stehen (`_is_text`). Das Lese-Werkzeug von
 Claude Code sperrt `.claude/settings.json` für dieselben Dateien.
 
@@ -45,12 +46,13 @@ SIMPLE = (
 )
 INLINE = "Mit Feldern im Befehl geht es weiter, etwa -f 'labels[]=P2' oder -f query='…'; Texte weiter mit -F body=@datei.md."
 ENV = (
-    "Ohne den Inhalt zu lesen geht es weiter: nachsehen, ob die Datei da ist (ls .env, test -f .env, "
-    "[ -f .env ], stat .env, find . -name .env, git check-ignore .env), oder sie aus der Vorlage anlegen "
+    "Ohne den Inhalt zu lesen geht es weiter: nachsehen, ob die Datei da ist (test -f .env, "
+    "[ -f .env ], find . -name .env), ob Git sie auslässt (git check-ignore .env), oder sie aus der Vorlage anlegen "
     "(cp .env.example .env, auch in einem anderen Ordner). Für .env.local und andere .env.* genauso; "
     ".env.example ist frei lesbar."
 )
 ENV_REASON = ".env oder eine .env.*-Datei lesen"
+ENV_LISTING_REASON = "ls oder stat auf .env oder eine .env.*-Datei; Claude Code weist beide ab wie das Lesen"
 LABEL = "geklärt"
 PROTECTED_BRANCH = "main"
 MENTIONS = re.compile(r"\bgit\b|\bgh\b|\.env")
@@ -534,6 +536,11 @@ def _check_env(words, command, cwd, feeds):
         return
     if min(positions) < 0:
         raise Blocked(ENV_REASON, ENV)
+    if _system_program(command[0]) in ("ls", "stat"):
+        # Ein allgemeines Muster wie `ls .*` nennt keine `.env`-Datei; ohne Weitergabe geht es durch.
+        if feeds or any(".env" in command[index] for index in positions):
+            raise Blocked(ENV_LISTING_REASON, ENV)
+        return
     if not (_is_template_copy(command, positions) or (not feeds and _env_allowed(command, positions))):
         raise Blocked(ENV_REASON, ENV)
 
@@ -564,8 +571,6 @@ FIND_ACTIONS = ("-exec", "-ok", "-delete", "-fprint", "-fls", "-files0-from")
 def _env_allowed(command, positions):
     """Erlaubtliste: Befehle, die eine `.env`-Datei nennen, ohne den Inhalt zu lesen; `positions` sind deren Stellen."""
     program, args = _system_program(command[0]), command[1:]
-    if program in ("ls", "stat"):
-        return True
     if program == "test":
         return _is_existence_test(command, 1, len(command), positions)
     if program in ("[", "[["):

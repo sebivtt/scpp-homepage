@@ -1,11 +1,14 @@
-"""Tests für die Sperren der KI (`.claude/hooks/sperren.py`), je Szenario aus #86 einer.
+"""Tests für die Sperren der KI (`.claude/hooks/sperren.py`), je Szenario aus #86 und #122 einer.
 
-Die Szenarien stehen im Kommentar „Szenarien (21.12.2026)“ in #86. Jeder Befehl wird der Sperre so
+Die Szenarien stehen in den Kommentaren „Szenarien (21.12.2026)“ in #86 (V, E, G) und „Szenarien
+(30.12.2026)“ in #122 (S). Die Tests prüfen nur die Sperre, nicht die Leseregeln, die Claude Code
+danach selbst anwendet; ob ein Weg dort durchgeht, zeigt nur das Ausprobieren in einer Session. Jeder Befehl wird der Sperre so
 übergeben, wie Claude Code es tut: als JSON auf der Standardeingabe. Ausgeführt wird keiner.
 Aufruf: `npm run test:sperren`. Nur Python-Standardbibliothek, wie die Sperre selbst.
 """
 
 import json
+import re
 import subprocess
 import sys
 import unittest
@@ -206,15 +209,62 @@ class Erlaubt(HookTestCase):
 
     def test_e5_nachsehen_ob_die_datei_da_ist(self):
         self.assert_allowed(
-            "ls .env.local",
-            "ls -la .env.*",
             "test -f .env.local",
             "[ -f .env.local ]",
-            "stat .env.local",
             "git check-ignore .env.local",
             "[[ -f .env.local ]] && echo ja",
             "find . -name '.env.local'",
         )
+
+
+class NachsehenOhneLsUndStat(HookTestCase):
+    """#122: Claude Code weist `ls` und `stat` auf `.env`-Dateien ab, also nennt die Sperre andere Wege."""
+
+    def hint(self, command="ls .env.local"):
+        return run_hook(command)[1].partition("Hinweis: ")[2]
+
+    def test_s1_alle_wege_aus_dem_hinweis_gehen_durch(self):
+        ways = [way.strip() for group in re.findall(r"\(([^)]*)\)", self.hint()) for way in group.split(",")]
+        commands = [way for way in ways if ".env" in way]
+        self.assertGreaterEqual(len(commands), 5, "der Hinweis nennt die Wege in Klammern")
+        self.assert_allowed(*commands)
+        self.assert_allowed(*(re.sub(r"\.env(?!\.)", ".env.local", command) for command in commands))
+
+    def test_s2_ls_und_stat_werden_mit_hinweis_abgewiesen(self):
+        commands = (
+            "ls .env",
+            "ls .env.local",
+            "ls -la .env.*",
+            "ls .env*",
+            "ls tests/.env.production",
+            "/bin/ls .env.local",
+            "stat .env",
+            "stat .env.local",
+            "stat -f %z .env.local",
+            "ls README.md .env.local",
+            "ls .env.local 2>/dev/null || echo fehlt",
+        )
+        self.assert_blocked(*commands)
+        for command in commands:
+            with self.subTest(command=command):
+                message = run_hook(command)[1]
+                self.assertIn("Grund: ls oder stat auf", message)
+                self.assertIn("test -f .env", message)
+                self.assertIn("find . -name .env", message)
+
+    def test_s2_hinweis_empfiehlt_ls_und_stat_nicht(self):
+        for command in ("ls .env.local", "cat .env.local"):
+            with self.subTest(command=command):
+                self.assertNotEqual(self.hint(command), "")
+                self.assertNotRegex(self.hint(command), r"\b(ls|stat)\b")
+
+    def test_s3_inhalt_lesen_bleibt_gesperrt(self):
+        self.assert_blocked("cat .env", "cat .env.local", "head -1 .env.local", "test -f .env && cat .env")
+
+    def test_s4_ls_ohne_geschuetzte_datei(self):
+        self.assert_allowed("ls", "ls -la", "ls -a tests", "ls .env.example", "stat .env.example", "ls -la | grep '.env'")
+        # Allgemeine Muster für versteckte Dateien nennen keine `.env`-Datei, auch wenn sie eine treffen könnten.
+        self.assert_allowed("ls .*", "ls -d .*", "git status && ls -d .*", "ls -d .[a-z]*")
 
 
 class Grenzfaelle(HookTestCase):
@@ -308,7 +358,6 @@ class Unveraendert(HookTestCase):
             f"gh api {REPO}/issues/5/comments -F body=@text.md",
             "gh pr checks 5 --watch",
             "gh pr ready 5",
-            "ls .env",
             "test -f .env",
             "cp .env.example .env",
             "cp .env{.example,}",
