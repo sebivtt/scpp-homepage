@@ -34,5 +34,5 @@ export async function expectHomeLinkAtEnd(page: Page) {
   await page.goto(here);
   await homeLink(page).click();
   await expect(page).toHaveURL(`${origin}/`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ski Club Piste&Prosecco');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Ski Club Piste&Prosecco');
 }

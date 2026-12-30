@@ -139,7 +139,8 @@ for (const path of pages) {
   test(`S7: ${path} liest das Logo einmal als „${NAME}“ vor`, async ({ page }) => {
     await page.goto(path);
     const image = `img "${NAME}"`;
-    const expected = path === '/' ? `- ${image}` : `- link "${NAME}":\n  - /url: /\n  - ${image}`;
+    // Auf der Startseite ist das Logo die Hauptüberschrift (#130).
+    const expected = path === '/' ? `- heading "${NAME}" [level=1]:\n  - ${image}` : `- link "${NAME}":\n  - /url: /\n  - ${image}`;
     expect(await page.getByRole('banner').ariaSnapshot()).toBe(`- banner:\n${expected.replace(/^/gm, '  ')}`);
   });
 }
@@ -220,7 +221,7 @@ test.describe('S8: langsames Netz', () => {
       await page.goto(path, { waitUntil: 'domcontentloaded' });
       await page.evaluate(() => document.fonts.ready);
       await expect.poll(() => held).toBeGreaterThan(0);
-      const top = async () => (await page.getByRole('heading', { level: 1 }).boundingBox())!.y;
+      const top = async () => (await page.getByRole('main').locator('> :first-child').boundingBox())!.y;
       const before = await top();
       // Der Text ist schon zu sehen: Auf ein <img> würde WebKit warten, bevor es überhaupt etwas zeichnet.
       expect(await page.evaluate(() => performance.getEntriesByName('first-contentful-paint').length)).toBe(1);

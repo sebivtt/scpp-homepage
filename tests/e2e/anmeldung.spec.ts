@@ -159,7 +159,7 @@ test.describe('offene Anmeldung', () => {
   test('nach dem Anmeldeschluss sind Knopf und Formular von selbst weg (S16)', async ({ page }) => {
     const site = await serveOpenRegistration(page, () => new Date('2100-01-01T00:00:30+01:00'));
     await page.goto(`${site.origin}/`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ski Club Piste&Prosecco');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Ski Club Piste&Prosecco');
     await expect(page.getByRole('link', { name: 'Jetzt anmelden' })).toHaveCount(0);
     await page.goto(`${site.origin}/anmeldung`);
     await expect(page.getByRole('main')).toContainText('Die Anmeldung ist geschlossen.');
@@ -330,7 +330,7 @@ test.describe('geschlossene Anmeldung (wie in den echten Einstellungen)', () => 
 
   test('die Startseite zeigt keinen Knopf „Jetzt anmelden“ (S10)', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ski Club Piste&Prosecco');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Ski Club Piste&Prosecco');
     await expect(page.getByRole('link', { name: 'Jetzt anmelden' })).toHaveCount(0);
   });
 
