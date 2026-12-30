@@ -5,22 +5,26 @@ und übergibt den Befehl als JSON auf der Standardeingabe. Exit 2 weist den Befe
 führt ihn dann nicht aus und zeigt der KI die Meldung. Exit 0 lässt ihn durch.
 
 Abgewiesen wird, was allein Sebastian tut: Pull Request übernehmen, auf `main` oder mit Force
-hochladen, `.env` lesen, das Label `geklärt` setzen, Schutzregeln und Einstellungen eines Repos
-auf GitHub ändern; lesen darf die KI sie. Geprüft wird nach Wirkung, nicht nach Wortlaut:
-Die Befehlskette wird in ihre Teile zerlegt, und je Teil zählt, was Git oder `gh` tatsächlich tun
+hochladen, `.env`-Dateien lesen, das Label `geklärt` setzen, Schutzregeln und Einstellungen eines
+Repos auf GitHub ändern, etwa Variablen, Geheimnisse, Umgebungen und Mitwirkende, oder Abläufe ein-
+und ausschalten (#86). Einstellungen lesen und Abläufe starten darf die KI. Geprüft wird nach
+Wirkung, nicht nach Wortlaut: Die Befehlskette wird in ihre Teile zerlegt, und je Teil zählt, was Git oder `gh` tatsächlich tun
 würden. `git push origin feature/main-menu` geht also durch, `git push origin HEAD:refs/heads/main`
 nicht. Das ist ein Schutz vor Versehen und Gewohnheit, keiner gegen absichtliches Verschleiern
 (Skript, Variable): Solche Befehle kann der Prüfschritt nicht sehen.
 
-Bei `.env` gilt eine Erlaubtliste: Ein Befehl, der `.env` als Datei nennt, geht nur durch,
-wenn er nachsieht, ob die Datei da ist, `git check-ignore` aufruft oder `.env` aus der Vorlage
-anlegt; `.env` nur als Text oder als Suchmuster in Anführungszeichen nennt sie nicht.
+Geschützt sind `.env` und jede Datei, deren Name mit `.env.` beginnt, außer der Vorlage
+`.env.example`. Für sie gilt eine Erlaubtliste: Ein Befehl, der eine davon als Datei nennt, geht nur
+durch, wenn er nachsieht, ob die Datei da ist, `git check-ignore` aufruft oder sie aus der Vorlage
+anlegt; der Name nur als Text oder als Suchbegriff von `grep` nennt sie nicht. Das Lese-Werkzeug von
+Claude Code sperrt `.claude/settings.json` für dieselben Dateien.
 
 Was sich nicht sicher zerlegen lässt (offenes Anführungszeichen, Ziel aus `$(…)` oder Variable,
 Inhalt aus einer Datei) und `git`, `gh` oder `.env` betrifft, wird abgewiesen. Scheitert der
 Prüfschritt selbst, macht `|| exit 2` im Befehl in `.claude/settings.json` daraus eine Abweisung,
 auch bei Fehlern, die Python vor `main()` meldet (Syntaxfehler, fehlende Datei, kein `python3`).
 Nur Python-Standardbibliothek, damit der Prüfschritt ohne eingerichtete Umgebung läuft.
+Tests: `tests/hooks/test_sperren.py`, Aufruf `npm run test:sperren`.
 """
 
 import fnmatch
@@ -41,9 +45,11 @@ SIMPLE = (
 INLINE = "Mit Feldern im Befehl geht es weiter, etwa -f 'labels[]=P2' oder -f query='…'; Texte weiter mit -F body=@datei.md."
 ENV = (
     "Ohne den Inhalt zu lesen geht es weiter: nachsehen, ob die Datei da ist (ls .env, test -f .env, "
-    "[ -f .env ], stat .env, git check-ignore .env), oder .env aus der Vorlage anlegen "
-    "(cp .env.example .env, auch in einem anderen Ordner)."
+    "[ -f .env ], stat .env, git check-ignore .env), oder sie aus der Vorlage anlegen "
+    "(cp .env.example .env, auch in einem anderen Ordner). Für .env.local und andere .env.* genauso; "
+    ".env.example ist frei lesbar."
 )
+ENV_REASON = ".env oder eine .env.*-Datei lesen"
 LABEL = "geklärt"
 PROTECTED_BRANCH = "main"
 MENTIONS = re.compile(r"\bgit\b|\bgh\b|\.env")
@@ -407,29 +413,63 @@ def _normalized(text):
     return unicodedata.normalize("NFC", text).casefold()
 
 
+ENV_TEMPLATE = ".env.example"
+# `.env` oder `.env.<etwas>`. Leerzeichen und `` ` `` beenden den Namen, damit Sätze wie „.env.local
+# ist weg“ nur Text sind; setzt erst die Shell den Rest ein (`.env.$(…)`), zählt er mit.
+ENV_NAME = re.compile(r"\.env(\.[^\s`]+|\.[^\s`]*\$\(.*|\.`.*)?", re.DOTALL)
+# Namen, an denen ein Muster wie `.e*.local` erkannt wird; Muster ab `.env.` sperren immer.
+ENV_EXAMPLES = (".env", ".env.local", ".env.production", ".env.development", ".env.test")
+SEARCH_PROGRAMS = {"grep", "egrep", "fgrep", "rg"}
+SEARCH_FLAGS = re.compile(r"-[nrRiIlLcoHsvwxFEPG]+")
+
+
+def _is_env_name(name):
+    """Ob ein Dateiname geschützt ist: `.env` und alles mit `.env.` am Anfang, außer der Vorlage."""
+    return name != ENV_TEMPLATE and ENV_NAME.fullmatch(name) is not None
+
+
+def _is_search_term(command, index):
+    """Ob das Wort an `index` der Suchbegriff von `grep`, `rg` oder `git grep` ist, also keine Datei.
+
+    Nur in einfachen Formen: direkt nach `-e` oder als erstes Wort nach Optionen ohne eigenen Wert.
+    """
+    start = 1
+    if command and _program(command[0]) == "git":
+        subcommand = _git_subcommand(command)
+        if subcommand is None or command[subcommand] != "grep":
+            return False
+        start = subcommand + 1
+    elif not command or _program(command[0]) not in SEARCH_PROGRAMS:
+        return False
+    before = command[start:index]
+    if before[-1:] == ["-e"]:
+        before = before[:-1]
+    return index >= start and all(SEARCH_FLAGS.fullmatch(word) for word in before)
+
+
 def _check_env(words, command, cwd, feeds):
-    """`.env` als Datei im Befehl ist gesperrt, außer in den Fällen der Erlaubtliste.
+    """Eine geschützte `.env`-Datei im Befehl ist gesperrt, außer in den Fällen der Erlaubtliste.
 
     Geht im Befehl eine Ausgabe an ein anderes Programm (`feeds`), gilt nur noch das Anlegen aus
     der Vorlage: `cp` gibt den Inhalt nie aus, die anderen erlaubten Befehle aber den Namen.
     """
     named = [index for index, word in enumerate(words) if _names_env(word, words, index, cwd)]
-    if not named:
-        return
     offset = len(words) - len(command)
-    positions = {index - offset for index in named}
+    positions = {index - offset for index in named if not _is_search_term(command, index - offset)}
+    if not positions:
+        return
     if min(positions) < 0:
-        raise Blocked(".env lesen", ENV)
+        raise Blocked(ENV_REASON, ENV)
     if not (_is_template_copy(command, positions) or (not feeds and _env_allowed(command, positions))):
-        raise Blocked(".env lesen", ENV)
+        raise Blocked(ENV_REASON, ENV)
 
 
 def _names_env(word, words, index, cwd):
-    """Ob ein Wort die Datei `.env` nennt; `--env-file .env` (uv, Docker) liest sie nur für das Programm."""
+    """Ob ein Wort eine geschützte `.env`-Datei nennt; `--env-file .env` (uv, Docker) liest sie nur für das Programm."""
     if word.startswith("--env-file") or (index and words[index - 1] == "--env-file"):
         return False
     folder, _, name = word.rsplit("=", 1)[-1].rpartition("/")
-    if name == ".env":
+    if _is_env_name(name):
         # Ein Text mit Leerzeichen, etwa eine Commit-Nachricht, nennt die Datei nur, wenn es den
         # Ordner davor gibt; ein Pfad mit Leerzeichen bleibt so gesperrt, ebenso einer, dessen
         # Ordner erst die Shell einsetzt (`$HOME`, `$(…)`).
@@ -438,11 +478,13 @@ def _names_env(word, words, index, cwd):
     # Nur ein Muster außerhalb von Anführungszeichen löst die Shell auf, und eine versteckte
     # Datei trifft es nur, wenn es selbst mit „.“ beginnt.
     pattern = (getattr(word, "pattern", None) or "").rsplit("=", 1)[-1].rsplit("/", 1)[-1]
-    return pattern.startswith(".") and fnmatch.fnmatchcase(".env", pattern)
+    return pattern.startswith(".env.") or (
+        pattern.startswith(".") and any(fnmatch.fnmatchcase(example, pattern) for example in ENV_EXAMPLES)
+    )
 
 
 def _env_allowed(command, positions):
-    """Erlaubtliste: Befehle, die `.env` nennen, ohne den Inhalt zu lesen; `positions` sind die Stellen, die `.env` nennen."""
+    """Erlaubtliste: Befehle, die eine `.env`-Datei nennen, ohne den Inhalt zu lesen; `positions` sind deren Stellen."""
     program, args = _system_program(command[0]), command[1:]
     if program in ("ls", "stat"):
         return True
@@ -469,7 +511,7 @@ def _is_existence_test(command, start, end, positions):
 
 
 def _is_template_copy(command, positions):
-    """`cp .env.example <ordner>/.env` legt `.env` aus der Vorlage an, ohne sie zu lesen."""
+    """`cp .env.example <ordner>/.env` legt `.env` (oder `.env.local` usw.) aus der Vorlage an, ohne sie zu lesen."""
     if _system_program(command[0]) != "cp":
         return False
     paths = [index for index, word in enumerate(command[1:], start=1) if not word.startswith("-")]
@@ -477,8 +519,8 @@ def _is_template_copy(command, positions):
     return (
         all(re.fullmatch(r"-[finpv]+", flag) for flag in flags)
         and len(paths) == 2
-        and command[paths[0]].rsplit("/", 1)[-1] == ".env.example"
-        and command[paths[1]].rsplit("/", 1)[-1] == ".env"
+        and command[paths[0]].rsplit("/", 1)[-1] == ENV_TEMPLATE
+        and _is_env_name(command[paths[1]].rsplit("/", 1)[-1])
         and positions == {paths[1]}
     )
 
@@ -596,15 +638,30 @@ ISSUE_OPTIONS_WITH_VALUE = {
     "--remove-project", "--add-reviewer", "--remove-reviewer", "--recover",
 }
 MERGE_PATH = re.compile(r"(^|/)pulls/[^/]+/merge/?$")
-# Schutzregeln und Einstellungen eines Repos: das Repo selbst (Sichtbarkeit, Name, Archiv,
-# Löschen), Rulesets, Zweigschutz, Einstellungen der Prüfabläufe und Begrenzung auf Mitwirkende.
-# Für jedes Repo, auch über `repositories/<nummer>`, den zweiten Weg der API zu einem Repo.
+# Methoden, die nur lesen; alles andere ändert etwas.
+READ_METHODS = {"GET", "HEAD"}
+# Einstellungen eines Repos auf GitHub (#86). Abläufe zu starten (`dispatches`, `rerun`) gehört nicht dazu.
+SETTINGS = (
+    r"rulesets", r"branches/.+/protection", r"interaction-limits", r"collaborators", r"invitations",
+    r"(actions|dependabot|codespaces)/secrets", r"actions/(variables|permissions|oidc|runners)", r"environments",
+    r"actions/workflows/[^/]+/(enable|disable)", r"hooks", r"keys", r"pages", r"transfer", r"topics", r"autolinks",
+    r"properties", r"vulnerability-alerts", r"automated-security-fixes", r"private-vulnerability-reporting",
+    r"immutable-releases", r"code-scanning/default-setup",
+)
+# Dazu das Repo selbst (Sichtbarkeit, Name, Archiv, Löschen). Für jedes Repo, auch über
+# `repositories/<nummer>`, den zweiten Weg der API zu einem Repo, und mit `$R` statt `<owner>/<repo>`.
 SETTINGS_PATH = re.compile(
-    r"^(api/v3/)?(repos/[^/]+/[^/]+|repositories/[^/]+)"
-    r"(/(rulesets|branches/.+/protection|actions/permissions|interaction-limits)(/.*)?)?/?$",
+    r"^(api/v3/)?(repos/[^/]+/[^/]+|repos/\$[^/]+|repositories/[^/]+)(/(" + "|".join(SETTINGS) + r")(/.*)?)?/?$",
     re.IGNORECASE,
 )
-REPO_COMMANDS = {"edit", "rename", "archive", "unarchive", "delete"}
+# Eigene `gh`-Befehle, die Einstellungen ändern, mit ihren Zweitnamen (`remove`).
+SETTINGS_COMMANDS = {
+    "repo": {"edit", "rename", "archive", "unarchive", "delete"},
+    "variable": {"set", "delete", "remove"},
+    "secret": {"set", "delete", "remove"},
+    "workflow": {"enable", "disable"},
+}
+REPO_SUBCOMMANDS = {"deploy-key": {"add", "delete"}, "autolink": {"create", "new", "delete"}}
 # Ziele, bei denen ein Inhalt aus `--input` Labels setzen, übernehmen oder GraphQL schreiben könnte.
 INPUT_PATH = re.compile(r"^graphql$|(^|/)(issues|pulls|labels)(/|$)")
 MUTATION = re.compile(r"\bmutation\b", re.IGNORECASE)
@@ -626,13 +683,16 @@ def _positionals(args):
 
 def _check_gh(words):
     args = words[1:]
-    command = _positionals(args)[:2]
+    positionals = _positionals(args)
+    command, following = positionals[:2], positionals[2:3]
     if command[:1] == ["api"]:
         _check_api(args[args.index("api") + 1 :])
     elif command == ["pr", "merge"]:
         raise Blocked("gh pr merge")
-    elif command[:1] == ["repo"] and command[1:] and command[1] in REPO_COMMANDS:
-        raise Blocked(f"Einstellungen des Repos ändern (gh repo {command[1]})")
+    elif len(command) == 2 and command[1] in SETTINGS_COMMANDS.get(command[0], ()):
+        raise Blocked(f"Einstellungen des Repos ändern (gh {' '.join(command)})")
+    elif command[:1] == ["repo"] and following and following[0] in REPO_SUBCOMMANDS.get(command[1], ()):
+        raise Blocked(f"Einstellungen des Repos ändern (gh {' '.join(command + following)})")
     elif len(command) == 2 and command[0] in ("issue", "pr") and command[1] in ("create", "new", "edit"):
         _check_label_options(args)
 
@@ -669,9 +729,9 @@ def _check_api(args):
     path = re.split(r"[?#]", path, maxsplit=1)[0]
     # Wie bei gh: ohne -X wird die Anfrage mit Feldern oder --input zum POST, sonst GET.
     effective = (method or ("POST" if fields or inputs else "GET")).upper()
-    if SETTINGS_PATH.search(path) and effective != "GET":
+    if SETTINGS_PATH.search(path) and effective not in READ_METHODS:
         raise Blocked(f"Schutzregeln oder Einstellungen des Repos ändern ({effective} {path})")
-    if MERGE_PATH.search(path) and (method or "").upper() != "GET":
+    if MERGE_PATH.search(path) and effective not in READ_METHODS:
         raise Blocked("Pull Request über gh api übernehmen")
     for name, value, from_file in fields:
         query = path == "graphql" and name == "query"

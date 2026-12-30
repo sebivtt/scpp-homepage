@@ -49,5 +49,6 @@ Lokal fehlt das Programm bei Cloudflare: Das Formular unter `/anmeldung` lässt 
 
 - `npm run check`, `npm run lint`: Typprüfung und Linter
 - `npm test`: alle Einzeltests unter `tests/unit/`
+- `npm run test:sperren`: Tests der Sperren für die KI (`.claude/hooks/sperren.py`); braucht `python3`
 - `npx playwright install webkit`, dann `npm run test:e2e`: Rauchtests mit WebKit in iPhone-Größe, auf einer Testseite mit erfundenen Abschnitten (#41)
 - `npm run build`: Bau mit den echten Abschnitten; zeigt, ob sie sich bauen lassen
