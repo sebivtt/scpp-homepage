@@ -371,3 +371,12 @@ Geklärt mit `grill-me` am 29.12.2026; Protokoll und Szenarien S1–S9 in #17, K
 3. **Verkleinert wurde nur durch Runden der Koordinaten auf eine Nachkommastelle** (gepackt 43 KB → knapp 20 KB); im Bildvergleich bei doppelter Größe ohne messbaren Unterschied. Ganze Zahlen wären noch kleiner, machen die Kanten aber sichtbar stufig. Leicht wellige Kanten bei starker Vergrößerung stammen aus der Vorlage, die aus einem PNG berechnet ist; ein Original aus Canva kann die Datei später ersetzen.
 4. **Das Symbol im Browser-Tab ist ein eigens vereinfachter Berg** (`public/favicon.svg`) ohne Fläche dahinter. Es trägt seine zwei Farben als feste Werte; ein Test vergleicht sie mit `src/styles/theme.css`. Nicht jeder Browser schaltet die Farbe um; das ist hingenommen (S9).
 5. **Beim Drucken steht statt des Logos der Vereinsname** (Sebastian, 29.12.2026, nach Befund 1 der unabhängigen Prüfung). Safari druckt Schablonen als vollen blauen Kasten. Nicht gewählt: das Logo als Bild erst beim Drucken laden (fehlte in Safari bei einem von zwei Versuchen) oder schon mit der Seite (Safari lädt es dann doppelt, 39 statt 20 KB). Ein `<img>` im HTML scheidet aus, weil Safari damit nichts anzeigt, bis das Logo da ist.
+
+## 2026-12-30 Datenschutz: gelöschtes Konto eines Erstellers in Bingo (#111)
+
+Geklärt mit `grill-me` am 30.12.2026 (Kurzform); Protokoll und Szenarien in #111, Kommentare „Protokoll der Klärung (30.12.2026)“ und „Szenarien (30.12.2026)“. Anlass: Die Erklärung sagte, Spielstände blieben, bis man selbst um Löschung bittet; mit dem Konto eines Erstellers verschwinden in Bingo aber auch seine Spiele samt den Spielständen aller Mitspieler. Der Wortlaut steht nur in `src/pages/datenschutz.astro`.
+
+1. **Die Ausnahme steht direkt hinter dem Satz, den sie einschränkt,** und nennt laufende wie beendete Spiele. Nicht gewählt: eine kürzere Fassung ohne diesen Zusatz.
+2. **Auch Fotos und Videos der Mitspieler werden mit gelöscht,** weil ohne das Spiel niemand mehr an sie herankommt. Gebaut sind sie noch nicht; die Vorgabe steht als Kommentar in `sebivtt/bingo#9` und `sebivtt/bingo#10`.
+3. **Beschrieben ist, wie Bingo heute löscht.** Ob es Spiele künftig behält, klären `sebivtt/bingo#27` und `sebivtt/bingo#45`; ändert sich das, kommt vorher ein Issue hierher.
+4. **Eigener Pull Request vor #107,** weil die Lücke schon heute besteht und #107 noch auf `sebivtt/bingo#23` wartet.
