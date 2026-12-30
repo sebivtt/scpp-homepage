@@ -142,6 +142,18 @@ describe('Nur ersetzen, was sich widerspricht (#89)', () => {
   });
 });
 
+// #92, Akzeptanzkriterium 4 („Gilt auch beim Zusammenführen von Vorschlägen“).
+describe('Kommentar hinter der Überschrift beim Zusammenführen (#92)', () => {
+  it('Anna hat nur den Text geändert, Ben die Position: Die Zeile der Überschrift von der Seite bleibt Zeichen für Zeichen', async () => {
+    const { saved, notices } = await openAfter((list) => change(list, 'Willkommen', { body: 'Annas Text.' }), {
+      id: 'willkommen',
+      content: sectionFile("'Willkommen' # Info", 15, 'Alter Text.'),
+    });
+    assert.equal(saved[PATH('willkommen')], sectionFile("'Willkommen' # Info", 15, 'Annas Text.'));
+    assert.equal(notices.length, 0);
+  });
+});
+
 describe('Wortlaut, wenn mehrere Angaben ersetzt wurden (#89, Nr. 3)', () => {
   const start = '„Termine“ wurde inzwischen auf der Seite geändert.';
   const notice = (replaced: ProposalNotice['replaced'], copy?: string): ProposalNotice => ({ kind: 'section', id: 'termine', title: 'Termine', replaced, copy });
