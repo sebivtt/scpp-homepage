@@ -423,7 +423,7 @@ Geklärt am 21.12.2026; Protokoll und Szenarien V1–V6, E1–E5 und G1–G4 in 
 
 ## 2026-12-30 Datenschutz: nächtliche Sicherung von Bingo (#107)
 
-Geklärt mit `grill-me` am 29.12.2026, für den neuen Weg der Sicherung am 30.12.2026; Protokolle und Szenarien in #107, es gelten die Kommentare „Szenarien (30.12.2026)“ und „Protokoll der Klärung (30.12.2026), neuer Weg der Sicherung“. Anlass: `sebivtt/bingo#23`. Der Wortlaut steht nur in `src/pages/datenschutz.astro`.
+Geklärt mit `grill-me` am 29.12.2026, für den neuen Weg der Sicherung am 30.12.2026; Protokolle und Szenarien in #107, es gelten die Kommentare „Szenarien (30.12.2026)“ und „Protokoll der Klärung (30.12.2026), neuer Weg der Sicherung“, das Protokoll vom 29.12.2026 weiter, soweit das neue nichts anderes sagt. Anlass: `sebivtt/bingo#23`. Der Wortlaut steht nur in `src/pages/datenschutz.astro`.
 
 1. **Die Sicherung hat einen eigenen Punkt im Abschnitt „Bingo“ und nennt den ganzen Weg:** Sie entsteht bei Supabase in Frankfurt und liegt danach bei Cloudflare in der EU. Nicht gewählt: nur der Speicherort.
 2. **Grundlage ist das „berechtigte Interesse“** (Art. 6 Abs. 1 lit. f DSGVO). Nicht gewählt: „nötig zum Mitspielen“ (lit. b), weil Mitspielen auch ohne Sicherung ginge.
