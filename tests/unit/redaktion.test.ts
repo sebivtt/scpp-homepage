@@ -253,6 +253,21 @@ describe('Kommentar hinter Überschrift oder Position (#92)', () => {
     const moved = planChanges(moveSection(list, keyOf(list, 'Ski'), 1), files(text)).writes;
     assert.equal(moved.find(({ path }) => path.endsWith('/ski.md'))?.content, headFile('Ski', '20 # vorne'));
   });
+
+  it('seltene Schreibweisen in doppelten Anführungszeichen halten das Laden nicht auf; die Zeile bleibt (Prüfung zu #92, Befund 1)', () => {
+    for (const title of ['"Ski\\x20Club" # Info', '"Ski\\x20Club"']) {
+      const text = headFile(title);
+      assert.equal(sectionsFromFiles(files(text)).length, 3);
+      assert.equal(saved(text, { body: 'Neuer Text.' }), text.replace('Alter', 'Neuer'));
+      assert.equal(saved(text, { title: 'Ski' }), headFile(title.endsWith('Info') ? 'Ski # Info' : 'Ski'));
+    }
+  });
+
+  it('nach einem geschützten Leerzeichen gehört „#“ wie bei Astro zur Überschrift (Prüfung zu #92)', () => {
+    const text = headFile('Ski\u00a0#1');
+    assert.equal(sectionsFromFiles(files(text))[0].title, 'Ski\u00a0#1');
+    assert.equal(saved(text, { title: 'Ski' }), headFile('Ski'));
+  });
 });
 
 describe('Anmelden und Speichern über GitHub', () => {
