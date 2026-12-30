@@ -16,7 +16,8 @@ nicht. Das ist ein Schutz vor Versehen und Gewohnheit, keiner gegen absichtliche
 Geschützt sind `.env` und jede Datei, deren Name mit `.env.` beginnt, außer der Vorlage
 `.env.example`. Für sie gilt eine Erlaubtliste: Ein Befehl, der eine davon als Datei nennt, geht nur
 durch, wenn er nachsieht, ob die Datei da ist, `git check-ignore` aufruft oder sie aus der Vorlage
-anlegt; der Name nur als Text oder als Suchbegriff von `grep` nennt sie nicht. Das Lese-Werkzeug von
+anlegt; der Name nur als Text (Commit-Nachricht, `echo`) oder als Suchbegriff von `grep`, `rg` und
+`git log` nennt sie nicht, solange davor nur bekannte Optionen stehen (`_is_text`). Das Lese-Werkzeug von
 Claude Code sperrt `.claude/settings.json` für dieselben Dateien.
 
 Was sich nicht sicher zerlegen lässt (offenes Anführungszeichen, Ziel aus `$(…)` oder Variable,
@@ -45,7 +46,7 @@ SIMPLE = (
 INLINE = "Mit Feldern im Befehl geht es weiter, etwa -f 'labels[]=P2' oder -f query='…'; Texte weiter mit -F body=@datei.md."
 ENV = (
     "Ohne den Inhalt zu lesen geht es weiter: nachsehen, ob die Datei da ist (ls .env, test -f .env, "
-    "[ -f .env ], stat .env, git check-ignore .env), oder sie aus der Vorlage anlegen "
+    "[ -f .env ], stat .env, find . -name .env, git check-ignore .env), oder sie aus der Vorlage anlegen "
     "(cp .env.example .env, auch in einem anderen Ordner). Für .env.local und andere .env.* genauso; "
     ".env.example ist frei lesbar."
 )
@@ -85,10 +86,12 @@ class Word(str):
 
     `pattern` ist das Muster, das die Shell daraus zu Dateinamen auflöst, oder None, wenn kein
     `*`, `?` oder `[` außerhalb von Anführungszeichen steht; Zeichen in Anführungszeichen stehen
-    darin als `[*]`, `[?]`, `[[]`, wie fnmatch sie wörtlich liest.
+    darin als `[*]`, `[?]`, `[[]`, wie fnmatch sie wörtlich liest. `braces` heißt: Ein `{` steht
+    außerhalb von Anführungszeichen, die Shell löst `a{b,c}` also zu mehreren Wörtern auf.
     """
 
     pattern = None
+    braces = False
 
 
 class _Lexer:
@@ -114,6 +117,7 @@ class _Lexer:
         self.word = None
         self.glob = ""
         self.has_glob = False
+        self.has_brace = False
         self.heredocs = []
         self.nested_segments = []
         self.redirect_segments = []
@@ -138,15 +142,18 @@ class _Lexer:
             chars = re.sub(r"([*?[])", r"[\1]", chars)
         elif any(char in GLOB for char in chars):
             self.has_glob = True
+        if not quoted and "{" in chars:
+            self.has_brace = True
         self.glob += chars
 
     def _drop_word(self):
-        self.word, self.glob, self.has_glob = None, "", False
+        self.word, self.glob, self.has_glob, self.has_brace = None, "", False, False
 
     def _end_word(self):
         if self.word is not None:
             word = Word(self.word)
             word.pattern = self.glob if self.has_glob else None
+            word.braces = self.has_brace
             if self.redirect_target:
                 self.redirect_segments.append(["<umleitung>", word])
             else:
@@ -364,12 +371,36 @@ def check(command, cwd, feeds=False):
         cwd = _check_segment(words, cwd, feeds or own_feeds)
 
 
+BRACES = re.compile(r"(?<!\$)\{([^{}]*,[^{}]*)\}")
+BRACES_LIMIT = 256
+
+
+def _expand_braces(word):
+    """Löst `.env{,.local}` wie die Shell zu mehreren Wörtern auf; Wörter ohne solche Klammern bleiben, wie sie sind."""
+    if not getattr(word, "braces", False) or not BRACES.search(word):
+        return [word]
+    done, todo = [], [str(word)]
+    while todo:
+        text = todo.pop(0)
+        match = BRACES.search(text)
+        if match:
+            todo += [text[: match.start()] + part + text[match.end() :] for part in match.group(1).split(",")]
+        else:
+            part = Word(text)
+            part.pattern = text if any(char in GLOB for char in text) else None
+            done.append(part)
+        if len(done) + len(todo) > BRACES_LIMIT:
+            raise Blocked("zu viele Möglichkeiten in geschweiften Klammern, nicht prüfbar", SIMPLE)
+    return done
+
+
 def _program(word):
     return word.rsplit("/", 1)[-1]
 
 
 def _check_segment(words, cwd, feeds):
     """Prüft einen Teil der Befehlskette; gibt das Arbeitsverzeichnis für die folgenden Teile zurück."""
+    words = [part for word in words for part in _expand_braces(word)]
     command = _strip_prefixes(words)
     _check_env(words, command, cwd, feeds)
     if not command:
@@ -420,7 +451,17 @@ ENV_NAME = re.compile(r"\.env(\.[^\s`]+|\.[^\s`]*\$\(.*|\.`.*)?", re.DOTALL)
 # Namen, an denen ein Muster wie `.e*.local` erkannt wird; Muster ab `.env.` sperren immer.
 ENV_EXAMPLES = (".env", ".env.local", ".env.production", ".env.development", ".env.test")
 SEARCH_PROGRAMS = {"grep", "egrep", "fgrep", "rg"}
-SEARCH_FLAGS = re.compile(r"-[nrRiIlLcoHsvwxFEPG]+")
+# Optionen vor dem Suchbegriff, die ihn nicht verschieben: ohne Wert, mit angehängtem oder mit eigenem Wert.
+# Alles andere, etwa `-f` und `--file` (Suchbegriffe aus einer Datei), gilt als unklar und bleibt gesperrt.
+SEARCH_FLAGS = re.compile(
+    r"-[nrRiIlLcoHsvwxFEPG]+([ABCm][0-9]+)?|-[ABCm]?[0-9]+|--(hidden|no-ignore|recursive|ignore-case|line-number|fixed-strings|"
+    r"files-with-matches|word-regexp)|--(include|exclude|exclude-dir|glob|type|color|context|max-count)=.*",
+    re.DOTALL,
+)
+SEARCH_FLAGS_WITH_VALUE = {"-A", "-B", "-C", "-m", "-t", "-g", "--glob", "--type"}
+FILTER_FLAGS = re.compile(r"-[rcesnSCMaj]+")
+GH_TEXT_OPTIONS = {"-S", "--search", "-q", "--jq"}
+GIT_LOG_TEXT_OPTIONS = {"-S", "-G", "--grep"}
 
 
 def _is_env_name(name):
@@ -428,23 +469,56 @@ def _is_env_name(name):
     return name != ENV_TEMPLATE and ENV_NAME.fullmatch(name) is not None
 
 
-def _is_search_term(command, index):
-    """Ob das Wort an `index` der Suchbegriff von `grep`, `rg` oder `git grep` ist, also keine Datei.
-
-    Nur in einfachen Formen: direkt nach `-e` oder als erstes Wort nach Optionen ohne eigenen Wert.
-    """
-    start = 1
-    if command and _program(command[0]) == "git":
+def _is_text(command, index, feeds):
+    """Ob das Wort an `index` nur Text ist, etwa ein Suchbegriff oder ein Filter, und keine Datei."""
+    if index < 1 or getattr(command[index], "pattern", None):
+        return False  # Muster ohne Anführungszeichen ersetzt die Shell durch Dateinamen
+    program = _program(command[0])
+    if program == "echo":
+        return not feeds
+    if program == "gh":
+        return _is_option_value(command, index, GH_TEXT_OPTIONS)
+    if program in ("jq", "yq"):
+        # `yq datei` ohne Filter liest die Datei, deshalb muss bei yq noch etwas folgen.
+        flags = all(FILTER_FLAGS.fullmatch(word) for word in command[1:index])
+        return flags and (program == "jq" or index < len(command) - 1)
+    if program == "git":
         subcommand = _git_subcommand(command)
-        if subcommand is None or command[subcommand] != "grep":
+        name = command[subcommand] if subcommand is not None and subcommand < index else None
+        if name == "log":
+            return _is_option_value(command, index, GIT_LOG_TEXT_OPTIONS)
+        return name == "grep" and _is_search_term(command, subcommand + 1, index)
+    return program in SEARCH_PROGRAMS and _is_search_term(command, 1, index)
+
+
+def _is_option_value(command, index, options):
+    """Ob das Wort der Wert einer dieser Optionen ist, als eigenes Wort oder als `--option=wert`."""
+    name, equals, _ = command[index].partition("=")
+    return command[index - 1] in options or (bool(equals) and name in options)
+
+
+def _is_search_term(command, start, index):
+    """Ob das Wort der Suchbegriff von `grep`, `rg` oder `git grep` ist; `start` ist die erste Stelle nach dem Befehl.
+
+    Suchbegriff ist der Wert von `-e`, sonst das erste Wort, das keine Option ist; alles danach sind Dateien.
+    """
+    position, explicit = start, False
+    while position < index:
+        word = command[position]
+        if word == "-e":
+            explicit = True
+            if position + 1 == index:
+                return True
+            position += 2
+        elif word == "--":
+            return not explicit and position + 1 == index
+        elif word in SEARCH_FLAGS_WITH_VALUE:
+            position += 2
+        elif SEARCH_FLAGS.fullmatch(word):
+            position += 1
+        else:
             return False
-        start = subcommand + 1
-    elif not command or _program(command[0]) not in SEARCH_PROGRAMS:
-        return False
-    before = command[start:index]
-    if before[-1:] == ["-e"]:
-        before = before[:-1]
-    return index >= start and all(SEARCH_FLAGS.fullmatch(word) for word in before)
+    return position == index and not explicit and not command[index].startswith("-")
 
 
 def _check_env(words, command, cwd, feeds):
@@ -455,7 +529,7 @@ def _check_env(words, command, cwd, feeds):
     """
     named = [index for index, word in enumerate(words) if _names_env(word, words, index, cwd)]
     offset = len(words) - len(command)
-    positions = {index - offset for index in named if not _is_search_term(command, index - offset)}
+    positions = {index - offset for index in named if not _is_text(command, index - offset, feeds)}
     if not positions:
         return
     if min(positions) < 0:
@@ -483,6 +557,10 @@ def _names_env(word, words, index, cwd):
     )
 
 
+# Was `find` mit den Treffern tut, statt sie nur zu nennen, und Listen aus einer Datei.
+FIND_ACTIONS = ("-exec", "-ok", "-delete", "-fprint", "-fls", "-files0-from")
+
+
 def _env_allowed(command, positions):
     """Erlaubtliste: Befehle, die eine `.env`-Datei nennen, ohne den Inhalt zu lesen; `positions` sind deren Stellen."""
     program, args = _system_program(command[0]), command[1:]
@@ -490,8 +568,10 @@ def _env_allowed(command, positions):
         return True
     if program == "test":
         return _is_existence_test(command, 1, len(command), positions)
-    if program == "[":
-        return args[-1:] == ["]"] and _is_existence_test(command, 1, len(command) - 1, positions)
+    if program in ("[", "[["):
+        return args[-1:] == ["]" * len(program)] and _is_existence_test(command, 1, len(command) - 1, positions)
+    if program == "find":
+        return not any(word.startswith(FIND_ACTIONS) for word in args)
     if program == "git":
         subcommand = _git_subcommand(command)
         return subcommand is not None and command[subcommand] == "check-ignore" and min(positions) > subcommand
@@ -643,10 +723,11 @@ READ_METHODS = {"GET", "HEAD"}
 # Einstellungen eines Repos auf GitHub (#86). Abläufe zu starten (`dispatches`, `rerun`) gehört nicht dazu.
 SETTINGS = (
     r"rulesets", r"branches/.+/protection", r"interaction-limits", r"collaborators", r"invitations",
-    r"(actions|dependabot|codespaces)/secrets", r"actions/(variables|permissions|oidc|runners)", r"environments",
+    r"(actions|dependabot|codespaces|agents)/(secrets|variables)", r"actions/(permissions|oidc|runners)", r"environments",
     r"actions/workflows/[^/]+/(enable|disable)", r"hooks", r"keys", r"pages", r"transfer", r"topics", r"autolinks",
     r"properties", r"vulnerability-alerts", r"automated-security-fixes", r"private-vulnerability-reporting",
-    r"immutable-releases", r"code-scanning/default-setup",
+    r"immutable-releases", r"code-scanning/default-setup", r"lfs", r"check-suites/preferences", r"tags/protection",
+    r"branches/.+/rename",
 )
 # Dazu das Repo selbst (Sichtbarkeit, Name, Archiv, Löschen). Für jedes Repo, auch über
 # `repositories/<nummer>`, den zweiten Weg der API zu einem Repo, und mit `$R` statt `<owner>/<repo>`.

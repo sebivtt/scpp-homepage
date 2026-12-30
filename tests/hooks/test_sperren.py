@@ -246,6 +246,7 @@ class Grenzfaelle(HookTestCase):
             "grep -rn --include='*.md' '.env.local' docs",
             "grep -rn --exclude-dir=node_modules '.env.local' .",
             "grep -A 3 '.env.local' docs/betrieb.md",
+            "grep -nA3 '.env.local' docs/betrieb.md",
             "grep -rn -- '.env.local' docs",
             "grep -e foo -e '.env.local' docs/betrieb.md",
             "rg -n --hidden '.env.local'",
