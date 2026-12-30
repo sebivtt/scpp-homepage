@@ -402,3 +402,11 @@ Geklärt am 21.12.2026; Protokoll und Szenarien S1–S7 in #80, Kommentare „Pr
 Geklärt am 21.12.2026; Protokoll und Szenario V1 in #84, Kommentare „Protokoll der Klärung (21.12.2026)“ und „Szenarien (21.12.2026)“. **Ergänzt Nr. 1 des Eintrags zur automatischen Übernahme (#24)**; der Rest gilt weiter. Anlass: Welche Datei ein Abschnitt ist, stand beim Laden und beim Speichern in zwei verschiedenen Fassungen.
 
 1. **Beim Laden, Speichern, Zusammenführen und automatischen Übernehmen gilt dieselbe Regel** (`isSectionPath`, jetzt in `src/lib/redaktion/editor.ts` statt in `github.ts`). Eine Datei, deren Name mit einem Punkt beginnt, zeigt `/redaktion` deshalb nicht mehr an. Auf der Startseite fehlte sie schon immer, und speichern ließ sie sich nie.
+
+## 2026-12-30 Zweigschutz verlangt alle Prüfungen über einen Sammeljob (#85)
+
+Geklärt am 21.12.2026; Protokoll und Szenarien S1–S7 in #85, Kommentare „Protokoll der Klärung (21.12.2026)“ und „Szenarien (21.12.2026)“. **Ergänzt Nr. 2 des Eintrags zur automatischen Übernahme (#24)** (Zweigschutz mit Prüfung `pruefen`) **und Nr. 3 des Eintrags zu #41** (Job „inhalte-frei“); der Rest gilt weiter. Anlass: `CONTRIBUTING.md` versprach, dass nur ganz grüne Pull Requests übernommen werden; der Zweigschutz verlangte aber nur `pruefen`, ein roter Lauf „Inhalte frei änderbar“ hielt nichts auf.
+
+1. **Ein Sammeljob `alle-pruefungen`** in `.github/workflows/pruefungen.yml` ist nur grün, wenn jeder andere Job dort grün oder übersprungen ist. Der Zweigschutz verlangt ihn zusätzlich zu `pruefen`; Sebastian trägt ihn ein (`docs/betrieb.md`, Schritt B5). Nicht gewählt: die Läufe S1–S6 einzeln verlangen. Werden sie übersprungen, meldet GitHub sie nicht unter ihren Namen (nachgesehen am 30.12.2026 an einem Lauf von „Veröffentlichen“), und jeder Vorschlag aus `/redaktion` bliebe hängen.
+2. **Er läuft immer, auch nach einem Abbruch** (`always()`): Laut Doku von GitHub gilt ein übersprungener Job als bestanden; ein abgebrochener Lauf ließe sich sonst übernehmen.
+3. **„Vorschau“ wird nicht verlangt.** Sie stellt die Seite nur bei Cloudflare bereit; eine Störung dort soll Vorschläge aus `/redaktion` nicht aufhalten. Dass sie grün ist, gilt nach Ablauf (`CLAUDE.md`, „Ablauf je Aufgabe“ Nr. 7).

@@ -104,3 +104,23 @@ jobs:
         with:
           name: playwright-report-${{ matrix.szenario }}
           path: playwright-report/
+
+  # Sammeljob für den Zweigschutz von main (#85): grün nur, wenn jeder andere Job grün oder übersprungen ist; rot,
+  # abgebrochen oder zu lange gelaufen zählt als rot. Die Läufe von „inhalte-frei“ lassen sich nicht einzeln verlangen:
+  # Übersprungen melden sie sich nicht unter ihren Namen, und Vorschläge aus /redaktion blieben hängen.
+  # „always()“ ist nötig, weil GitHub einen übersprungenen Job als bestanden wertet; mit „!cancelled()“ wäre ein
+  # abgebrochener Lauf übernehmbar. Ein neuer Job in dieser Datei gehört mit in „needs“. Der Name steht im Zweigschutz
+  # (docs/betrieb.md, Schritt B4): Wer ihn ändert, muss auch den Zweigschutz ändern lassen.
+  alle-pruefungen:
+    needs: [pruefen, inhalte-frei]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Jede Prüfung grün oder übersprungen?
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          if [[ ! "$RESULTS" =~ ^(success|skipped)( (success|skipped))*$ ]]; then
+            echo "::error::Nicht alle Prüfungen sind grün ($RESULTS). Was fehlschlug, steht beim roten oder abgebrochenen Lauf daneben."
+            exit 1
+          fi

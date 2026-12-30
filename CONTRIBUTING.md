@@ -20,7 +20,7 @@ Diese Regeln gelten für jede Änderung, egal ob von Menschen oder KI. Dieselbe 
 - **Jede Regel, die Besucher sehen, hat einen Test**, der sie in Alltagssprache benennt, z. B. `Impressum ist von jeder Seite aus verlinkt`. (Review)
 - **Erst der Test, dann der Code.** Ein neuer Test muss vor der Änderung fehlschlagen, und zwar aus dem richtigen Grund; ein leeres Gerüst darf davor stehen. Ändert ein Pull Request Code, kommen die Tests als eigener Commit vor dem Code, und die Beschreibung nennt dessen Kennung. *Code* ist jede Datei außer unter `docs/`, `tests/`, `.github/ISSUE_TEMPLATE/` und außer `*.md`; reine Textänderungen an Inhalten (`src/content/`) brauchen keinen Test. (Review)
 - **Bestehende Tests werden nur geändert oder gelöscht, wenn sich die zugehörige Anforderung geändert hat**, und der Pull Request nennt das. Schlägt ein alter Test fehl, wird der Code repariert, nicht der Test. Eine Prüfbedingung wird nie gelockert, um einen Lauf grün zu bekommen. (Review)
-- **Kein Test schreibt Inhalte fest, die man unter `/redaktion` ändern kann:** Wortlaut, Überschriften, Zahl, Reihenfolge und Bilder der echten Abschnitte. Tests nutzen die erfundenen Abschnitte aus `tests/support/site-copy.ts`. (automatisch: Job „inhalte-frei“ in den Prüfungen, #41)
+- **Kein Test schreibt Inhalte fest, die man unter `/redaktion` ändern kann:** Wortlaut, Überschriften, Zahl, Reihenfolge und Bilder der echten Abschnitte. Tests nutzen die erfundenen Abschnitte aus `tests/support/site-copy.ts`. (automatisch: Job „inhalte-frei“ in den Prüfungen, #41; dass er grün sein muss, erzwingt der Zweigschutz, Abschnitt 6)
 - **Rauchtest im Browser** für jede neue Seite, in der Größe eines iPhones und mit WebKit (der Browser-Technik von Safari). (Review)
 
 ## 4. Datenschutz
@@ -41,7 +41,7 @@ Diese Regeln gelten für jede Änderung, egal ob von Menschen oder KI. Dieselbe 
 ## 6. Pull Requests
 
 - **Klein und thematisch:** ein Issue, ein Pull Request. (Review)
-- **Nur grüne Pull Requests werden übernommen.** Alle Prüfungen auf GitHub müssen für den letzten Stand grün sein. (automatisch: Zweigschutz von `main`, `docs/betrieb.md`, Schritt B4)
+- **Nur grüne Pull Requests werden übernommen.** Alle Prüfungen auf GitHub müssen für den letzten Stand grün sein. (automatisch für alle Läufe von „Prüfungen“: Der Zweigschutz von `main` verlangt `pruefen` und `alle-pruefungen`, `docs/betrieb.md`, Schritt B4. Technisch übergehen kann ihn nur, wer das Repo verwaltet; siehe dort „Wie Änderungen ins Internet kommen“. „Vorschau“ verlangt er nicht; dass auch sie grün ist, gilt nach Ablauf, `CLAUDE.md`, „Ablauf je Aufgabe“ Nr. 7: Review)
 - Die Beschreibung folgt der Vorlage (`.github/pull_request_template.md`) und beginnt mit „Für Sebastian“: höchstens fünf Zeilen, was sich ändert, was er ansehen sollte und was offen ist. (Review)
 - **Neue Regeln und Entscheidungen** stehen in `docs/entscheidungen.md`, mit Datum. Änderungen an `docs/anforderungen.md` nur mit Sebastians Zustimmung. (Review)
 
