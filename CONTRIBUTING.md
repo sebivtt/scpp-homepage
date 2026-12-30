@@ -41,7 +41,7 @@ Diese Regeln gelten für jede Änderung, egal ob von Menschen oder KI. Dieselbe 
 ## 6. Pull Requests
 
 - **Klein und thematisch:** ein Issue, ein Pull Request. (Review)
-- **Nur grüne Pull Requests werden übernommen.** Alle Prüfungen auf GitHub müssen für den letzten Stand grün sein. (automatisch für alle Läufe von „Prüfungen“: Der Zweigschutz von `main` verlangt `pruefen` und `alle-pruefungen`, `docs/betrieb.md`, Schritt B4. „Vorschau“ verlangt er nicht; dass auch sie grün ist, gilt nach Ablauf, `CLAUDE.md`, „Ablauf je Aufgabe“ Nr. 7: Review)
+- **Nur grüne Pull Requests werden übernommen.** Alle Prüfungen auf GitHub müssen für den letzten Stand grün sein. (automatisch für alle Läufe von „Prüfungen“: Der Zweigschutz von `main` verlangt `pruefen` und `alle-pruefungen`, `docs/betrieb.md`, Schritt B4. Technisch übergehen kann ihn nur, wer das Repo verwaltet; siehe dort „Wie Änderungen ins Internet kommen“. „Vorschau“ verlangt er nicht; dass auch sie grün ist, gilt nach Ablauf, `CLAUDE.md`, „Ablauf je Aufgabe“ Nr. 7: Review)
 - Die Beschreibung folgt der Vorlage (`.github/pull_request_template.md`) und beginnt mit „Für Sebastian“: höchstens fünf Zeilen, was sich ändert, was er ansehen sollte und was offen ist. (Review)
 - **Neue Regeln und Entscheidungen** stehen in `docs/entscheidungen.md`, mit Datum. Änderungen an `docs/anforderungen.md` nur mit Sebastians Zustimmung. (Review)
 
