@@ -1,6 +1,7 @@
 // Rauchtests zur Anmeldung zur Fahrt (SPT-01, Issue #34, Teil A von #8) mit WebKit in iPhone-Größe.
 // Szenarien aus #8, Kommentar „Szenarien (06.12.2026)“: S1, S2, S3, S10–S13, S16–S18 (S4–S9, S14, S15 prüft
-// tests/unit/anmeldung.test.ts ohne Browser). Mit „#78“ davor: die Szenarien aus #78, Kommentar „Szenarien (21.12.2026)“.
+// tests/unit/anmeldung.test.ts ohne Browser). Mit „#78“ davor: die Szenarien aus #78, Kommentar „Szenarien (21.12.2026)“;
+// mit „#128“ davor: die aus #128, Kommentar „Szenarien (30.12.2026)“ (S4 steht in tests/e2e/rechtliches.spec.ts).
 // In den echten Einstellungen ist die Anmeldung geschlossen. Für die offene Anmeldung baut dieser Test eine Kopie der
 // Seite mit erfundener Fahrt und schickt jede Anfrage des Browsers durch das Programm von Cloudflare (src/worker.ts),
 // das hier im Test hinter einem kleinen Server auf dem Rechner läuft. Mails gehen an einen Ersatz für Resend; nichts verlässt den Rechner.
@@ -11,6 +12,7 @@ import type { AddressInfo } from 'node:net';
 import { extname, join, normalize } from 'node:path';
 import { createWorker } from '../../src/worker.ts';
 import { contrastProblems } from '../support/contrast.ts';
+import { expectHomeLinkAtEnd, homeLink } from '../support/home-link.ts';
 import { anna, confirmationLink, fakeResend, fakeStore } from '../support/registration-fakes.ts';
 import { buildCopy, type CopyBuild } from '../support/site-copy.ts';
 
@@ -164,6 +166,23 @@ test.describe('offene Anmeldung', () => {
     await expect(page.getByRole('main')).not.toContainText('Testfahrt 2099');
   });
 
+  test('nach dem Anmeldeschluss führt „Zur Startseite“ unter der Meldung zurück (#128 S2)', async ({ page }) => {
+    const site = await serveOpenRegistration(page, () => new Date('2100-01-01T00:00:30+01:00'));
+    await page.goto(`${site.origin}/anmeldung`);
+    await expect(page.getByRole('main')).toContainText('Die Anmeldung ist geschlossen.');
+    await expectHomeLinkAtEnd(page);
+  });
+
+  test('das offene Formular hat keinen Link „Zur Startseite“, auch nicht mit Hinweisen (#128 S5)', async ({ page }) => {
+    const site = await serveOpenRegistration(page);
+    await page.goto(`${site.origin}/anmeldung`);
+    await expect(form(page)).toBeVisible();
+    await expect(homeLink(page)).toHaveCount(0);
+    await form(page).getByRole('button', { name: 'Anmelden' }).click();
+    await expect(page.getByText('Bitte ausfüllen')).toHaveCount(3);
+    await expect(homeLink(page)).toHaveCount(0);
+  });
+
   /** Meldet Anna an und öffnet den Link aus der Mail, sodass die Zwischenseite mit dem Knopf da ist (#78). */
   async function openConfirmPage(page: Page) {
     const site = await serveOpenRegistration(page);
@@ -198,6 +217,12 @@ test.describe('offene Anmeldung', () => {
     expect(site.resend.mails.filter((mail) => mail.to.includes(CONTACT))).toHaveLength(1);
     expect(site.foreign).toEqual([]);
     expect(await context.cookies()).toEqual([]);
+  });
+
+  test('die Seite mit „Anmeldung bestätigen“ hat keinen Link „Zur Startseite“ (#128 S6)', async ({ page }) => {
+    await openConfirmPage(page);
+    await expect(form(page).getByRole('button', { name: 'Anmeldung bestätigen' })).toBeVisible();
+    await expect(homeLink(page)).toHaveCount(0);
   });
 
   for (const scheme of ['light', 'dark'] as const) {
@@ -282,6 +307,12 @@ test.describe('geschlossene Anmeldung (wie in den echten Einstellungen)', () => 
     await expect(form(page)).toHaveCount(0);
   });
 
+  test('unter „Die Anmeldung ist geschlossen.“ führt „Zur Startseite“ zurück (#128 S1)', async ({ page }) => {
+    await page.goto('/anmeldung');
+    await expect(page.getByRole('main')).toContainText('Die Anmeldung ist geschlossen.');
+    await expectHomeLinkAtEnd(page);
+  });
+
   test('die Startseite zeigt keinen Knopf „Jetzt anmelden“ (S10)', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ski Club Piste&Prosecco');
@@ -322,7 +353,22 @@ test.describe('Meldungen nach dem Absenden und Klicken', () => {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });
+
+    test(`${path} endet mit dem Link „Zur Startseite“ (#128 S3)`, async ({ page }) => {
+      await page.goto(path);
+      await expectHomeLinkAtEnd(page);
+    });
   }
+
+  test('nach einem abgelaufenen Link steht „Zur Startseite“ in einer eigenen Zeile unter „melde dich noch einmal an“ (#128 S7)', async ({ page }) => {
+    await page.goto('/anmeldung/abgelaufen');
+    const again = page.getByRole('main').getByRole('link', { name: 'melde dich noch einmal an' });
+    await expect(again).toHaveAttribute('href', '/anmeldung');
+    await expect(page.getByRole('main').getByRole('paragraph')).toHaveText([
+      'Dieser Link ist abgelaufen. Bitte melde dich noch einmal an.',
+      'Zur Startseite',
+    ]);
+  });
 
   test('nach einem abgelaufenen Link führt ein Link zurück zum Formular (S13)', async ({ page }) => {
     await page.goto('/anmeldung/abgelaufen');
