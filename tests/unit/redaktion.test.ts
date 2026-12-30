@@ -279,6 +279,14 @@ describe('Anmelden und Speichern über GitHub', () => {
     assert.equal(state.pullRequest, undefined);
   });
 
+  it('eine versteckte Datei „.entwurf.md“ im Ordner der Abschnitte erscheint nicht als Abschnitt (#84, V1)', async () => {
+    const section = (title: string) => writeSectionFile({ title, position: 10, body: 'Erfundener Text.' });
+    const fake = createFakeGitHub({ 'src/content/sections/anreise.md': section('Anreise'), 'src/content/sections/.entwurf.md': section('Entwurf') });
+    const state = await loadAs(api(fake, 'token-anna'));
+    assert.deepEqual(state.files.map(({ id }) => id), ['anreise']);
+    assert.deepEqual(titles(sectionsFromFiles(state.files)), ['Anreise']);
+  });
+
   it('Carla kann auch auf Umwegen nichts speichern (S9)', async () => {
     const fake = createFakeGitHub(repoFiles());
     const anna = await loadAs(api(fake, 'token-anna'));

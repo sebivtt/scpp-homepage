@@ -7,6 +7,7 @@
 // Jede Antwort bekommt die Sicherheitsangaben der Seite (#50, src/lib/security-headers.ts).
 
 import { createEditorServer, type EditorEnv } from './lib/redaktion/editor-server.ts';
+import { jsonResponse } from './lib/json-response.ts';
 import { createRegistration, type RegistrationEnv, type RegistrationOptions } from './lib/registration/handler.ts';
 import { withSecurityHeaders } from './lib/security-headers.ts';
 
@@ -40,18 +41,15 @@ function startLogin(url: URL, env: Env): Response {
   return Response.redirect(target.toString(), 302);
 }
 
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
-
 /**
  * Tauscht den Code, mit dem GitHub nach der Anmeldung zurückschickt, gegen einen Zugang für den Browser. Nur von der
  * eigenen Seite aus; der geheime Schlüssel geht nur an GitHub und nie an den Browser.
  */
 async function exchangeCode(request: Request, url: URL, env: Env): Promise<Response> {
-  if (request.headers.get('origin') !== url.origin) return json(403, { error: 'Nur von der eigenen Seite.' });
-  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return json(503, { error: 'Die Anmeldung ist noch nicht eingerichtet.' });
+  if (request.headers.get('origin') !== url.origin) return jsonResponse(403, { error: 'Nur von der eigenen Seite.' });
+  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return jsonResponse(503, { error: 'Die Anmeldung ist noch nicht eingerichtet.' });
   const { code } = (await request.json().catch(() => ({}))) as { code?: unknown };
-  if (typeof code !== 'string' || !code) return json(400, { error: 'Der Code von GitHub fehlt.' });
+  if (typeof code !== 'string' || !code) return jsonResponse(400, { error: 'Der Code von GitHub fehlt.' });
   const response = await fetch('https://github.com/login/oauth/access_token', {
     method: 'POST',
     headers: { accept: 'application/json', 'content-type': 'application/json', 'user-agent': 'scpp-homepage' },
@@ -63,8 +61,8 @@ async function exchangeCode(request: Request, url: URL, env: Env): Promise<Respo
     }),
   });
   const answer = (await response.json().catch(() => ({}))) as { access_token?: unknown };
-  if (!response.ok || typeof answer.access_token !== 'string') return json(400, { error: 'GitHub hat die Anmeldung abgelehnt.' });
-  return json(200, { token: answer.access_token });
+  if (!response.ok || typeof answer.access_token !== 'string') return jsonResponse(400, { error: 'GitHub hat die Anmeldung abgelehnt.' });
+  return jsonResponse(200, { token: answer.access_token });
 }
 
 /**

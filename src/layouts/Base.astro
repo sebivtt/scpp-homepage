@@ -12,7 +12,7 @@ interface Props {
   title: string;
   /** Nur die Startseite setzt das: hoher Kopf, großes Logo ohne Link (es würde auf sich selbst zeigen). */
   home?: boolean;
-  /** Nur /redaktion (#23): Suchmaschinen sollen den Bearbeitungsbereich nicht aufnehmen. */
+  /** Nur /redaktion (#23) und die Seiten unter /anmeldung/… (#45, #78): Suchmaschinen sollen sie nicht aufnehmen. */
   noindex?: boolean;
 }
 const { title, home = false, noindex = false } = Astro.props;

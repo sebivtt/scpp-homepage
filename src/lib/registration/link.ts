@@ -2,6 +2,7 @@
 // die Seite sie nirgends speichern muss: Erst wenn die Person den Link öffnet und dort den Knopf antippt
 // (#78), schickt das Programm bei Cloudflare sie an Sebastian. Den Schlüssel kennt nur das Programm (REGISTRATION_SECRET,
 // docs/betrieb.md, Schritt F); wer den Link verändert, macht ihn ungültig.
+import { fromBase64, toBase64Url } from '../base64.ts';
 import type { RegistrationValues } from './form.ts';
 
 /** Eine abgeschickte, noch nicht bestätigte Anmeldung, wie sie im Link steckt. */
@@ -21,15 +22,6 @@ export function submittedAt(registration: PendingRegistration): Date {
 }
 
 const encoder = new TextEncoder();
-
-function toBase64Url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function fromBase64Url(text: string): Uint8Array<ArrayBuffer> {
-  const binary = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
-}
 
 const toHex = (buffer: ArrayBuffer) => [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
@@ -56,7 +48,7 @@ export async function sealRegistration(registration: PendingRegistration, secret
 export async function openRegistration(token: string, secret: string, now: Date): Promise<PendingRegistration | null> {
   let registration: PendingRegistration;
   try {
-    const bytes = fromBase64Url(token);
+    const bytes = fromBase64(token);
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, await encryptionKey(secret), bytes.slice(12));
     registration = JSON.parse(new TextDecoder().decode(plain)) as PendingRegistration;
   } catch {
@@ -71,7 +63,7 @@ export async function openRegistration(token: string, secret: string, now: Date)
  * über den Text: Im letzten Zeichen zählen nicht alle Bits, ein dort veränderter Link ist sonst ein „anderer“.
  */
 export async function linkId(token: string): Promise<string> {
-  return toHex(await crypto.subtle.digest('SHA-256', fromBase64Url(token)));
+  return toHex(await crypto.subtle.digest('SHA-256', fromBase64(token)));
 }
 
 /**

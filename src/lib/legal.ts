@@ -3,7 +3,7 @@
 // Vorschau, Tests und lokaler Bau zeigen erkennbar erfundene Angaben, damit nie echte Daten dorthin gelangen.
 
 /** Angaben für Impressum und Datenschutz. */
-export interface LegalDetails {
+interface LegalDetails {
   name: string;
   address: string;
   email: string;

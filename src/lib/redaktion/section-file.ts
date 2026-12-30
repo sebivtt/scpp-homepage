@@ -51,7 +51,11 @@ function readField(line: string) {
   return field ? { key: field[1] as 'title' | 'position', ...readScalar(field[2]) } : undefined;
 }
 
-/** Schreibt eine Überschrift so, dass YAML sie als Text liest; mit `:`, `#` oder `-` am Anfang in einfachen Anführungszeichen. */
+/**
+ * Schreibt eine Überschrift so, dass YAML sie als Text liest. Ohne Anführungszeichen bleibt sie nur, wenn sie mit einem
+ * Buchstaben beginnt, bloß Buchstaben, Ziffern, Leerzeichen und `.,!?()–&+/-` enthält und kein Wort wie `yes` oder
+ * `null` ist; alles andere (z. B. `2028 …` oder mit `:`) kommt in einfache Anführungszeichen, im Zweifel lieber zu oft.
+ */
 function writeTitle(title: string): string {
   const plain = title.replace(/\s+/g, ' ').trim();
   // Ohne Sonderzeichen bleibt die Zeile so lesbar wie in den bestehenden Dateien. Wörter, die YAML als Ja/Nein oder

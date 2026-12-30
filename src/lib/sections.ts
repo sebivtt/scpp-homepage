@@ -3,7 +3,7 @@
  */
 
 /** Was die Startseite von einem Abschnitt braucht; passt zu den Einträgen aus `getCollection('sections')`. */
-export interface SectionEntry {
+interface SectionEntry {
   id: string;
   body?: string;
   filePath?: string;

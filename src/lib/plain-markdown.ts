@@ -16,7 +16,7 @@ const safeScheme = /^(https?|mailto|tel):/i;
 const anyScheme = /^[a-z][a-z0-9+.-]*:/i;
 
 /** Ob eine Adresse aus dem Text als Link stehen bleiben darf. */
-export function isSafeUrl(url: string): boolean {
+function isSafeUrl(url: string): boolean {
   const trimmed = url.trim();
   return safeScheme.test(trimmed) || !anyScheme.test(trimmed);
 }

@@ -7,7 +7,7 @@
 import { REPO } from './github.ts';
 
 /** Sebastians GitHub-Name: der Eigentümer des Repos. */
-export const OWNER = REPO.slice(0, REPO.indexOf('/'));
+const OWNER = REPO.slice(0, REPO.indexOf('/'));
 
 /** So sieht ein GitHub-Name aus: Buchstaben, Ziffern und Bindestriche, nicht am Anfang, höchstens 39 Zeichen. */
 const LOGIN = /^[a-z\d][a-z\d-]{0,38}$/i;
@@ -16,7 +16,7 @@ const LOGIN = /^[a-z\d][a-z\d-]{0,38}$/i;
  * Die GitHub-Namen aus der Einstellung, klein geschrieben. Getrennt durch Komma, Semikolon, Leerzeichen oder Zeilen;
  * alles, was kein GitHub-Name sein kann (etwa der Platzhalter „-“ für eine leere Liste), zählt nicht.
  */
-export function parseEditors(setting: string | undefined): string[] {
+function parseEditors(setting: string | undefined): string[] {
   return (setting ?? '')
     .split(/[\s,;]+/)
     .filter((entry) => LOGIN.test(entry))

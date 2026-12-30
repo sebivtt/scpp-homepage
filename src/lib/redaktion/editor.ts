@@ -12,6 +12,20 @@ import { parseSectionFile, writeSectionFile } from './section-file.ts';
 /** Ordner der Abschnitts-Dateien im Repo; nur hier darf der Bearbeitungsbereich schreiben. */
 export const SECTIONS_DIR = 'src/content/sections';
 
+/**
+ * Ob ein Pfad eine Abschnitts-Datei ist: eine Markdown-Datei direkt im Ordner der Abschnitte. Bestehende Dateien
+ * dürfen beliebig heißen (z. B. mit Unterstrich, Prüfung zu #23, Befund 4); nur Unterordner, versteckte Dateien und
+ * `..` sind ausgeschlossen. Dieselbe Regel entscheidet, was der Bearbeitungsbereich zeigt (#84) und schreibt (#23) und
+ * welche Pull Requests automatisch übernommen werden (#24).
+ */
+export function isSectionPath(path: string): boolean {
+  const name = path.startsWith(`${SECTIONS_DIR}/`) ? path.slice(SECTIONS_DIR.length + 1) : '';
+  return /^[^/\\]+\.md$/.test(name) && !name.startsWith('.');
+}
+
+/** Kennung des Abschnitts zu einem Pfad, für den `isSectionPath` gilt: der Dateiname ohne `.md`. */
+export const sectionIdOf = (path: string) => path.slice(SECTIONS_DIR.length + 1).replace(/\.md$/, '');
+
 /** Ein Abschnitt, wie ihn der Bearbeitungsbereich zeigt. `id` ist der Dateiname ohne `.md`, bei neuen noch leer. */
 export interface EditorSection {
   /** Eindeutig innerhalb der Liste, auch für neue Abschnitte; wird nie gespeichert. */
