@@ -3,11 +3,8 @@
  * Vereinslogo im Kopf (Issue #17): Berg, „SKI CLUB“ und „Piste & Prosecco“ aus src/assets/logo.svg.
  * Die Datei ist die Schablone (mask), die Farbe kommt aus `--color-logo`; so genügt eine Datei für hell und dunkel.
  * Für Vorleseprogramme ist es ein Bild mit dem Vereinsnamen.
- * Das Bild darin ist nur beim Drucken zu sehen: Safari druckt statt der Schablone einen vollen Kasten. Es lädt trotzdem
- * gleich mit der Seite (dieselbe Datei), weil es sonst beim Drucken fehlen kann. Auf Papier ist das Logo schwarz.
+ * Kein <img>: Darauf wartet Safari, bevor es überhaupt etwas zeigt; bei langsamem Netz bliebe die Seite leer.
  */
-import logoUrl from '../assets/logo.svg?url';
-
 interface Props {
   /** Breite im Kopf: groß auf der Startseite, klein auf allen anderen Seiten. */
   size: 'large' | 'small';
@@ -15,10 +12,7 @@ interface Props {
 const { size } = Astro.props;
 ---
 
-<span class:list={['logo', size]} role="img" aria-label="Ski Club Piste&Prosecco">
-  {/* crossorigin wie beim Laden der Schablone, damit der Browser die Datei nur einmal holt. */}
-  <img src={logoUrl} alt="" width="1424" height="718" crossorigin="anonymous" />
-</span>
+<span class:list={['logo', size]} role="img" aria-label="Ski Club Piste&Prosecco"></span>
 
 <style>
   .logo {
@@ -38,25 +32,27 @@ const { size } = Astro.props;
       background: CanvasText;
     }
   }
-  img {
-    display: none;
-    width: 100%;
-    height: auto;
-  }
-  @media print {
-    .logo {
-      background: none;
-      -webkit-mask: none;
-      mask: none;
-    }
-    img {
-      display: block;
-    }
-  }
   .large {
     width: 20rem;
   }
   .small {
     width: 10rem;
+  }
+  /* Safari druckt statt der Schablone einen vollen Kasten, und ein Bild nur fürs Drucken käme zu spät oder würde doppelt
+     geladen. Auf Papier steht deshalb der Vereinsname. Steht am Ende, damit es die Breiten oben ersetzt. */
+  @media print {
+    .logo {
+      width: auto;
+      aspect-ratio: auto;
+      background: none;
+      -webkit-mask: none;
+      mask: none;
+      color: var(--color-text);
+      font-family: var(--font-heading);
+      font-size: 1.5rem;
+    }
+    .logo::after {
+      content: 'Ski Club Piste&Prosecco';
+    }
   }
 </style>
