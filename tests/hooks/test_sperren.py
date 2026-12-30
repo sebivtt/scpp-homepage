@@ -105,6 +105,10 @@ class Verboten(HookTestCase):
             f"gh api -X PUT {REPO}/topics -f 'names[]=ski'",
             f"gh api -X DELETE {REPO}/vulnerability-alerts",
             "gh repo autolink create TICKET- https://example.org/<num>",
+            f"gh api -X PUT {REPO}/lfs",
+            f"gh api -X PATCH {REPO}/check-suites/preferences --input wert.json",
+            f"gh api {REPO}/tags/protection -f pattern=v1",
+            f"gh api {REPO}/branches/main/rename -f new_name=neu",
         )
 
     def test_v6_env_varianten_lesen(self):
@@ -128,7 +132,22 @@ class Verboten(HookTestCase):
             "grep KEY .env.local",
             "grep -e KEY .env.local",
             "grep -f .env.local README.md",
-            "grep -A 3 .env.local README.md",
+            "grep KEY -A 3 .env.local",
+            "grep -rn --include=.env.local KEY .",
+            "grep --file=.env.local README.md",
+            "grep --regexp=KEY .env.local",
+            "grep --include='*.md' KEY .env.local",
+            "grep -v .env.* README.md",
+            "rg --files .env.local",
+            "cat .env{,.local}",
+            "cat .env{.local,.production}",
+            "cat {.env.local,.env.production}",
+            "find . -name .env.local -exec cat {} +",
+            "find . -name .env.local | xargs cat",
+            "echo .env.local | xargs cat",
+            "jq . .env.local",
+            "yq .env.local",
+            "[[ -n $(cat .env.local) ]]",
         )
 
     def test_v6_lese_werkzeug_von_claude_code(self):
@@ -193,6 +212,8 @@ class Erlaubt(HookTestCase):
             "[ -f .env.local ]",
             "stat .env.local",
             "git check-ignore .env.local",
+            "[[ -f .env.local ]] && echo ja",
+            "find . -name '.env.local'",
         )
 
 
@@ -221,6 +242,21 @@ class Grenzfaelle(HookTestCase):
             "grep -e '.env.local' docs/betrieb.md",
             "git grep -n '.env.local'",
             "rg '.env.local' docs",
+            "grep -rn '.env.*' docs",
+            "grep -rn --include='*.md' '.env.local' docs",
+            "grep -rn --exclude-dir=node_modules '.env.local' .",
+            "grep -A 3 '.env.local' docs/betrieb.md",
+            "grep -rn -- '.env.local' docs",
+            "grep -e foo -e '.env.local' docs/betrieb.md",
+            "rg -n --hidden '.env.local'",
+            "rg -t md '.env.local'",
+            "git log -S '.env.local'",
+            "git log --oneline --grep='.env.local'",
+            "gh issue list --search '.env.local'",
+            "echo '.env.local' >> .gitignore",
+            "jq '.env.NODE_VERSION' datei.json",
+            "yq '.env.NODE_VERSION' .github/workflows/pruefungen.yml",
+            f"gh api {REPO} --jq '.env.x'",
             "cat > notiz.md <<'EOF'\n.env.local\nEOF",
         )
 
@@ -256,6 +292,11 @@ class Unveraendert(HookTestCase):
             "cat .env",
             "grep KEY .env",
             "cat .env*",
+            "grep -r --include=.env KEY .",
+            "rg --glob=.env KEY",
+            "grep --file=.env README.md",
+            "grep -v .env*",
+            "grep .env* README.md",
         )
 
     def test_weiterhin_erlaubt(self):
@@ -269,6 +310,9 @@ class Unveraendert(HookTestCase):
             "ls .env",
             "test -f .env",
             "cp .env.example .env",
+            "cp .env{.example,}",
+            "gh pr list --json number --jq '.[] | {number,title}'",
+            "mkdir -p tests/{a,b}",
             "npm test && npm run lint",
         )
 
