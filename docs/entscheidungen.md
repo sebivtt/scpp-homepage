@@ -420,3 +420,12 @@ Geklärt am 21.12.2026; Protokoll und Szenarien V1–V6, E1–E5 und G1–G4 in 
 3. **Geschützt sind `.env` und alle Dateien, deren Name mit `.env.` beginnt,** außer der Vorlage `.env.example`; das entspricht `.gitignore`. Nachsehen, ob sie da sind, sie aus der Vorlage anlegen und sie nur erwähnen geht weiter.
 4. **Tests je Szenario** (`tests/hooks/test_sperren.py`) laufen bei jedem Pull Request in `pruefen`, nur mit dem, was Python mitbringt, wie die Sperre selbst.
 5. **Grenze:** Die Sperre schützt vor Versehen, nicht vor absichtlichem Verschleiern (Skript, Variable).
+
+## 2026-12-30 Datenschutz: nächtliche Sicherung von Bingo (#107)
+
+Geklärt mit `grill-me` am 29.12.2026, für den neuen Weg der Sicherung am 30.12.2026; Protokolle und Szenarien in #107, es gelten die Kommentare „Szenarien (30.12.2026)“ und „Protokoll der Klärung (30.12.2026), neuer Weg der Sicherung“. Anlass: `sebivtt/bingo#23`. Der Wortlaut steht nur in `src/pages/datenschutz.astro`.
+
+1. **Die Sicherung hat einen eigenen Punkt im Abschnitt „Bingo“ und nennt den ganzen Weg:** Sie entsteht bei Supabase in Frankfurt und liegt danach bei Cloudflare in der EU. Nicht gewählt: nur der Speicherort.
+2. **Grundlage ist das „berechtigte Interesse“** (Art. 6 Abs. 1 lit. f DSGVO). Nicht gewählt: „nötig zum Mitspielen“ (lit. b), weil Mitspielen auch ohne Sicherung ginge.
+3. **Unter „Dienste in den USA“ steht die Sicherung bei Cloudflare,** obwohl sie in der EU liegt, damit die Aufzählung vollständig ist. Bei GitHub steht sie nicht: GitHub fragt nur Zeitpunkt und Zustand der letzten Sicherung ab und erfährt nichts über Mitspieler.
+4. **Der Text geht online, bevor die Sicherung mit echten Daten läuft.** Klappt der Weg über Supabase beim Bau doch nicht, wird der Text vorher neu geklärt.
