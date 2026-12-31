@@ -481,3 +481,12 @@ Geklärt am 30.12.2026; Protokoll und Szenarien S1–S6 in #130, Kommentare „P
 2. **Er steht über dem ersten Abschnitt, nicht im Kopf in Sand.** So bleibt er lesbar, auch wenn in den Kopf ein Bergfoto kommt (#131).
 3. **Er steht fest auf der Seite, nicht in `/redaktion`.** Geändert wird er über ein Issue.
 4. **Hauptüberschrift der Startseite ist das Logo mit dem Clubnamen;** der Spruch ist normaler Text.
+
+## 2026-12-31 Datenschutz: ohne Netz, Mitteilungen, Erinnerungsmails, Kopieren und Zurückspielen in Bingo (#136 bis #140)
+
+Geklärt am 31.12.2026 (Kurzform); Szenarien je Issue im Kommentar „Szenarien (31.12.2026)“, Protokoll in #137. Anlass: `sebivtt/bingo#41`, `#117`, `#118`, `#115`, `#13` und `#116`. Der Wortlaut steht nur in `src/pages/datenschutz.astro`.
+
+1. **Für Apple steht unter „Dienste in den USA“ ein eigener Satz zur Grundlage** (#137). **Ergänzt Nr. 1 und 2 des Eintrags zu #81** (21.12.2026): Mit Apple gibt es keinen Vertrag, deshalb passt „die er mit seinen Kunden vereinbart“ nicht, und eine Kopie der Klauseln gibt nur Apple selbst. Offen und Sebastian bekannt: Apples Angabe ist nur über die Websuche gelesen, und nicht belegt ist, dass sie den Weg von Bingo zu Apple abdeckt (#137, Kommentar „Grundlage für Apple (31.12.2026)“). Nicht gewählt: eine ausdrückliche Einwilligung in die Übermittlung (Änderung an der App) oder den Punkt vorerst weglassen.
+2. **Grundlage für Mitteilungen ist die Einwilligung** (Art. 6 Abs. 1 lit. a DSGVO), weil man sie selbst einschaltet und jederzeit zurücknehmen kann.
+3. **Ein gemeinsamer Pull Request für alle fünf Issues,** einmalige Ausnahme von Sebastian (31.12.2026), weil alle denselben Abschnitt ändern.
+4. **Die Texte gehen online, bevor Bingo das Beschriebene mit echten Daten tut,** wie bei der Sicherung (Eintrag zu #107, Nr. 4).

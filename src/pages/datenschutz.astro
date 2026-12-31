@@ -9,7 +9,7 @@ import { legalDetails } from '../lib/legal.ts';
 
 const { name, email } = legalDetails();
 const mailto = `mailto:${email}`;
-const bingoAsOf = '30.12.2026';
+const bingoAsOf = '31.12.2026';
 ---
 
 <Base title="Datenschutz – Ski Club Piste&Prosecco" linkPreview>
@@ -111,7 +111,10 @@ const bingoAsOf = '30.12.2026';
         sehen auch das alle Mitspieler deines Spiels; wen du als Zeugen nennst, sieht nur diese Person. Bestätigst du oder
         lehnst du ab, sieht deinen Namen, wer gefragt hat, und wer danach noch antworten will. Schreibst du beim Ablehnen
         einen Grund dazu, sieht ihn nur, wer gefragt hat. Den Zeugen und den Ablehnungsgrund gibst du freiwillig an.
-        Grund: Ohne diese Angaben kannst du nicht mitspielen (Art. 6 Abs. 1 lit. b DSGVO).
+        Grund: Ohne diese Angaben kannst du nicht mitspielen (Art. 6 Abs. 1 lit. b DSGVO). Titel, Aufgaben und
+        Einstellungen eines Spiels kann jeder, der die Aufgaben sehen darf, in ein eigenes neues Spiel kopieren. Dort sehen
+        sie dessen Mitspieler, und die Kopie bleibt, auch wenn das erste Spiel gelöscht wird. Spielstände, Fotos und Videos
+        werden nicht kopiert.
       </li>
       <li>
         <strong>Aus einem Spiel entfernt:</strong> Entfernt dich der Ersteller eines Spiels, speichert Bingo das, damit du
@@ -128,19 +131,34 @@ const bingoAsOf = '30.12.2026';
       <li>
         <strong>Wo:</strong> Daten, Fotos und Videos liegen bei Supabase in der Region Frankfurt. Die App selbst liefert
         Cloudflare aus, wie die Vereinsseite. Die Anmelde-Mails und die Erinnerungsmails nach Spielende verschickt Resend, ein US-Unternehmen, aus Irland; die
-        Liste der verschickten Mails mit deiner Adresse speichert Resend 30 Tage in den USA.
+        verschickten Mails mit deiner Adresse speichert Resend 30 Tage in den USA. In den Erinnerungsmails stehen der Titel
+        des Spiels und, wer gewonnen hat. Bingo merkt sich, welche Erinnerung du schon bekommen hast, damit jede nur einmal
+        kommt; das sieht kein Mitspieler, und es wird mit dem Spiel oder deinem Konto gelöscht.
       </li>
       <li>
         <strong>Sicherung:</strong> Damit keine Spielstände verloren gehen, entsteht jede Nacht eine Sicherung ohne Fotos
         und Videos; deine Mail-Adresse ist darin enthalten. Sie entsteht bei Supabase in Frankfurt, wo die Daten ohnehin
         liegen. Danach liegt sie nicht öffentlich bei Cloudflare, in einem auf die EU festgelegten Speicher, und wird nach
         30 Tagen gelöscht. Was bei Bingo gelöscht wird, ist deshalb spätestens 30 Tage später auch aus den Sicherungen
-        verschwunden. Grund: mein berechtigtes Interesse, Spielstände vor Verlust zu schützen (Art. 6 Abs. 1 lit. f DSGVO).
+        verschwunden. Muss ich eine Sicherung zurückspielen, liegt sie dafür kurz auf meinem Rechner. Grund: mein
+        berechtigtes Interesse, Spielstände vor Verlust zu schützen (Art. 6 Abs. 1 lit. f DSGVO).
+      </li>
+      <li>
+        <strong>Mitteilungen aufs Handy:</strong> Nur wenn du sie einschaltest, speichert Bingo eine Zustelladresse deines
+        Geräts. Änderst du, welche Mitteilungen du aus einem Spiel möchtest, speichert Bingo auch das. Zugestellt werden sie
+        über Apple, ein US-Unternehmen. Apple erfährt dabei die Zustelladresse, den Zeitpunkt und dass die Mitteilung von
+        Bingo kommt; der Inhalt (Namen, Aufgabe und Spieltitel) ist verschlüsselt. Die Zustelladresse löscht Bingo, wenn du
+        dich abmeldest oder dein Konto gelöscht wird, sonst, sobald Apple meldet, dass dein Gerät keine Mitteilungen mehr
+        annimmt. Grund: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO); du kannst sie jederzeit in den Einstellungen deines
+        iPhones oder iPads zurücknehmen.
       </li>
       <li>
         <strong>Im Browser:</strong> Bingo merkt sich in deinem Browser deine Anmeldung und hält einen Zwischenspeicher,
-        damit du auch ohne Netz spielen kannst. Beides ist technisch nötig, dafür brauchst du nicht einzuwilligen (§ 25
-        Abs. 2 Nr. 2 TDDDG).
+        damit du auch ohne Netz spielen kannst. Was du ohne Netz abhakst, aufnimmst oder anfragst, wartet dort, bis es
+        gesendet ist; so lange sieht es niemand außer dir. Kann es nicht mehr angenommen werden, etwa weil es zu spät
+        ankommt oder du nicht mehr mitspielst, bleiben Fotos und Videos nur auf deinem Handy, bis du sie sicherst oder
+        verwirfst. Beim Abmelden wird all das gelöscht. All das ist technisch nötig, dafür brauchst du nicht einzuwilligen
+        (§ 25 Abs. 2 Nr. 2 TDDDG).
       </li>
       <li>
         <strong>Wie lange:</strong> Fotos und Videos werden 30 Tage nach Spielende gelöscht; bis dahin kannst du sie
@@ -165,11 +183,12 @@ const bingoAsOf = '30.12.2026';
     <p>
       Einige Dienste, die die Vereinsseite, die Anmeldung zur Fahrt und Bingo nutzen, gehören US-Unternehmen: Cloudflare
       (liefert die Seiten aus, führt ihr Programm aus, leitet Mails weiter und speichert die nächtliche Sicherung von
-      Bingo in der EU), GitHub (Bearbeitungsbereich), Resend (verschickt Mails) und Supabase (speichert die Daten von
-      Bingo in Frankfurt). Dabei können Daten in die USA gelangen. Grundlage dafür ist das EU-US Data Privacy
+      Bingo in der EU), GitHub (Bearbeitungsbereich), Resend (verschickt Mails), Supabase (speichert die Daten von
+      Bingo in Frankfurt) und Apple (stellt die Mitteilungen von Bingo zu). Dabei können Daten in die USA gelangen. Grundlage dafür ist das EU-US Data Privacy
       Framework: Die EU-Kommission hat entschieden, dass dort eingetragene Unternehmen Daten ausreichend schützen
       (Art. 45 DSGVO). Wo ein Dienst dort nicht eingetragen ist, gelten die Standardvertragsklauseln der EU, die er mit seinen Kunden vereinbart (Art. 46 Abs. 2 lit. c DSGVO).
-      Eine Kopie bekommst du auf Anfrage an <a href={mailto}>{email}</a>.
+      Eine Kopie bekommst du auf Anfrage an <a href={mailto}>{email}</a>. Mit Apple habe ich keinen eigenen Vertrag: Apple
+      stützt sich nach eigenen Angaben ebenfalls auf die Standardklauseln der EU; eine Kopie davon bekommst du bei Apple.
     </p>
   </section>
 
