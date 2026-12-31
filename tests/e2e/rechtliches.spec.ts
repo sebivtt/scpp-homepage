@@ -184,11 +184,11 @@ test('Datenschutz: Beim Austreten oder Entfernen sind Spielstände, Fotos und Vi
 });
 
 // Bis #106 stand hier „22.12.2026“ (#36), bis #111 „29.12.2026“; das Datum wechselt mit jeder Änderung am Abschnitt.
-// #111 und #107 fallen auf denselben Tag.
-test('Datenschutz: Bei „Stand:“ im Abschnitt „Bingo“ steht das Datum der Änderung (#36 S3, #106 S5, #111 S3, #107 S5)', async ({ page }) => {
+// #111 und #107 fallen auf denselben Tag („30.12.2026“), ebenso #136 bis #140.
+test('Datenschutz: Bei „Stand:“ im Abschnitt „Bingo“ steht das Datum der Änderung (#36 S3, #106 S5, #111 S3, #107 S5, #136 bis #140)', async ({ page }) => {
   await page.goto('/datenschutz');
   const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
-  await expect(bingo).toContainText('Stand: 30.12.2026');
+  await expect(bingo).toContainText('Stand: 31.12.2026');
 });
 
 // Issue #106, Szenarien S1 bis S4 und S6 (Kommentare „Szenarien (29.12.2026)“ und „…, Ergänzung“): letzter Besuch und
@@ -330,6 +330,84 @@ test.describe('Datenschutz zur nächtlichen Sicherung von Bingo (#107)', () => {
   test('Die Sicherung steht bei Bingo nur in ihrem eigenen Punkt, nicht mehr unter „Wie lange“ (G4)', async ({ page }) => {
     await expect(section(page, 'Bingo').getByRole('listitem').filter({ hasText: /Sicherung/ })).toHaveCount(1);
     await expect(bingoItem(page, 'Wie lange:')).not.toContainText('Sicherung');
+  });
+});
+
+// Issues #136 bis #140, je Kommentar „Szenarien (31.12.2026)“: Warteschlange ohne Netz, Mitteilungen über Apple,
+// Erinnerungsmails, Kopieren und Zurückspielen einer Sicherung in Bingo. Das Datum prüft der Test zu „Stand:“ oben.
+test.describe('Datenschutz zu Neuem in Bingo (#136 bis #140)', () => {
+  /** Der Abschnitt mit dieser Überschrift. */
+  function section(page: Page, name: string) {
+    return page.locator('section', { has: page.getByRole('heading', { level: 2, name, exact: true }) });
+  }
+
+  /** Ein Punkt der Liste im Abschnitt „Bingo“, gefunden über seine fett gesetzte Überschrift. */
+  function bingoItem(page: Page, title: string) {
+    return section(page, 'Bingo').getByRole('listitem').filter({ has: page.getByText(title, { exact: true }) });
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/datenschutz');
+  });
+
+  test('Carla liest, dass ohne Netz Gemachtes bis zum Senden auf ihrem Handy wartet und niemand sonst es sieht (#136, S1)', async ({ page }) => {
+    await expect(bingoItem(page, 'Im Browser:')).toContainText(
+      'damit du auch ohne Netz spielen kannst. Was du ohne Netz abhakst, aufnimmst oder anfragst, wartet dort, bis es gesendet ist; ' +
+        'so lange sieht es niemand außer dir.',
+    );
+  });
+
+  test('Anna liest, was mit nicht mehr angenommenen Fotos und Videos geschieht, Ben, dass Abmelden alles Wartende löscht (#136, S2, G1, G2)', async ({ page }) => {
+    await expect(bingoItem(page, 'Im Browser:')).toContainText(
+      'Kann es nicht mehr angenommen werden, etwa weil es zu spät ankommt oder du nicht mehr mitspielst, bleiben Fotos und Videos nur auf ' +
+        'deinem Handy, bis du sie sicherst oder verwirfst. Beim Abmelden wird all das gelöscht. All das ist technisch nötig, ' +
+        'dafür brauchst du nicht einzuwilligen (§ 25 Abs. 2 Nr. 2 TDDDG).',
+    );
+  });
+
+  test('Carla liest vor dem Einschalten, was Bingo für Mitteilungen speichert, was Apple erfährt, wann es gelöscht wird und wie sie es zurücknimmt (#137, S1 bis S3, G1)', async ({ page }) => {
+    await expect(bingoItem(page, 'Mitteilungen aufs Handy:')).toHaveText(
+      'Mitteilungen aufs Handy: Nur wenn du sie einschaltest, speichert Bingo eine Zustelladresse deines Geräts. ' +
+        'Änderst du, welche Mitteilungen du aus einem Spiel möchtest, speichert Bingo auch das. ' +
+        'Zugestellt werden sie über Apple, ein US-Unternehmen. Apple erfährt dabei die Zustelladresse, den Zeitpunkt und dass die ' +
+        'Mitteilung von Bingo kommt; der Inhalt (Namen, Aufgabe und Spieltitel) ist verschlüsselt. ' +
+        'Die Zustelladresse löscht Bingo, wenn du dich abmeldest oder dein Konto gelöscht wird, sonst, sobald Apple meldet, dass dein ' +
+        'Gerät keine Mitteilungen mehr annimmt. Grund: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO); du kannst sie jederzeit in den ' +
+        'Einstellungen deines iPhones oder iPads zurücknehmen.',
+    );
+  });
+
+  test('Carla liest unter „Dienste in den USA“, was Apple macht und dass es mit Apple keinen eigenen Vertrag gibt (#137, S4, V1)', async ({ page }) => {
+    const usa = section(page, 'Dienste in den USA');
+    await expect(usa).toContainText(
+      'Supabase (speichert die Daten von Bingo in Frankfurt) und Apple (stellt die Mitteilungen von Bingo zu).',
+    );
+    await expect(usa).toContainText(
+      'Mit Apple habe ich keinen eigenen Vertrag: Apple stützt sich nach eigenen Angaben ebenfalls auf die Standardklauseln der EU; ' +
+        'eine Kopie davon bekommst du bei Apple.',
+    );
+  });
+
+  test('Ben liest, dass Resend die Mails selbst speichert, was in den Erinnerungsmails steht und was Bingo sich dazu merkt (#138, S1, S2)', async ({ page }) => {
+    await expect(bingoItem(page, 'Wo:')).toContainText(
+      'die verschickten Mails mit deiner Adresse speichert Resend 30 Tage in den USA. ' +
+        'In den Erinnerungsmails stehen der Titel des Spiels und, wer gewonnen hat. Bingo merkt sich, welche Erinnerung du schon ' +
+        'bekommen hast, damit jede nur einmal kommt; das sieht kein Mitspieler, und es wird mit dem Spiel oder deinem Konto gelöscht.',
+    );
+  });
+
+  test('Ben liest, was sich in ein neues Spiel kopieren lässt, wer es dort sieht, dass die Kopie bleibt und was nicht mitkommt (#139, S1, S2, G1)', async ({ page }) => {
+    await expect(bingoItem(page, 'Was:')).toContainText(
+      '(Art. 6 Abs. 1 lit. b DSGVO). Titel, Aufgaben und Einstellungen eines Spiels kann jeder, der die Aufgaben sehen darf, in ein ' +
+        'eigenes neues Spiel kopieren. Dort sehen sie dessen Mitspieler, und die Kopie bleibt, auch wenn das erste Spiel gelöscht wird. ' +
+        'Spielstände, Fotos und Videos werden nicht kopiert.',
+    );
+  });
+
+  test('Ben liest, dass eine Sicherung zum Zurückspielen kurz auf Sebastians Rechner liegt (#140, S1)', async ({ page }) => {
+    await expect(bingoItem(page, 'Sicherung:')).toContainText(
+      'Muss ich eine Sicherung zurückspielen, liegt sie dafür kurz auf meinem Rechner. Grund:',
+    );
   });
 });
 
