@@ -490,3 +490,12 @@ Geklärt am 31.12.2026 (Kurzform); Szenarien je Issue im Kommentar „Szenarien 
 2. **Grundlage für Mitteilungen ist die Einwilligung** (Art. 6 Abs. 1 lit. a DSGVO), weil man sie selbst einschaltet und jederzeit zurücknehmen kann.
 3. **Ein gemeinsamer Pull Request für alle fünf Issues,** einmalige Ausnahme von Sebastian (31.12.2026), weil alle denselben Abschnitt ändern.
 4. **Die Texte gehen online, bevor Bingo das Beschriebene mit echten Daten tut,** wie bei der Sicherung (Eintrag zu #107, Nr. 4).
+
+## 2026-12-31 Neuere Fassung von `ws` erzwungen (#141)
+
+Anlass: Die Paketprüfung (`npm audit`, `CONTRIBUTING.md` Abschnitt 5) meldet hohe Lücken in `ws` 8.0.0 bis 8.23.3 (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525). Das Paket kommt über `wrangler` → `miniflare` mit, das genau 8.23.1 verlangt. Gleicher Weg wie in den Einträgen zu #53 und #102; beide bleiben gültig.
+
+1. **`package.json` legt unter `overrides` zusätzlich `ws` auf ^8.23.4 fest,** die behobene Fassung. Nicht gewählt: auf eine neue Fassung von `wrangler` warten (auch das neueste `miniflare` verlangt am 31.12.2026 noch 8.23.1, bis dahin bliebe jeder Pull Request mit Code rot) und `npm audit fix --force` (stuft `wrangler` auf 3.107.3 zurück). Die Regel zur Paketprüfung bleibt unverändert.
+2. **Risiko gering:** `ws` gehört zum lokalen Nachstellen von Cloudflare in `wrangler` und nicht zur gebauten Seite; sie ist Datei für Datei gleich (geprüft am 31.12.2026).
+3. **Der Eintrag unter `overrides` kann wegfallen, sobald `miniflare` selbst `ws` ab 8.23.4 verlangt** (zu sehen mit `npm ls ws` ohne den Eintrag). Wer `wrangler` aktualisiert, prüft es dabei.
+4. **Ohne eigenes Issue und zusammen mit den Datenschutztexten (#136 bis #140),** einmalige Ausnahme von Sebastian. Auf die Frage „Passt die Vorschau, und soll die Korrektur mit in den Pull Request #141?“ antwortete er am 31.12.2026 im Chat mit der Steuerungssession: „Ja, mit in diesen pr“.
