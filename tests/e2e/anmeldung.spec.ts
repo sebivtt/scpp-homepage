@@ -434,6 +434,12 @@ test.describe('Meldungen nach dem Absenden und Klicken', () => {
     ]);
   });
 
+  // Die Testseite läuft ohne das Programm von Cloudflare, zeigt also, was ohne dessen Zutun in der Zwischenseite steht.
+  test('die Zwischenseite zeigt ohne gültigen Link genau einen Absatz, ohne leere darum (#146, unabhängige Prüfung)', async ({ page }) => {
+    await page.goto('/anmeldung/bestaetigen');
+    await expect(page.getByRole('main').locator('p')).toHaveText(['Dieser Link ist abgelaufen. Bitte melde dich noch einmal an.']);
+  });
+
   test('nach einem abgelaufenen Link führt ein Link zurück zum Formular (S13)', async ({ page }) => {
     await page.goto('/anmeldung/abgelaufen');
     await page.getByRole('main').getByRole('link', { name: 'melde dich noch einmal an' }).click();
