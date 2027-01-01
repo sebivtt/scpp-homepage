@@ -538,6 +538,13 @@ test.describe('Datenschutz: Links zu den Abschnitten und kurze Absätze (#143)',
     expect(tooLong).toEqual([]);
   });
 
+  test('Unter „Wie lange“ steht im selben Absatz, dass der Name nur nach Austritt oder Entfernen verschwindet (unabhängige Prüfung, Befund 1)', async ({ page }) => {
+    await page.goto('/datenschutz');
+    const paragraph = page.getByRole('paragraph').filter({ hasText: 'bleiben erledigt, aber ohne deinen Namen' });
+    await expect(paragraph).toHaveCount(1);
+    await expect(paragraph).toContainText('Trittst du aus einem Spiel aus oder wirst du entfernt');
+  });
+
   test('Carla erreicht alle fünf Links mit der Tastatur und sieht, welcher ausgewählt ist (G2)', async ({ page }) => {
     await page.goto('/datenschutz');
     const links = sectionNav(page).getByRole('link');
