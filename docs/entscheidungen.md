@@ -515,3 +515,10 @@ Geklärt mit `grill-me` am 01.01.2027; Szenarien und Protokoll in #143, Kommenta
 2. **Die Adressen der Abschnitte sind fest:** `/datenschutz#vereinsseite`, `#anmeldung`, `#bingo`, `#usa` und `#rechte`. Sie bleiben gleich, auch wenn sich eine Überschrift ändert, weil andere Seiten darauf verlinken (Anmeldeformular, Bingo: `sebivtt/bingo#195`).
 3. **Kein Absatz der Datenschutzerklärung hat mehr als 60 Wörter.** Wird ein Block geteilt, bekommt jeder Absatz einen Gedanken und „Grund: …“ einen eigenen. Ein Test meldet jeden längeren. Nicht gewählt: Unterpunkte mit Stichwort, weil sie neue Wörter brauchen.
 4. **Das Datum bei „Stand:“ im Abschnitt „Bingo“ wechselt nur, wenn sich am Inhalt etwas ändert,** nicht bei Änderungen an Aufbau oder Aussehen.
+
+## 2027-01-01 Anmeldung zur Fahrt: „Fast geschafft“ nennt 24 Stunden und Spam-Ordner (#146)
+
+Geklärt mit `grill-me` am 01.01.2027; Szenarien und Protokoll in #146, Kommentare „Szenarien (01.01.2027)“ und „Protokoll der Klärung (01.01.2027)“. Der Wortlaut steht nur in `src/lib/registration/texts.ts` und ersetzt den aus S2 und S7 in #8.
+
+1. **Wer keine Mail findet, soll an die Kontaktadresse schreiben.** Nicht gewählt: noch einmal anmelden (führt nach dem Anmeldeschluss ins Leere) oder nichts dazu sagen.
+2. **Der Text steht in zwei Absätzen:** erst, was zu tun ist und wie lange der Link gilt, dann, was ohne Mail hilft. Nicht gewählt: eine kürzere Fassung in einem Absatz.
