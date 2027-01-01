@@ -19,6 +19,6 @@ const message = resultHtml(Astro.params.result as ResultPage, legalDetails().ema
 
 <Base title="Anmeldung – Ski Club Piste&Prosecco" noindex>
   <h1>Anmeldung</h1>
-  <p set:html={message} />
+  <Fragment set:html={message} />
   <Fragment set:html={homeLinkHtml()} />
 </Base>
