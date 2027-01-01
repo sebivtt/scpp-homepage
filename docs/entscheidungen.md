@@ -499,3 +499,10 @@ Anlass: Die Paketprüfung (`npm audit`, `CONTRIBUTING.md` Abschnitt 5) meldet ho
 2. **Risiko gering:** `ws` gehört zum lokalen Nachstellen von Cloudflare in `wrangler` und nicht zur gebauten Seite; sie ist Datei für Datei gleich (geprüft am 31.12.2026).
 3. **Der Eintrag unter `overrides` kann wegfallen, sobald `miniflare` selbst `ws` ab 8.23.4 verlangt** (zu sehen mit `npm ls ws` ohne den Eintrag). Wer `wrangler` aktualisiert, prüft es dabei.
 4. **Ohne eigenes Issue und zusammen mit den Datenschutztexten (#136 bis #140),** einmalige Ausnahme von Sebastian. Auf die Frage „Passt die Vorschau, und soll die Korrektur mit in den Pull Request #141?“ antwortete er am 31.12.2026 im Chat mit der Steuerungssession: „Ja, mit in diesen pr“.
+
+## 2027-01-01 Datenschutz: was der Betreiber von Bingo sieht (#142)
+
+Geklärt mit `grill-me` am 01.01.2027; Szenarien und Protokoll in #142, Kommentare „Szenarien (01.01.2027)“ und „Protokoll der Klärung (01.01.2027)“. Der Wortlaut steht nur in `src/pages/datenschutz.astro`.
+
+1. **Ein eigener Punkt direkt nach „Was“ sagt, dass der Betreiber alles einsehen kann, was Bingo bei Supabase speichert.** Die Sätze, nach denen etwas nur bestimmte Mitspieler sehen, bleiben stehen; der Punkt ergänzt sie. Nicht gewählt: jeden dieser Sätze einzeln ergänzen oder nur den Satz zur Mail-Adresse ändern.
+2. **Der Punkt enthält die Zusage, nur nachzusehen, wenn es nötig ist.** Nicht gewählt: der Wortlaut ohne diese Zusage.
