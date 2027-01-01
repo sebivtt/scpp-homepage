@@ -1,6 +1,7 @@
 /**
  * Der Bereich „Anmeldung“ im Bearbeitungsbereich /redaktion (SPT-01 Teil B, Issue #35, Szenarien S5 und S6 aus #8):
  * offen ja/nein, Name der Fahrt, Anmeldeschluss und der Abschnitt, an dessen Ende der Knopf „Jetzt anmelden“ steht.
+ * Unter „Anmeldung offen“ erinnert ein fester Hinweis daran, den Text des Abschnitts selbst anzupassen (#148).
  * Gespeichert wird mit demselben Knopf „Speichern“ wie die Abschnitte (`app.ts`); die Regeln stehen in `registration.ts`.
  */
 import { h, markField } from './dom.ts';
@@ -23,6 +24,9 @@ export interface RegistrationArea {
 
 const IDS: Record<RegistrationField, string> = { trip: 'registration-trip', deadline: 'registration-deadline', section: 'registration-section' };
 const FILL = 'Bitte ausfüllen';
+const TEXT_REMINDER_ID = 'registration-open-note';
+const TEXT_REMINDER =
+  'Der Text des Abschnitts mit dem Knopf ändert sich nicht mit. Pass ihn beim Öffnen und Schließen selbst an. Bei offener Anmeldung gehören Termin, Ort und Kosten hinein. Schreib am besten „Anmeldung bis 30. September“, dann stimmt der Text auch nach dem Anmeldeschluss.';
 const NO_TITLE = 'Neuer Abschnitt ohne Überschrift';
 
 /** Füllt die Wahl des Abschnitts mit den Überschriften; gibt es den gewählten nicht mehr, steht „Bitte wählen“ da. */
@@ -43,7 +47,7 @@ function input(tag: 'input' | 'select', props: Record<string, string>, event: 'i
 
 /** Die Felder des Bereichs, gefüllt mit `value`; jede Änderung landet in `value` und ruft danach `changed` auf. */
 function buildFields(value: EditorRegistration, sections: EditorSection[], changed: () => void) {
-  const open = h('input', { id: 'registration-open', type: 'checkbox' }) as HTMLInputElement;
+  const open = h('input', { id: 'registration-open', type: 'checkbox', 'aria-describedby': TEXT_REMINDER_ID }) as HTMLInputElement;
   open.checked = value.open;
   open.addEventListener('change', () => {
     value.open = open.checked;
@@ -86,6 +90,7 @@ export function registrationArea(value: EditorRegistration): RegistrationArea {
       { class: 'registration-panel' },
       h('legend', {}, 'Anmeldung'),
       h('label', { class: 'check' }, fields.open, 'Anmeldung offen'),
+      h('p', { id: TEXT_REMINDER_ID, class: 'note' }, TEXT_REMINDER),
       h('label', { for: IDS.trip }, 'Name der Fahrt'),
       fields.trip,
       h('label', { for: IDS.deadline }, 'Anmeldeschluss'),
