@@ -522,3 +522,9 @@ Geklärt mit `grill-me` am 01.01.2027; Szenarien und Protokoll in #146, Kommenta
 
 1. **Wer keine Mail findet, soll an die Kontaktadresse schreiben.** Nicht gewählt: noch einmal anmelden (führt nach dem Anmeldeschluss ins Leere) oder nichts dazu sagen.
 2. **Der Text steht in zwei Absätzen:** erst, was zu tun ist und wie lange der Link gilt, dann, was ohne Mail hilft. Nicht gewählt: eine kürzere Fassung in einem Absatz.
+
+## 2027-01-01 Anmeldung zur Fahrt: Ausweg bei abgelaufenem Link (#147)
+
+Geklärt mit `grill-me` am 01.01.2027; Szenarien und Protokoll in #147, Kommentare „Szenarien (01.01.2027)“ und „Protokoll der Klärung (01.01.2027)“. Der Wortlaut steht nur in `src/lib/registration/texts.ts` und ersetzt den aus S13 in #8.
+
+1. **Ein Text für beide Fälle, egal ob die Anmeldung offen oder geschlossen ist:** noch einmal anmelden, und wenn sie schon geschlossen ist, an die Kontaktadresse schreiben. Nicht gewählt: zwei Texte je nach Stand (mehr Technik und Tests für einen seltenen Fall) oder die Kontaktadresse auf der Seite „Die Anmeldung ist geschlossen.“

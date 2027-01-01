@@ -3,7 +3,7 @@
 // tests/unit/anmeldung.test.ts ohne Browser). Mit „#78“ davor: die Szenarien aus #78, Kommentar „Szenarien (21.12.2026)“;
 // mit „#128“ davor: die aus #128, Kommentar „Szenarien (30.12.2026)“ (S4 steht in tests/e2e/rechtliches.spec.ts);
 // mit „#129“ davor: die aus #129 (die übrigen stehen in tests/e2e/abschnitte.spec.ts und tests/unit/abschnitte.test.ts).
-// mit „#146“ davor: die aus #146, Kommentar „Szenarien (01.01.2027)“.
+// mit „#146“ und „#147“ davor: die aus #146 und #147, jeweils Kommentar „Szenarien (01.01.2027)“.
 // In den echten Einstellungen ist die Anmeldung geschlossen. Für die offene Anmeldung baut dieser Test eine Kopie der
 // Seite mit erfundener Fahrt und schickt jede Anfrage des Browsers durch das Programm von Cloudflare (src/worker.ts),
 // das hier im Test hinter einem kleinen Server auf dem Rechner läuft. Mails gehen an einen Ersatz für Resend; nichts verlässt den Rechner.
@@ -27,6 +27,9 @@ const ALMOST_DONE = [
   'Fast geschafft: Bitte bestätige deine Anmeldung über den Link in der Mail, die wir dir geschickt haben. Erst dann kommt deine Anmeldung bei uns an. Der Link gilt 24 Stunden.',
   'Keine Mail da? Schau bitte auch im Spam-Ordner nach. Findest du sie dort nicht, schreib an kontakt@example.org.',
 ];
+// Seit #147 mit Ausweg bei geschlossener Anmeldung; ersetzt den Wortlaut aus S13 in #8.
+const EXPIRED =
+  'Dieser Link ist abgelaufen. Bitte melde dich noch einmal an. Ist die Anmeldung schon geschlossen, schreib an kontakt@example.org.';
 
 let build: CopyBuild;
 
@@ -215,6 +218,54 @@ test.describe('offene Anmeldung', () => {
     return { ...site, submitLook: look };
   }
 
+  const HOUR = 60 * 60 * 1000;
+
+  /** Meldet Anna zum Zeitpunkt `start` an und stellt die Uhr erst danach mit `wait` weiter. */
+  async function registerAt(page: Page, start: Date) {
+    let time = start.getTime();
+    const site = await serveOpenRegistration(page, () => new Date(time));
+    await page.goto(`${site.origin}/anmeldung`);
+    await fillAnna(page);
+    await form(page).getByRole('button', { name: 'Anmelden' }).click();
+    await expect(page).toHaveURL(`${site.origin}/anmeldung/fast-geschafft`);
+    return { ...site, link: confirmationLink(site.resend.mails[0]), wait: (hours: number) => (time += hours * HOUR) };
+  }
+
+  // Vier Stunden vor dem Anmeldeschluss: 25 Stunden später ist die Anmeldung geschlossen.
+  const SHORTLY_BEFORE_DEADLINE = new Date('2099-12-31T20:00:00+01:00');
+
+  test('Link nach 25 Stunden, Anmeldung noch offen: „melde dich noch einmal an“ führt zum Formular (#147 S1)', async ({ page }) => {
+    const site = await registerAt(page, new Date());
+    site.wait(25);
+    await page.goto(site.link);
+    await expect(page).toHaveURL(`${site.origin}/anmeldung/abgelaufen`);
+    await expectParagraphs(page, [EXPIRED]);
+    await page.getByRole('main').getByRole('link', { name: 'melde dich noch einmal an' }).click();
+    await expect(page).toHaveURL(`${site.origin}/anmeldung`);
+    await expect(form(page)).toBeVisible();
+  });
+
+  test('Link nach 25 Stunden, Anmeldung inzwischen geschlossen: derselbe Text, die Kontaktadresse ist ein Mail-Link (#147 S2)', async ({ page }) => {
+    const site = await registerAt(page, SHORTLY_BEFORE_DEADLINE);
+    site.wait(25);
+    await page.goto(site.link);
+    await expect(page).toHaveURL(`${site.origin}/anmeldung/abgelaufen`);
+    await expectParagraphs(page, [EXPIRED]);
+    await expect(page.getByRole('main').getByRole('link', { name: 'kontakt@example.org' })).toHaveAttribute('href', 'mailto:kontakt@example.org');
+    await page.getByRole('main').getByRole('link', { name: 'melde dich noch einmal an' }).click();
+    await expect(page.getByRole('main')).toContainText('Die Anmeldung ist geschlossen.');
+  });
+
+  test('Link läuft ab, bevor „Anmeldung bestätigen“ angetippt wird: dieselbe Meldung, Sebastian bekommt nichts (#147 S3)', async ({ page }) => {
+    const site = await registerAt(page, SHORTLY_BEFORE_DEADLINE);
+    await page.goto(site.link);
+    site.wait(25);
+    await form(page).getByRole('button', { name: 'Anmeldung bestätigen' }).click();
+    await expect(page).toHaveURL(`${site.origin}/anmeldung/abgelaufen`);
+    await expectParagraphs(page, [EXPIRED]);
+    expect(site.resend.mails.filter((mail) => mail.to.includes(CONTACT))).toEqual([]);
+  });
+
   /** Farben, Schrift und Abstände eines Knopfs. */
   const buttonLook = (button: Locator) =>
     button.evaluate((element) => {
@@ -387,7 +438,7 @@ test.describe('Meldungen nach dem Absenden und Klicken', () => {
     ['/anmeldung/fast-geschafft', '#146 S1', ALMOST_DONE],
     ['/anmeldung/danke', 'S3, S14', ['Danke, deine Anmeldung ist angekommen. Abmelden oder etwas ändern: schreib an kontakt@example.org.']],
     ['/anmeldung/zu-viele', 'S8', ['Zu viele Anmeldungen in kurzer Zeit. Bitte versuch es später noch einmal.']],
-    ['/anmeldung/abgelaufen', 'S13', ['Dieser Link ist abgelaufen. Bitte melde dich noch einmal an.']],
+    ['/anmeldung/abgelaufen', '#147 S4', [EXPIRED]],
     [
       '/anmeldung/fehler',
       'S17',
@@ -411,33 +462,35 @@ test.describe('Meldungen nach dem Absenden und Klicken', () => {
     });
   }
 
-  test('„Fast geschafft“ passt samt Mail-Adresse auf ein schmales iPhone (320 Pixel), „Zur Startseite“ steht darunter (#146 S4)', async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.goto('/anmeldung/fast-geschafft');
-    await expect(page.getByRole('main').getByRole('link', { name: 'kontakt@example.org' })).toBeVisible();
-    for (const element of await page.getByRole('main').locator('p, a').all()) {
-      const box = (await element.boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(320);
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-    await expectHomeLinkAtEnd(page);
-  });
+  for (const [path, scenario] of [
+    ['/anmeldung/fast-geschafft', '#146 S4'],
+    ['/anmeldung/abgelaufen', '#147 S5'],
+  ]) {
+    test(`${path} passt samt Mail-Adresse auf ein schmales iPhone (320 Pixel), „Zur Startseite“ steht darunter (${scenario})`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.goto(path);
+      await expect(page.getByRole('main').getByRole('link', { name: 'kontakt@example.org' })).toBeVisible();
+      for (const element of await page.getByRole('main').locator('p, a').all()) {
+        const box = (await element.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(320);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      await expectHomeLinkAtEnd(page);
+    });
+  }
 
   test('nach einem abgelaufenen Link steht „Zur Startseite“ in einer eigenen Zeile unter „melde dich noch einmal an“ (#128 S7)', async ({ page }) => {
     await page.goto('/anmeldung/abgelaufen');
     const again = page.getByRole('main').getByRole('link', { name: 'melde dich noch einmal an' });
     await expect(again).toHaveAttribute('href', '/anmeldung');
-    await expect(page.getByRole('main').getByRole('paragraph')).toHaveText([
-      'Dieser Link ist abgelaufen. Bitte melde dich noch einmal an.',
-      'Zur Startseite',
-    ]);
+    await expect(page.getByRole('main').getByRole('paragraph')).toHaveText([EXPIRED, 'Zur Startseite']);
   });
 
   // Die Testseite läuft ohne das Programm von Cloudflare, zeigt also, was ohne dessen Zutun in der Zwischenseite steht.
   test('die Zwischenseite zeigt ohne gültigen Link genau einen Absatz, ohne leere darum (#146, unabhängige Prüfung)', async ({ page }) => {
     await page.goto('/anmeldung/bestaetigen');
-    await expect(page.getByRole('main').locator('p')).toHaveText(['Dieser Link ist abgelaufen. Bitte melde dich noch einmal an.']);
+    await expect(page.getByRole('main').locator('p')).toHaveText([EXPIRED]);
   });
 
   test('nach einem abgelaufenen Link führt ein Link zurück zum Formular (S13)', async ({ page }) => {
@@ -446,8 +499,8 @@ test.describe('Meldungen nach dem Absenden und Klicken', () => {
     await expect(page).toHaveURL('/anmeldung');
   });
 
-  test('die Kontaktadresse in den Meldungen ist ein Mail-Link (S3, S17; #146 S2)', async ({ page }) => {
-    for (const path of ['/anmeldung/fast-geschafft', '/anmeldung/danke', '/anmeldung/fehler']) {
+  test('die Kontaktadresse in den Meldungen ist ein Mail-Link (S3, S17; #146 S2; #147 S2)', async ({ page }) => {
+    for (const path of ['/anmeldung/fast-geschafft', '/anmeldung/danke', '/anmeldung/abgelaufen', '/anmeldung/fehler']) {
       await page.goto(path);
       await expect(page.getByRole('main').getByRole('link', { name: 'kontakt@example.org' })).toHaveAttribute(
         'href',
