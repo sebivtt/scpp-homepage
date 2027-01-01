@@ -144,8 +144,17 @@ test.describe('offene Anmeldung', () => {
     await expect(button).toBeVisible();
     const note = form(page).getByText(PRIVACY_NOTE);
     await expect(note).toBeVisible();
-    await expect(note.getByRole('link', { name: 'Datenschutz' })).toHaveAttribute('href', '/datenschutz');
+    // Seit #143 direkt zum Abschnitt „Anmeldung zur Fahrt“ statt an den Anfang der Seite.
+    await expect(note.getByRole('link', { name: 'Datenschutz' })).toHaveAttribute('href', '/datenschutz#anmeldung');
     expect((await note.boundingBox())!.y).toBeGreaterThan((await button.boundingBox())!.y);
+  });
+
+  test('Der Link „Datenschutz“ unter dem Formular führt direkt zu „Anmeldung zur Fahrt“ (#143, S4)', async ({ page }) => {
+    const site = await serveOpenRegistration(page);
+    await page.goto(`${site.origin}/anmeldung`);
+    await form(page).getByText(PRIVACY_NOTE).getByRole('link', { name: 'Datenschutz' }).click();
+    await expect(page).toHaveURL(`${site.origin}/datenschutz#anmeldung`);
+    await expect(page.getByRole('heading', { level: 2, name: 'Anmeldung zur Fahrt' })).toBeInViewport({ ratio: 1 });
   });
 
   test('Startseite und Anmeldung laden nichts von fremden Servern und setzen keine Cookies (S11)', async ({ page, context }) => {

@@ -455,6 +455,131 @@ test.describe('Datenschutz zu dem, was der Betreiber von Bingo sieht (#142)', ()
   });
 });
 
+// Issue #143, Szenarien S1 bis S3, S5, G1 bis G4 (Kommentar „Szenarien (01.01.2027)“): Links zu den Abschnitten und kurze
+// Absätze. S4 prüft tests/e2e/anmeldung.spec.ts, V2 der Test zu „Stand:“ oben. V1 (kein Wort geändert) ist ein einmaliger
+// Vergleich mit dem Stand davor; das Ergebnis steht im Pull Request.
+/** Die fünf Links in der Reihenfolge der Seite; ihre Adressen sind fest (docs/entscheidungen.md, Eintrag zu #143). */
+const sectionLinks = [
+  { name: 'Vereinsseite', hash: '#vereinsseite' },
+  { name: 'Anmeldung zur Fahrt', hash: '#anmeldung' },
+  { name: 'Bingo', hash: '#bingo' },
+  { name: 'Dienste in den USA', hash: '#usa' },
+  { name: 'Deine Rechte', hash: '#rechte' },
+];
+
+/** Die Links unter „Direkt zum Abschnitt:“. */
+const sectionNav = (page: Page) => page.getByRole('navigation', { name: 'Direkt zum Abschnitt:' });
+
+/** Prüft, dass die Überschrift des Abschnitts zu sehen ist und die Seite dafür gesprungen ist. */
+async function expectAtSection(page: Page, { name, hash }: { name: string; hash: string }) {
+  await expect(page).toHaveURL(`/datenschutz${hash}`);
+  await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+}
+
+test.describe('Datenschutz: Links zu den Abschnitten und kurze Absätze (#143)', () => {
+  test('Anna sieht nach dem Einleitungssatz „Direkt zum Abschnitt:“ und genau fünf Links untereinander in der Reihenfolge der Seite (S2)', async ({ page }) => {
+    await page.goto('/datenschutz');
+    const nav = sectionNav(page);
+    await expect(nav.getByText('Direkt zum Abschnitt:', { exact: true })).toBeVisible();
+    const links = nav.getByRole('link');
+    await expect(links).toHaveText(sectionLinks.map(({ name }) => name));
+    expect(await links.evaluateAll((all) => all.map((link) => link.getAttribute('href')))).toEqual(sectionLinks.map(({ hash }) => hash));
+    const tops = await links.evaluateAll((all) => all.map((link) => link.getBoundingClientRect().top));
+    for (let i = 1; i < tops.length; i++) expect(tops[i]).toBeGreaterThan(tops[i - 1]);
+
+    const headings = await page.getByRole('heading', { level: 2 }).allInnerTexts();
+    expect(headings).toEqual(['Wer verantwortlich ist', ...sectionLinks.map(({ name }) => name)]);
+    const navTop = (await nav.boundingBox())!.y;
+    expect(navTop).toBeGreaterThan((await page.getByText('Hier steht, welche Daten').boundingBox())!.y);
+    expect(navTop).toBeLessThan((await page.getByRole('heading', { name: 'Wer verantwortlich ist' }).boundingBox())!.y);
+  });
+
+  for (const link of sectionLinks) {
+    test(`Ein Tipp auf „${link.name}“ führt zu diesem Abschnitt (S1, S2)`, async ({ page }) => {
+      await page.goto('/datenschutz');
+      await sectionNav(page).getByRole('link', { name: link.name, exact: true }).click();
+      await expectAtSection(page, link);
+    });
+
+    test(`/datenschutz${link.hash} öffnet direkt den Abschnitt „${link.name}“ (S3)`, async ({ page }) => {
+      await page.goto(`/datenschutz${link.hash}`);
+      await expectAtSection(page, link);
+    });
+  }
+
+  test('Ben landet so, dass die Überschrift „Bingo“ oben auf dem Bildschirm steht (S1)', async ({ page }) => {
+    await page.goto('/datenschutz');
+    await sectionNav(page).getByRole('link', { name: 'Bingo' }).click();
+    await expect(page).toHaveURL('/datenschutz#bingo');
+    const { y } = (await page.getByRole('heading', { level: 2, name: 'Bingo', exact: true }).boundingBox())!;
+    expect(y).toBeGreaterThanOrEqual(0);
+    expect(y).toBeLessThan(100);
+  });
+
+  test('Kein Absatz und kein Listenpunkt ohne Absätze hat mehr als 60 Wörter (S5)', async ({ page }) => {
+    await page.goto('/datenschutz');
+    const blocks = await page.getByRole('main').evaluate((main) => {
+      // Jeder Text zählt zum nächsten Element, das einen eigenen Block bildet; so zählt bei einem Punkt mit Absätzen
+      // der Text vor dem ersten Absatz für sich.
+      const texts = new Map<Element, string>();
+      const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        let block = walker.currentNode.parentElement!;
+        while (getComputedStyle(block).display === 'inline') block = block.parentElement!;
+        texts.set(block, (texts.get(block) ?? '') + walker.currentNode.textContent);
+      }
+      return [...texts.values()].map((text) => text.trim());
+    });
+    expect(blocks.length).toBeGreaterThan(20);
+    const tooLong = blocks
+      .map((text) => ({ words: text.split(/\s+/).length, start: text.slice(0, 60) }))
+      .filter(({ words }) => words > 60);
+    expect(tooLong).toEqual([]);
+  });
+
+  test('Carla erreicht alle fünf Links mit der Tastatur und sieht, welcher ausgewählt ist (G2)', async ({ page }) => {
+    await page.goto('/datenschutz');
+    const links = sectionNav(page).getByRole('link');
+    await expect(links).toHaveCount(5);
+    const reached: string[] = [];
+    // Davor liegt nur das Logo; zehn Schritte reichen sicher.
+    for (let i = 0; i < 10; i++) {
+      await page.keyboard.press('Tab');
+      const focused = await page.evaluate(() => {
+        const element = document.activeElement!;
+        return { hash: element.getAttribute('href') ?? '', outline: getComputedStyle(element).outlineStyle };
+      });
+      if (!focused.hash.startsWith('#')) continue;
+      expect(focused.outline).toBe('solid');
+      reached.push(focused.hash);
+    }
+    expect(reached).toEqual(sectionLinks.map(({ hash }) => hash));
+  });
+
+  test('Auch auf einem schmalen iPhone (320 Pixel) muss Anna nicht seitlich wischen (G3)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('/datenschutz');
+    await expect(sectionNav(page).getByRole('link')).toHaveCount(5);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  for (const path of ['/datenschutz', '/datenschutz#gibt-es-nicht']) {
+    test(`${path} beginnt am Seitenanfang, ohne Fehlermeldung (G4)`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      expect((await page.goto(path))?.status()).toBe(200);
+      await expect(page.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
 for (const path of pages) {
   test(`${path} endet mit dem Link „Zur Startseite“ (#128, Kommentar „Szenarien (30.12.2026)“, S4)`, async ({ page }) => {
     await page.goto(path);
@@ -487,6 +612,15 @@ test.describe('ohne JavaScript', () => {
       await page.goto(path);
       await expect(page.getByRole('main')).toContainText('Erika Musterfrau');
       await expectLegalFooter(page);
+    });
+  }
+
+  for (const link of sectionLinks) {
+    test(`Tom kommt auch ohne JavaScript über „${link.name}“ zum Abschnitt (#143, G1)`, async ({ page }) => {
+      await page.goto('/datenschutz');
+      await sectionNav(page).getByRole('link', { name: link.name, exact: true }).click();
+      await expect(page).toHaveURL(`/datenschutz${link.hash}`);
+      await expect(page.getByRole('heading', { level: 2, name: link.name, exact: true })).toBeInViewport({ ratio: 1 });
     });
   }
 });
