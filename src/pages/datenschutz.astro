@@ -3,6 +3,9 @@
 // Der Abschnitt „Bingo“ beschreibt den Stand zur Fahrt, wie er in sebivtt/bingo entschieden ist (auch was noch nicht
 // gebaut ist). Ändert sich dort, welche Daten wo und wie lange liegen, kommt vorher ein Issue hierher (sebivtt/bingo#44).
 // Die Grundlage für Dienste in den USA steht nur im Abschnitt „Dienste in den USA“ und gilt für alle Abschnitte (#81).
+// Feste Adressen der Abschnitte, höchstens 60 Wörter je Absatz und wann „Stand:“ wechselt: docs/entscheidungen.md,
+// Eintrag zu #143. Das {' '} zwischen Absätzen hält die Wörter beim Kopieren und Vorlesen getrennt; Astro entfernt den
+// Zeilenumbruch dort sonst.
 import Base from '../layouts/Base.astro';
 import { homeLinkHtml } from '../lib/home-link.ts';
 import { legalDetails } from '../lib/legal.ts';
@@ -10,6 +13,11 @@ import { legalDetails } from '../lib/legal.ts';
 const { name, email } = legalDetails();
 const mailto = `mailto:${email}`;
 const bingoAsOf = '01.01.2027';
+// Nur hier, damit Link und Abschnitt nie auseinanderlaufen. „#bingo“ ist Teil einer Adresse und hat nichts mit der Kennung
+// des Abschnitts Pisten-Bingo auf der Startseite zu tun (lastSectionId); es bleibt auch, wenn jene sich ändert.
+const anchors = { club: '#vereinsseite', registration: '#anmeldung', bingo: '#bingo', usa: '#usa', rights: '#rechte' };
+/** Die Kennung eines Abschnitts zu seiner Adresse. */
+const sectionId = (anchor: string) => anchor.slice(1);
 ---
 
 <Base title="Datenschutz – Ski Club Piste&Prosecco" linkPreview>
@@ -19,6 +27,17 @@ const bingoAsOf = '01.01.2027';
     welche Rechte du hast.
   </p>
 
+  <nav class="section-links" aria-labelledby="section-links-label">
+    <p id="section-links-label">Direkt zum Abschnitt:</p>
+    <ul>
+      <li><a href={anchors.club}>Vereinsseite</a></li>
+      <li><a href={anchors.registration}>Anmeldung zur Fahrt</a></li>
+      <li><a href={anchors.bingo}>Bingo</a></li>
+      <li><a href={anchors.usa}>Dienste in den USA</a></li>
+      <li><a href={anchors.rights}>Deine Rechte</a></li>
+    </ul>
+  </nav>
+
   <section>
     <h2>Wer verantwortlich ist</h2>
     <p>
@@ -27,7 +46,7 @@ const bingoAsOf = '01.01.2027';
     </p>
   </section>
 
-  <section>
+  <section id={sectionId(anchors.club)}>
     <h2>Vereinsseite</h2>
     <ul>
       <li>
@@ -43,13 +62,22 @@ const bingoAsOf = '01.01.2027';
       <li>
         Der Bearbeitungsbereich <code>/redaktion</code> ist nur für die Personen, die die Startseite pflegen. Zum
         Anmelden mit deinem GitHub-Konto wechselt dein Browser zur Seite von GitHub, einem US-Unternehmen; GitHub
-        verarbeitet dabei deine IP-Adresse und die Anmeldung nach seinen eigenen Regeln. Laden und Speichern laufen danach
-        über das Programm der Seite bei Cloudflare: Es fragt GitHub mit deinem Zugang aus der Anmeldung, wer du bist, und
-        liest und schreibt mit dem Zugang der GitHub App der Seite. Die Anmeldung merkt sich dein Browser nur in diesem Tab, bis du
-        dich abmeldest oder den Tab schließt; dafür setzt die Seite kein Cookie. Was du speicherst, steht mit
-        deinem GitHub-Namen öffentlich im Verlauf der Seite auf GitHub. Grund: mein berechtigtes Interesse, die Seite
-        gemeinsam zu pflegen (Art. 6 Abs. 1 lit. f DSGVO); das Merken der Anmeldung ist technisch nötig (§ 25 Abs. 2
-        Nr. 2 TDDDG).
+        verarbeitet dabei deine IP-Adresse und die Anmeldung nach seinen eigenen Regeln.{' '}
+        <p>
+          Laden und Speichern laufen danach über das Programm der Seite bei Cloudflare: Es fragt GitHub mit deinem
+          Zugang aus der Anmeldung, wer du bist, und liest und schreibt mit dem Zugang der GitHub App der Seite.
+        </p>{' '}
+        <p>
+          Die Anmeldung merkt sich dein Browser nur in diesem Tab, bis du dich abmeldest oder den Tab schließt; dafür
+          setzt die Seite kein Cookie.
+        </p>{' '}
+        <p>
+          Was du speicherst, steht mit deinem GitHub-Namen öffentlich im Verlauf der Seite auf GitHub.
+        </p>{' '}
+        <p>
+          Grund: mein berechtigtes Interesse, die Seite gemeinsam zu pflegen (Art. 6 Abs. 1 lit. f DSGVO); das Merken
+          der Anmeldung ist technisch nötig (§ 25 Abs. 2 Nr. 2 TDDDG).
+        </p>
       </li>
       <li>
         Schreibst du an <a href={mailto}>{email}</a>, leitet Cloudflare deine Mail an mein persönliches Postfach weiter.
@@ -59,7 +87,7 @@ const bingoAsOf = '01.01.2027';
     </ul>
   </section>
 
-  <section>
+  <section id={sectionId(anchors.registration)}>
     <h2>Anmeldung zur Fahrt</h2>
     <ul>
       <li>
@@ -84,11 +112,16 @@ const bingoAsOf = '01.01.2027';
       </li>
       <li>
         <strong>Schutz vor Missbrauch:</strong> Damit niemand die Anmeldung mit massenhaft Anfragen überschwemmt, merkt
-        sich die Seite bei Cloudflare eine Stunde lang, wie oft von deiner Verbindung aus angemeldet wurde; statt deiner
-        IP-Adresse speichert sie nur eine daraus berechnete Kennung, aus der sich die Adresse nicht zurückgewinnen lässt.
-        Nach dem Tipp auf „Anmeldung bestätigen“ merkt sie sich bis zu 24 Stunden eine Kennung des Links ohne deine
-        Angaben, damit ein zweiter Tipp keine zweite Mail auslöst. Grund: mein berechtigtes Interesse, die Anmeldung vor Missbrauch zu
-        schützen (Art. 6 Abs. 1 lit. f DSGVO).
+        sich die Seite bei Cloudflare eine Stunde lang, wie oft von deiner Verbindung aus angemeldet wurde; statt
+        deiner IP-Adresse speichert sie nur eine daraus berechnete Kennung, aus der sich die Adresse nicht
+        zurückgewinnen lässt.{' '}
+        <p>
+          Nach dem Tipp auf „Anmeldung bestätigen“ merkt sie sich bis zu 24 Stunden eine Kennung des Links ohne deine
+          Angaben, damit ein zweiter Tipp keine zweite Mail auslöst.
+        </p>{' '}
+        <p>
+          Grund: mein berechtigtes Interesse, die Anmeldung vor Missbrauch zu schützen (Art. 6 Abs. 1 lit. f DSGVO).
+        </p>
       </li>
       <li>
         <strong>Wie lange:</strong> Ich lösche deine Anmeldung spätestens 3 Monate nach der Fahrt. Abmelden, etwas ändern
@@ -97,7 +130,7 @@ const bingoAsOf = '01.01.2027';
     </ul>
   </section>
 
-  <section>
+  <section id={sectionId(anchors.bingo)}>
     <h2>Bingo</h2>
     <p>
       Bingo (<code>bingo.scpisteundprosecco.de</code>) ist unser Spiel für die Fahrt. Dieser Abschnitt beschreibt Bingo,
@@ -105,16 +138,29 @@ const bingoAsOf = '01.01.2027';
     </p>
     <ul>
       <li>
-        <strong>Was:</strong> Zum Anmelden deine Mail-Adresse; die sieht kein Mitspieler, nur ich als Betreiber. Bei der
-        Anmeldung speichert Supabase dazu technisch IP-Adresse und Browser. Deinen Anzeigenamen, deine Spielstände
-        und die Fotos und Videos, die du hochlädst, sehen alle Mitspieler deines Spiels. Bittest du um eine Bestätigung,
-        sehen auch das alle Mitspieler deines Spiels; wen du als Zeugen nennst, sieht nur diese Person. Bestätigst du oder
-        lehnst du ab, sieht deinen Namen, wer gefragt hat, und wer danach noch antworten will. Schreibst du beim Ablehnen
-        einen Grund dazu, sieht ihn nur, wer gefragt hat. Den Zeugen und den Ablehnungsgrund gibst du freiwillig an.
-        Grund: Ohne diese Angaben kannst du nicht mitspielen (Art. 6 Abs. 1 lit. b DSGVO). Titel, Aufgaben und
-        Einstellungen eines Spiels kann jeder, der die Aufgaben sehen darf, in ein eigenes neues Spiel kopieren. Dort sehen
-        sie dessen Mitspieler, und die Kopie bleibt, auch wenn das erste Spiel gelöscht wird. Spielstände, Fotos und Videos
-        werden nicht kopiert.
+        <strong>Was:</strong> Zum Anmelden deine Mail-Adresse; die sieht kein Mitspieler, nur ich als Betreiber. Bei
+        der Anmeldung speichert Supabase dazu technisch IP-Adresse und Browser.{' '}
+        <p>
+          Deinen Anzeigenamen, deine Spielstände und die Fotos und Videos, die du hochlädst, sehen alle Mitspieler
+          deines Spiels.
+        </p>{' '}
+        <p>
+          Bittest du um eine Bestätigung, sehen auch das alle Mitspieler deines Spiels; wen du als Zeugen nennst, sieht
+          nur diese Person.
+        </p>{' '}
+        <p>
+          Bestätigst du oder lehnst du ab, sieht deinen Namen, wer gefragt hat, und wer danach noch antworten will.
+          Schreibst du beim Ablehnen einen Grund dazu, sieht ihn nur, wer gefragt hat. Den Zeugen und den
+          Ablehnungsgrund gibst du freiwillig an.
+        </p>{' '}
+        <p>
+          Grund: Ohne diese Angaben kannst du nicht mitspielen (Art. 6 Abs. 1 lit. b DSGVO).
+        </p>{' '}
+        <p>
+          Titel, Aufgaben und Einstellungen eines Spiels kann jeder, der die Aufgaben sehen darf, in ein eigenes neues
+          Spiel kopieren. Dort sehen sie dessen Mitspieler, und die Kopie bleibt, auch wenn das erste Spiel gelöscht
+          wird. Spielstände, Fotos und Videos werden nicht kopiert.
+        </p>
       </li>
       <li>
         <strong>Was ich als Betreiber sehe:</strong> Ich kann alles einsehen, was Bingo bei Supabase speichert, auch
@@ -123,10 +169,13 @@ const bingoAsOf = '01.01.2027';
         bittest.
       </li>
       <li>
-        <strong>Aus einem Spiel entfernt:</strong> Entfernt dich der Ersteller eines Spiels, speichert Bingo das, damit du
-        nicht von selbst wieder beitreten kannst. Sehen kann das nur der Ersteller. Der Eintrag bleibt, bis er dich wieder
-        zulässt oder bis das Spiel oder dein Konto gelöscht wird. Grund: das berechtigte Interesse, Spiele vor ungebetenen
-        Mitspielern zu schützen (Art. 6 Abs. 1 lit. f DSGVO).
+        <strong>Aus einem Spiel entfernt:</strong> Entfernt dich der Ersteller eines Spiels, speichert Bingo das, damit
+        du nicht von selbst wieder beitreten kannst. Sehen kann das nur der Ersteller. Der Eintrag bleibt, bis er dich
+        wieder zulässt oder bis das Spiel oder dein Konto gelöscht wird.{' '}
+        <p>
+          Grund: das berechtigte Interesse, Spiele vor ungebetenen Mitspielern zu schützen (Art. 6 Abs. 1 lit. f
+          DSGVO).
+        </p>
       </li>
       <li>
         <strong>Letzter Besuch:</strong> Bingo speichert zu deinem Konto, wann du die App zuletzt geöffnet hast, um dir
@@ -135,47 +184,88 @@ const bingoAsOf = '01.01.2027';
         (Art. 6 Abs. 1 lit. f DSGVO).
       </li>
       <li>
-        <strong>Wo:</strong> Daten, Fotos und Videos liegen bei Supabase in der Region Frankfurt. Die App selbst liefert
-        Cloudflare aus, wie die Vereinsseite. Die Anmelde-Mails und die Erinnerungsmails nach Spielende verschickt Resend, ein US-Unternehmen, aus Irland; die
-        verschickten Mails mit deiner Adresse speichert Resend 30 Tage in den USA. In den Erinnerungsmails stehen der Titel
-        des Spiels und, wer gewonnen hat. Bingo merkt sich, welche Erinnerung du schon bekommen hast, damit jede nur einmal
-        kommt; das sieht kein Mitspieler, und es wird mit dem Spiel oder deinem Konto gelöscht.
+        <strong>Wo:</strong> Daten, Fotos und Videos liegen bei Supabase in der Region Frankfurt. Die App selbst
+        liefert Cloudflare aus, wie die Vereinsseite.{' '}
+        <p>
+          Die Anmelde-Mails und die Erinnerungsmails nach Spielende verschickt Resend, ein US-Unternehmen, aus Irland;
+          die verschickten Mails mit deiner Adresse speichert Resend 30 Tage in den USA.
+        </p>{' '}
+        <p>
+          In den Erinnerungsmails stehen der Titel des Spiels und, wer gewonnen hat. Bingo merkt sich, welche
+          Erinnerung du schon bekommen hast, damit jede nur einmal kommt; das sieht kein Mitspieler, und es wird mit
+          dem Spiel oder deinem Konto gelöscht.
+        </p>
       </li>
       <li>
-        <strong>Sicherung:</strong> Damit keine Spielstände verloren gehen, entsteht jede Nacht eine Sicherung ohne Fotos
-        und Videos; deine Mail-Adresse ist darin enthalten. Sie entsteht bei Supabase in Frankfurt, wo die Daten ohnehin
-        liegen. Danach liegt sie nicht öffentlich bei Cloudflare, in einem auf die EU festgelegten Speicher, und wird nach
-        30 Tagen gelöscht. Was bei Bingo gelöscht wird, ist deshalb spätestens 30 Tage später auch aus den Sicherungen
-        verschwunden. Muss ich eine Sicherung zurückspielen, liegt sie dafür kurz auf meinem Rechner. Grund: mein
-        berechtigtes Interesse, Spielstände vor Verlust zu schützen (Art. 6 Abs. 1 lit. f DSGVO).
+        <strong>Sicherung:</strong> Damit keine Spielstände verloren gehen, entsteht jede Nacht eine Sicherung ohne
+        Fotos und Videos; deine Mail-Adresse ist darin enthalten. Sie entsteht bei Supabase in Frankfurt, wo die Daten
+        ohnehin liegen.{' '}
+        <p>
+          Danach liegt sie nicht öffentlich bei Cloudflare, in einem auf die EU festgelegten Speicher, und wird nach 30
+          Tagen gelöscht. Was bei Bingo gelöscht wird, ist deshalb spätestens 30 Tage später auch aus den Sicherungen
+          verschwunden.
+        </p>{' '}
+        <p>
+          Muss ich eine Sicherung zurückspielen, liegt sie dafür kurz auf meinem Rechner.
+        </p>{' '}
+        <p>
+          Grund: mein berechtigtes Interesse, Spielstände vor Verlust zu schützen (Art. 6 Abs. 1 lit. f DSGVO).
+        </p>
       </li>
       <li>
-        <strong>Mitteilungen aufs Handy:</strong> Nur wenn du sie einschaltest, speichert Bingo eine Zustelladresse deines
-        Geräts. Änderst du, welche Mitteilungen du aus einem Spiel möchtest, speichert Bingo auch das. Zugestellt werden sie
-        über Apple, ein US-Unternehmen. Apple erfährt dabei die Zustelladresse, den Zeitpunkt und dass die Mitteilung von
-        Bingo kommt; der Inhalt (Namen, Aufgabe und Spieltitel) ist verschlüsselt. Die Zustelladresse löscht Bingo, wenn du
-        dich abmeldest oder dein Konto gelöscht wird, sonst, sobald Apple meldet, dass dein Gerät keine Mitteilungen mehr
-        annimmt. Grund: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO); du kannst sie jederzeit in den Einstellungen deines
-        iPhones oder iPads zurücknehmen.
+        <strong>Mitteilungen aufs Handy:</strong> Nur wenn du sie einschaltest, speichert Bingo eine Zustelladresse
+        deines Geräts. Änderst du, welche Mitteilungen du aus einem Spiel möchtest, speichert Bingo auch das.{' '}
+        <p>
+          Zugestellt werden sie über Apple, ein US-Unternehmen. Apple erfährt dabei die Zustelladresse, den Zeitpunkt
+          und dass die Mitteilung von Bingo kommt; der Inhalt (Namen, Aufgabe und Spieltitel) ist verschlüsselt.
+        </p>{' '}
+        <p>
+          Die Zustelladresse löscht Bingo, wenn du dich abmeldest oder dein Konto gelöscht wird, sonst, sobald Apple
+          meldet, dass dein Gerät keine Mitteilungen mehr annimmt.
+        </p>{' '}
+        <p>
+          Grund: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO); du kannst sie jederzeit in den Einstellungen deines
+          iPhones oder iPads zurücknehmen.
+        </p>
       </li>
       <li>
-        <strong>Im Browser:</strong> Bingo merkt sich in deinem Browser deine Anmeldung und hält einen Zwischenspeicher,
-        damit du auch ohne Netz spielen kannst. Was du ohne Netz abhakst, aufnimmst oder anfragst, wartet dort, bis es
-        gesendet ist; so lange sieht es niemand außer dir. Kann es nicht mehr angenommen werden, etwa weil es zu spät
-        ankommt oder du nicht mehr mitspielst, bleiben Fotos und Videos nur auf deinem Handy, bis du sie sicherst oder
-        verwirfst. Beim Abmelden wird all das gelöscht. All das ist technisch nötig, dafür brauchst du nicht einzuwilligen
-        (§ 25 Abs. 2 Nr. 2 TDDDG).
+        <strong>Im Browser:</strong> Bingo merkt sich in deinem Browser deine Anmeldung und hält einen
+        Zwischenspeicher, damit du auch ohne Netz spielen kannst.{' '}
+        <p>
+          Was du ohne Netz abhakst, aufnimmst oder anfragst, wartet dort, bis es gesendet ist; so lange sieht es
+          niemand außer dir.
+        </p>{' '}
+        <p>
+          Kann es nicht mehr angenommen werden, etwa weil es zu spät ankommt oder du nicht mehr mitspielst, bleiben
+          Fotos und Videos nur auf deinem Handy, bis du sie sicherst oder verwirfst.
+        </p>{' '}
+        <p>
+          Beim Abmelden wird all das gelöscht.
+        </p>{' '}
+        <p>
+          All das ist technisch nötig, dafür brauchst du nicht einzuwilligen (§ 25 Abs. 2 Nr. 2 TDDDG).
+        </p>
       </li>
       <li>
         <strong>Wie lange:</strong> Fotos und Videos werden 30 Tage nach Spielende gelöscht; bis dahin kannst du sie
-        herunterladen. Trittst du aus einem Spiel aus oder wirst du entfernt, werden deine Spielstände, Fotos und Videos
-        in diesem Spiel sofort gelöscht. Felder, die du anderen bestätigt hast, bleiben erledigt, aber ohne deinen Namen.
-        Dein Name verschwindet auch bei Feldern, die du abgelehnt hast oder bei denen du als Zeuge genannt bist. Hast du
-        beim Ablehnen einen Grund geschrieben, bleibt er ohne deinen Namen gespeichert, bis neu gefragt wird. All das gilt
-        auch, wenn dein Konto gelöscht wird. Alles Übrige, also Mail-Adresse, Anzeigename und deine übrigen Spielstände,
-        bleibt, bis du um Löschung bittest. Ausnahme: Wird das Konto eines Erstellers gelöscht, werden auch alle Spiele
-        gelöscht, die er angelegt hat, laufende wie beendete. Damit verschwinden dort auch die Spielstände,
-        Fotos und Videos aller Mitspieler.
+        herunterladen.{' '}
+        <p>
+          Trittst du aus einem Spiel aus oder wirst du entfernt, werden deine Spielstände, Fotos und Videos in diesem
+          Spiel sofort gelöscht. Felder, die du anderen bestätigt hast, bleiben erledigt, aber ohne deinen Namen. Dein
+          Name verschwindet auch bei Feldern, die du abgelehnt hast oder bei denen du als Zeuge genannt bist.
+        </p>{' '}
+        <p>
+          Hast du beim Ablehnen einen Grund geschrieben, bleibt er ohne deinen Namen gespeichert, bis neu gefragt wird.
+          All das gilt auch, wenn dein Konto gelöscht wird.
+        </p>{' '}
+        <p>
+          Alles Übrige, also Mail-Adresse, Anzeigename und deine übrigen Spielstände, bleibt, bis du um Löschung
+          bittest.
+        </p>{' '}
+        <p>
+          Ausnahme: Wird das Konto eines Erstellers gelöscht, werden auch alle Spiele gelöscht, die er angelegt hat,
+          laufende wie beendete. Damit verschwinden dort auch die Spielstände, Fotos und Videos aller Mitspieler.
+        </p>
       </li>
       <li>
         <strong>Früher löschen:</strong> Möchtest du, dass ich deine Daten früher lösche, schreib
@@ -184,21 +274,29 @@ const bingoAsOf = '01.01.2027';
     </ul>
   </section>
 
-  <section>
+  <section id={sectionId(anchors.usa)}>
     <h2>Dienste in den USA</h2>
     <p>
-      Einige Dienste, die die Vereinsseite, die Anmeldung zur Fahrt und Bingo nutzen, gehören US-Unternehmen: Cloudflare
-      (liefert die Seiten aus, führt ihr Programm aus, leitet Mails weiter und speichert die nächtliche Sicherung von
-      Bingo in der EU), GitHub (Bearbeitungsbereich), Resend (verschickt Mails), Supabase (speichert die Daten von
-      Bingo in Frankfurt) und Apple (stellt die Mitteilungen von Bingo zu). Dabei können Daten in die USA gelangen. Grundlage dafür ist das EU-US Data Privacy
-      Framework: Die EU-Kommission hat entschieden, dass dort eingetragene Unternehmen Daten ausreichend schützen
-      (Art. 45 DSGVO). Wo ein Dienst dort nicht eingetragen ist, gelten die Standardvertragsklauseln der EU, die er mit seinen Kunden vereinbart (Art. 46 Abs. 2 lit. c DSGVO).
-      Eine Kopie bekommst du auf Anfrage an <a href={mailto}>{email}</a>. Mit Apple habe ich keinen eigenen Vertrag: Apple
-      stützt sich nach eigenen Angaben ebenfalls auf die Standardklauseln der EU; eine Kopie davon bekommst du bei Apple.
+      Einige Dienste, die die Vereinsseite, die Anmeldung zur Fahrt und Bingo nutzen, gehören US-Unternehmen:
+      Cloudflare (liefert die Seiten aus, führt ihr Programm aus, leitet Mails weiter und speichert die nächtliche
+      Sicherung von Bingo in der EU), GitHub (Bearbeitungsbereich), Resend (verschickt Mails), Supabase (speichert die
+      Daten von Bingo in Frankfurt) und Apple (stellt die Mitteilungen von Bingo zu).
+    </p>{' '}
+    <p>
+      Dabei können Daten in die USA gelangen. Grundlage dafür ist das EU-US Data Privacy Framework: Die EU-Kommission
+      hat entschieden, dass dort eingetragene Unternehmen Daten ausreichend schützen (Art. 45 DSGVO).
+    </p>{' '}
+    <p>
+      Wo ein Dienst dort nicht eingetragen ist, gelten die Standardvertragsklauseln der EU, die er mit seinen Kunden
+      vereinbart (Art. 46 Abs. 2 lit. c DSGVO). Eine Kopie bekommst du auf Anfrage an <a href={mailto}>{email}</a>.
+    </p>{' '}
+    <p>
+      Mit Apple habe ich keinen eigenen Vertrag: Apple stützt sich nach eigenen Angaben ebenfalls auf die
+      Standardklauseln der EU; eine Kopie davon bekommst du bei Apple.
     </p>
   </section>
 
-  <section>
+  <section id={sectionId(anchors.rights)}>
     <h2>Deine Rechte</h2>
     <p>
       Du kannst Auskunft über deine Daten verlangen, ihre Berichtigung, Löschung oder Einschränkung, der Verarbeitung
@@ -211,3 +309,26 @@ const bingoAsOf = '01.01.2027';
   </section>
   <Fragment set:html={homeLinkHtml()} />
 </Base>
+
+<style>
+  /* Mit dem Daumen sicher zu treffen (#143): jeder Link gut 44 Pixel hoch. */
+  .section-links p,
+  .section-links ul {
+    margin-block: 0;
+  }
+  .section-links a {
+    display: inline-block;
+    padding-block: 0.6rem;
+  }
+  /* Nach einem Sprung bleibt über der Überschrift etwas Luft. */
+  section {
+    scroll-margin-top: var(--space-s);
+  }
+  /* Absätze innerhalb eines Punkts stehen enger als die Punkte untereinander, damit Zusammengehöriges erkennbar bleibt. */
+  section li + li {
+    margin-top: var(--space-s);
+  }
+  section li > p {
+    margin: var(--space-xs) 0 0;
+  }
+</style>

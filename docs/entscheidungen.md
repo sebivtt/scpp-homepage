@@ -506,3 +506,12 @@ Geklärt mit `grill-me` am 01.01.2027; Szenarien und Protokoll in #142, Kommenta
 
 1. **Ein eigener Punkt direkt nach „Was“ sagt, dass der Betreiber alles einsehen kann, was Bingo bei Supabase speichert.** Die Sätze, nach denen etwas nur bestimmte Mitspieler sehen, bleiben stehen; der Punkt ergänzt sie. Nicht gewählt: jeden dieser Sätze einzeln ergänzen oder nur den Satz zur Mail-Adresse ändern.
 2. **Der Punkt enthält die Zusage, nur nachzusehen, wenn es nötig ist.** Nicht gewählt: der Wortlaut ohne diese Zusage.
+
+## 2027-01-01 Datenschutzerklärung: Links zu den Abschnitten und kurze Absätze (#143)
+
+Geklärt mit `grill-me` am 01.01.2027; Szenarien und Protokoll in #143, Kommentare „Szenarien (01.01.2027)“ und „Protokoll der Klärung (01.01.2027)“. Anlass: Auf dem iPhone war die Seite gut 14 Bildschirme hoch, ohne Übersicht und mit Blöcken bis rund 150 Wörter.
+
+1. **Oben stehen unter „Direkt zum Abschnitt:“ fünf Links untereinander, der ganze Text bleibt sichtbar.** Nicht gewählt: aufklappbare Abschnitte und Links „Nach oben“.
+2. **Die Adressen der Abschnitte sind fest:** `/datenschutz#vereinsseite`, `#anmeldung`, `#bingo`, `#usa` und `#rechte`. Sie bleiben gleich, auch wenn sich eine Überschrift ändert, weil andere Seiten darauf verlinken (Anmeldeformular, Bingo: `sebivtt/bingo#195`).
+3. **Kein Absatz der Datenschutzerklärung hat mehr als 60 Wörter.** Wird ein Block geteilt, bekommt jeder Absatz einen Gedanken und „Grund: …“ einen eigenen. Ein Test meldet jeden längeren. Nicht gewählt: Unterpunkte mit Stichwort, weil sie neue Wörter brauchen.
+4. **Das Datum bei „Stand:“ im Abschnitt „Bingo“ wechselt nur, wenn sich am Inhalt etwas ändert,** nicht bei Änderungen an Aufbau oder Aussehen.
