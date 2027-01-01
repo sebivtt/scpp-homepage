@@ -10,7 +10,7 @@ import { legalDetails } from '../../lib/legal.ts';
 import { region } from '../../lib/registration/form.ts';
 import { resultHtml } from '../../lib/registration/texts.ts';
 
-const content = region('registration-confirm', `<p>${resultHtml('abgelaufen', legalDetails().email)}</p>`);
+const content = region('registration-confirm', resultHtml('abgelaufen', legalDetails().email));
 ---
 
 <Base title="Anmeldung – Ski Club Piste&Prosecco" noindex>
