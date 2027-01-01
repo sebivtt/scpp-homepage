@@ -41,6 +41,7 @@ Jede Seite nutzt `src/layouts/Base.astro`; das bringt Kopf, Fußzeile und Stil m
 - **Alle anderen Seiten:** schmaler Sand-Kopf mit kleinem Logo, das zur Startseite führt.
 - Darunter der Inhalt auf Creme, unten die Fußzeile mit einer dünnen Karamell-Linie darüber: links „© 2026 Ski Club Piste&Prosecco“, rechts „Impressum · Datenschutz“; reicht der Platz nicht (iPhone), untereinander und linksbündig. Sie steht immer ganz unten, auch wenn die Seite kürzer als der Bildschirm ist.
 - **„Zur Startseite“** (`src/lib/home-link.ts`, #128): einfacher Textlink, kein Knopf, in einer eigenen Zeile am Ende des Inhalts. Welche Seiten ihn haben und welche bewusst nicht: `docs/entscheidungen.md`, „Link „Zur Startseite“ (#128)“ (30.12.2026).
+- **Links zu Abschnitten** (`/datenschutz`, #143): Liste untereinander, jeder Link gut 44 Pixel hoch, damit ihn der Daumen sicher trifft. Hat ein Listenpunkt mehrere Absätze, stehen sie enger als die Punkte untereinander.
 
 ## Knöpfe und Formulare
 

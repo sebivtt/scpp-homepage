@@ -95,7 +95,7 @@ export function renderForm(
     // Für Menschen unsichtbar und nicht erreichbar; nur Programme füllen es aus (S7).
     `<div class="registration-trap" aria-hidden="true"><label for="${TRAP_FIELD}">Bitte leer lassen</label><input id="${TRAP_FIELD}" name="${TRAP_FIELD}" type="text" tabindex="-1" autocomplete="off"></div>`,
     `<button type="submit">${TEXTS.submit}</button>`,
-    '<p class="registration-note">Deine Angaben nutzen wir nur, um die Fahrt zu organisieren. Mehr dazu im <a href="/datenschutz">Datenschutz</a>.</p>',
+    '<p class="registration-note">Deine Angaben nutzen wir nur, um die Fahrt zu organisieren. Mehr dazu im <a href="/datenschutz#anmeldung">Datenschutz</a>.</p>',
     '</form>',
   ].join('\n');
 }
