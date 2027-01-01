@@ -528,3 +528,11 @@ Geklärt mit `grill-me` am 01.01.2027; Szenarien und Protokoll in #146, Kommenta
 Geklärt mit `grill-me` am 01.01.2027; Szenarien und Protokoll in #147, Kommentare „Szenarien (01.01.2027)“ und „Protokoll der Klärung (01.01.2027)“. Der Wortlaut steht nur in `src/lib/registration/texts.ts` und ersetzt den aus S13 in #8.
 
 1. **Ein Text für beide Fälle, egal ob die Anmeldung offen oder geschlossen ist:** noch einmal anmelden, und wenn sie schon geschlossen ist, an die Kontaktadresse schreiben. Nicht gewählt: zwei Texte je nach Stand (mehr Technik und Tests für einen seltenen Fall) oder die Kontaktadresse auf der Seite „Die Anmeldung ist geschlossen.“
+
+## 2027-01-01 `/redaktion`: Erinnerung an den Text beim Öffnen der Anmeldung (#148)
+
+Geklärt mit `grill-me` am 01.01.2027; Szenarien und Protokoll in #148, Kommentare „Szenarien (01.01.2027)“ und „Protokoll der Klärung (01.01.2027)“. Der Wortlaut steht nur in `src/lib/redaktion/registration-area.ts`.
+
+1. **Der Hinweis steht immer unter „Anmeldung offen“**, bei offener und geschlossener Anmeldung. Nicht gewählt: nur beim Umschalten oder nur, solange die Anmeldung offen ist.
+2. **Er rät zu „Anmeldung bis 30. September“**, weil der Text dann auch nach dem Anmeldeschluss stimmt, ohne dass jemand `/redaktion` öffnet. Das Datum ist ein festes Beispiel. Nicht gewählt: eine Fassung ohne diesen Tipp.
+3. **Die Seite erinnert nur:** Sie ändert und prüft den Text nicht, und Speichern geht ohne Rückfrage.
