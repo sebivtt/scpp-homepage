@@ -3,6 +3,7 @@
 // tests/unit/anmeldung.test.ts ohne Browser). Mit „#78“ davor: die Szenarien aus #78, Kommentar „Szenarien (21.12.2026)“;
 // mit „#128“ davor: die aus #128, Kommentar „Szenarien (30.12.2026)“ (S4 steht in tests/e2e/rechtliches.spec.ts);
 // mit „#129“ davor: die aus #129 (die übrigen stehen in tests/e2e/abschnitte.spec.ts und tests/unit/abschnitte.test.ts).
+// mit „#146“ davor: die aus #146, Kommentar „Szenarien (01.01.2027)“.
 // In den echten Einstellungen ist die Anmeldung geschlossen. Für die offene Anmeldung baut dieser Test eine Kopie der
 // Seite mit erfundener Fahrt und schickt jede Anfrage des Browsers durch das Programm von Cloudflare (src/worker.ts),
 // das hier im Test hinter einem kleinen Server auf dem Rechner läuft. Mails gehen an einen Ersatz für Resend; nichts verlässt den Rechner.
@@ -21,7 +22,11 @@ const OPEN = { open: true, trip: 'Testfahrt 2099', deadline: '2099-12-31', secti
 const CONTACT = 'kontakt@scpisteundprosecco.de';
 const PRIVACY_NOTE = 'Deine Angaben nutzen wir nur, um die Fahrt zu organisieren. Mehr dazu im Datenschutz.';
 const CONFIRM_QUESTION = 'Fast fertig: Tippe auf den Knopf, damit deine Anmeldung zu „Testfahrt 2099“ bei uns ankommt.';
-const ALMOST_DONE = 'Fast geschafft: Bitte bestätige deine Anmeldung über den Link in der Mail, die wir dir geschickt haben.';
+// Seit #146 in zwei Absätzen; ersetzt den Wortlaut aus S2 und S7 in #8.
+const ALMOST_DONE = [
+  'Fast geschafft: Bitte bestätige deine Anmeldung über den Link in der Mail, die wir dir geschickt haben. Erst dann kommt deine Anmeldung bei uns an. Der Link gilt 24 Stunden.',
+  'Keine Mail da? Schau bitte auch im Spam-Ordner nach. Findest du sie dort nicht, schreib an kontakt@example.org.',
+];
 
 let build: CopyBuild;
 
@@ -104,6 +109,10 @@ async function serveOpenRegistration(page: Page, now = () => new Date()) {
 }
 
 const form = (page: Page) => page.getByRole('main').locator('form');
+
+/** Die Seite zeigt genau diese Absätze und darunter in einer eigenen Zeile „Zur Startseite“. */
+const expectParagraphs = (page: Page, paragraphs: readonly string[]) =>
+  expect(page.getByRole('main').getByRole('paragraph')).toHaveText([...paragraphs, 'Zur Startseite']);
 
 async function fillAnna(page: Page, fields: Partial<typeof anna> = {}) {
   const values = { ...anna, ...fields };
@@ -280,14 +289,14 @@ test.describe('offene Anmeldung', () => {
   test.describe('ohne JavaScript', () => {
     test.use({ javaScriptEnabled: false });
 
-    test('anmelden, Mail bekommen, Link öffnen, bestätigen: Sebastian bekommt die Anmeldung (S2, S3, S18; #78 S1–S3)', async ({ page }) => {
+    test('anmelden, Mail bekommen, Link öffnen, bestätigen: Sebastian bekommt die Anmeldung (S2, S3, S18; #78 S1–S3; #146 S1)', async ({ page }) => {
       const site = await serveOpenRegistration(page);
       const { resend } = site;
       await page.goto(`${site.origin}/anmeldung`);
       await fillAnna(page);
       await form(page).getByRole('button', { name: 'Anmelden' }).click();
       await expect(page).toHaveURL(`${site.origin}/anmeldung/fast-geschafft`);
-      await expect(page.getByRole('main')).toContainText(ALMOST_DONE);
+      await expectParagraphs(page, ALMOST_DONE);
       expect(resend.mails.map((mail) => mail.to)).toEqual([[anna.email]]);
 
       await page.goto(confirmationLink(resend.mails[0]));
@@ -301,6 +310,24 @@ test.describe('offene Anmeldung', () => {
       const toSebastian = resend.mails.filter((mail) => mail.to.includes(CONTACT));
       expect(toSebastian).toHaveLength(1);
       expect(toSebastian[0].text).toContain(anna.message);
+    });
+
+    test('füllt ein Programm das unsichtbare Feld aus, sieht es dieselbe Seite wie Anna, und es geht keine Mail raus (#146 S3)', async ({ page }) => {
+      const site = await serveOpenRegistration(page);
+      await page.goto(`${site.origin}/anmeldung`);
+      await fillAnna(page);
+      await form(page).locator('input[name="website"]').fill('https://spam.example.org', { force: true });
+      await form(page).getByRole('button', { name: 'Anmelden' }).click();
+      await expect(page).toHaveURL(`${site.origin}/anmeldung/fast-geschafft`);
+      await expectParagraphs(page, ALMOST_DONE);
+      expect(site.resend.mails).toEqual([]);
+    });
+
+    test('wer „Fast geschafft“ direkt aufruft, sieht denselben Text, und es geht keine Mail raus (#146 S5)', async ({ page }) => {
+      const site = await serveOpenRegistration(page);
+      await page.goto(`${site.origin}/anmeldung/fast-geschafft`);
+      await expectParagraphs(page, ALMOST_DONE);
+      expect(site.resend.mails).toEqual([]);
     });
 
     test('fehlende oder ungültige Angaben: Meldung am Feld, Eingaben bleiben, nichts wird verschickt (S12)', async ({ page }) => {
@@ -357,23 +384,23 @@ test.describe('geschlossene Anmeldung (wie in den echten Einstellungen)', () => 
 
 test.describe('Meldungen nach dem Absenden und Klicken', () => {
   const results = [
-    ['/anmeldung/fast-geschafft', 'S2, S7', ALMOST_DONE],
-    ['/anmeldung/danke', 'S3, S14', 'Danke, deine Anmeldung ist angekommen. Abmelden oder etwas ändern: schreib an kontakt@example.org.'],
-    ['/anmeldung/zu-viele', 'S8', 'Zu viele Anmeldungen in kurzer Zeit. Bitte versuch es später noch einmal.'],
-    ['/anmeldung/abgelaufen', 'S13', 'Dieser Link ist abgelaufen. Bitte melde dich noch einmal an.'],
+    ['/anmeldung/fast-geschafft', '#146 S1', ALMOST_DONE],
+    ['/anmeldung/danke', 'S3, S14', ['Danke, deine Anmeldung ist angekommen. Abmelden oder etwas ändern: schreib an kontakt@example.org.']],
+    ['/anmeldung/zu-viele', 'S8', ['Zu viele Anmeldungen in kurzer Zeit. Bitte versuch es später noch einmal.']],
+    ['/anmeldung/abgelaufen', 'S13', ['Dieser Link ist abgelaufen. Bitte melde dich noch einmal an.']],
     [
       '/anmeldung/fehler',
       'S17',
-      'Das hat nicht geklappt. Bitte versuch es später noch einmal oder schreib an kontakt@example.org.',
+      ['Das hat nicht geklappt. Bitte versuch es später noch einmal oder schreib an kontakt@example.org.'],
     ],
   ] as const;
 
-  for (const [path, scenarios, text] of results) {
+  for (const [path, scenarios, paragraphs] of results) {
     test(`${path} zeigt den Wortlaut aus den Szenarien (${scenarios})`, async ({ page }) => {
       expect((await page.goto(path))?.status()).toBe(200);
       await expect(page).toHaveTitle('Anmeldung – Ski Club Piste&Prosecco');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anmeldung');
-      await expect(page.getByRole('main')).toContainText(text);
+      await expectParagraphs(page, paragraphs);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });
@@ -383,6 +410,19 @@ test.describe('Meldungen nach dem Absenden und Klicken', () => {
       await expectHomeLinkAtEnd(page);
     });
   }
+
+  test('„Fast geschafft“ passt samt Mail-Adresse auf ein schmales iPhone (320 Pixel), „Zur Startseite“ steht darunter (#146 S4)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('/anmeldung/fast-geschafft');
+    await expect(page.getByRole('main').getByRole('link', { name: 'kontakt@example.org' })).toBeVisible();
+    for (const element of await page.getByRole('main').locator('p, a').all()) {
+      const box = (await element.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await expectHomeLinkAtEnd(page);
+  });
 
   test('nach einem abgelaufenen Link steht „Zur Startseite“ in einer eigenen Zeile unter „melde dich noch einmal an“ (#128 S7)', async ({ page }) => {
     await page.goto('/anmeldung/abgelaufen');
@@ -400,8 +440,8 @@ test.describe('Meldungen nach dem Absenden und Klicken', () => {
     await expect(page).toHaveURL('/anmeldung');
   });
 
-  test('die Kontaktadresse in den Meldungen ist ein Mail-Link (S3, S17)', async ({ page }) => {
-    for (const path of ['/anmeldung/danke', '/anmeldung/fehler']) {
+  test('die Kontaktadresse in den Meldungen ist ein Mail-Link (S3, S17; #146 S2)', async ({ page }) => {
+    for (const path of ['/anmeldung/fast-geschafft', '/anmeldung/danke', '/anmeldung/fehler']) {
       await page.goto(path);
       await expect(page.getByRole('main').getByRole('link', { name: 'kontakt@example.org' })).toHaveAttribute(
         'href',
