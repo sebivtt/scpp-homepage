@@ -4,6 +4,7 @@
 // mit „#128“ davor: die aus #128, Kommentar „Szenarien (30.12.2026)“ (S4 steht in tests/e2e/rechtliches.spec.ts);
 // mit „#129“ davor: die aus #129 (die übrigen stehen in tests/e2e/abschnitte.spec.ts und tests/unit/abschnitte.test.ts).
 // mit „#146“ und „#147“ davor: die aus #146 und #147, jeweils Kommentar „Szenarien (01.01.2027)“.
+// mit „#148“ davor: S4 aus #148 bei offener Anmeldung (die übrigen stehen in tests/e2e/redaktion-anmeldung.spec.ts).
 // In den echten Einstellungen ist die Anmeldung geschlossen. Für die offene Anmeldung baut dieser Test eine Kopie der
 // Seite mit erfundener Fahrt und schickt jede Anfrage des Browsers durch das Programm von Cloudflare (src/worker.ts),
 // das hier im Test hinter einem kleinen Server auf dem Rechner läuft. Mails gehen an einen Ersatz für Resend; nichts verlässt den Rechner.
@@ -167,6 +168,15 @@ test.describe('offene Anmeldung', () => {
     await form(page).getByText(PRIVACY_NOTE).getByRole('link', { name: 'Datenschutz' }).click();
     await expect(page).toHaveURL(`${site.origin}/datenschutz#anmeldung`);
     await expect(page.getByRole('heading', { level: 2, name: 'Anmeldung zur Fahrt' })).toBeInViewport({ ratio: 1 });
+  });
+
+  test('#148 S4: Anna sieht den Hinweis für die Redaktion weder auf der Startseite noch im Anmeldeformular', async ({ page }) => {
+    const site = await serveOpenRegistration(page);
+    for (const path of ['/', '/anmeldung']) {
+      await page.goto(`${site.origin}${path}`);
+      await expect(page.getByRole('main')).toContainText('Testfahrt 2099');
+      await expect(page.locator('body')).not.toContainText('Pass ihn beim Öffnen und Schließen selbst an');
+    }
   });
 
   test('Startseite und Anmeldung laden nichts von fremden Servern und setzen keine Cookies (S11)', async ({ page, context }) => {
