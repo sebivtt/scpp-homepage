@@ -1,7 +1,7 @@
 // Alle Texte der Anmeldung zur Fahrt, die Besucher sehen (Issue #34). Der Wortlaut stammt aus den Szenarien in #8
-// (Kommentar „Szenarien (06.12.2026)“), der von „Fast geschafft“ aus #146. Er steht nur hier, damit die gebauten
-// Seiten und das Programm bei Cloudflare (Meldungen am Formular, geschlossene Anmeldung nach dem Anmeldeschluss)
-// dasselbe sagen.
+// (Kommentar „Szenarien (06.12.2026)“), der von „Fast geschafft“ aus #146, der zum abgelaufenen Link aus #147. Er steht
+// nur hier, damit die gebauten Seiten und das Programm bei Cloudflare (Meldungen am Formular, geschlossene Anmeldung
+// nach dem Anmeldeschluss) dasselbe sagen.
 
 /** Kurze Texte am Formular. */
 export const TEXTS = {
@@ -35,7 +35,9 @@ export const RESULTS = {
     'Keine Mail da? Schau bitte auch im Spam-Ordner nach. Findest du sie dort nicht, schreib an {email}.',
   danke: 'Danke, deine Anmeldung ist angekommen. Abmelden oder etwas ändern: schreib an {email}.',
   'zu-viele': 'Zu viele Anmeldungen in kurzer Zeit. Bitte versuch es später noch einmal.',
-  abgelaufen: 'Dieser Link ist abgelaufen. Bitte [melde dich noch einmal an](/anmeldung).',
+  // Ein Text für beide Fälle, weil die Seite fertig gebaut ist und nicht weiß, ob die Anmeldung noch offen ist (#147).
+  abgelaufen:
+    'Dieser Link ist abgelaufen. Bitte [melde dich noch einmal an](/anmeldung). Ist die Anmeldung schon geschlossen, schreib an {email}.',
   fehler: 'Das hat nicht geklappt. Bitte versuch es später noch einmal oder schreib an {email}.',
 } as const;
 
