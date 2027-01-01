@@ -184,11 +184,11 @@ test('Datenschutz: Beim Austreten oder Entfernen sind Spielstände, Fotos und Vi
 });
 
 // Bis #106 stand hier „22.12.2026“ (#36), bis #111 „29.12.2026“; das Datum wechselt mit jeder Änderung am Abschnitt.
-// #111 und #107 fallen auf denselben Tag („30.12.2026“), ebenso #136 bis #140.
-test('Datenschutz: Bei „Stand:“ im Abschnitt „Bingo“ steht das Datum der Änderung (#36 S3, #106 S5, #111 S3, #107 S5, #136 bis #140)', async ({ page }) => {
+// #111 und #107 fallen auf denselben Tag („30.12.2026“), ebenso #136 bis #140 („31.12.2026“, bis #142).
+test('Datenschutz: Bei „Stand:“ im Abschnitt „Bingo“ steht das Datum der Änderung (#36 S3, #106 S5, #111 S3, #107 S5, #136 bis #140, #142 S5)', async ({ page }) => {
   await page.goto('/datenschutz');
   const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
-  await expect(bingo).toContainText('Stand: 31.12.2026');
+  await expect(bingo).toContainText('Stand: 01.01.2027');
 });
 
 // Issue #106, Szenarien S1 bis S4 und S6 (Kommentare „Szenarien (29.12.2026)“ und „…, Ergänzung“): letzter Besuch und
@@ -407,6 +407,50 @@ test.describe('Datenschutz zu Neuem in Bingo (#136 bis #140)', () => {
   test('Ben liest, dass eine Sicherung zum Zurückspielen kurz auf Sebastians Rechner liegt (#140, S1)', async ({ page }) => {
     await expect(bingoItem(page, 'Sicherung:')).toContainText(
       'Muss ich eine Sicherung zurückspielen, liegt sie dafür kurz auf meinem Rechner. Grund:',
+    );
+  });
+});
+
+// Issue #142, Szenarien S1 bis S4 (Kommentar „Szenarien (01.01.2027)“): Der Betreiber sieht alles, was Bingo bei Supabase
+// speichert. S5 prüft der Test zu „Stand:“ oben, S6 der Test zur iPhone-Breite unten.
+test.describe('Datenschutz zu dem, was der Betreiber von Bingo sieht (#142)', () => {
+  /** Der Abschnitt „Bingo“. */
+  function bingoSection(page: Page) {
+    return page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo', exact: true }) });
+  }
+
+  /** Ein Punkt der Liste im Abschnitt „Bingo“, gefunden über seine fett gesetzte Überschrift. */
+  function bingoItem(page: Page, title: string) {
+    return bingoSection(page).getByRole('listitem').filter({ has: page.getByText(title, { exact: true }) });
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/datenschutz');
+  });
+
+  test('Anna liest unter „Was“, dass kein Mitspieler ihre Mail-Adresse sieht, nur Sebastian als Betreiber (S1)', async ({ page }) => {
+    await expect(bingoItem(page, 'Was:')).toContainText(
+      'Was: Zum Anmelden deine Mail-Adresse; die sieht kein Mitspieler, nur ich als Betreiber. Bei der Anmeldung speichert Supabase',
+    );
+    await expect(page.getByRole('main')).not.toContainText('die siehst nur du');
+  });
+
+  test('Ben liest direkt nach „Was“, was Sebastian als Betreiber einsehen kann und dass er nur nachsieht, wenn es nötig ist (S2)', async ({ page }) => {
+    await expect(bingoItem(page, 'Was ich als Betreiber sehe:')).toHaveText(
+      'Was ich als Betreiber sehe: Ich kann alles einsehen, was Bingo bei Supabase speichert, auch Mail-Adressen, Fotos, Videos, ' +
+        'Zeugen und Ablehnungsgründe. Das gilt auch dort, wo hier steht, dass es nur bestimmte Mitspieler sehen. ' +
+        'Ich sehe nur nach, wenn es nötig ist, zum Beispiel bei einer Störung oder wenn du um Löschung bittest.',
+    );
+    const titles = await bingoSection(page).locator('li > strong').allInnerTexts();
+    expect(titles.indexOf('Was ich als Betreiber sehe:')).toBe(titles.indexOf('Was:') + 1);
+  });
+
+  test('Carla liest die „nur“-Sätze zu Zeuge, Ablehnungsgrund und Entfernen weiter, und dass Sebastian es trotzdem einsehen kann (S3, S4)', async ({ page }) => {
+    await expect(bingoItem(page, 'Was:')).toContainText('wen du als Zeugen nennst, sieht nur diese Person.');
+    await expect(bingoItem(page, 'Was:')).toContainText('sieht ihn nur, wer gefragt hat.');
+    await expect(bingoItem(page, 'Aus einem Spiel entfernt:')).toContainText('Sehen kann das nur der Ersteller.');
+    await expect(bingoItem(page, 'Was ich als Betreiber sehe:')).toContainText(
+      'Das gilt auch dort, wo hier steht, dass es nur bestimmte Mitspieler sehen.',
     );
   });
 });
