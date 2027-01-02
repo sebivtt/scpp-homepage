@@ -12,7 +12,7 @@ import { legalDetails } from '../lib/legal.ts';
 
 const { name, email } = legalDetails();
 const mailto = `mailto:${email}`;
-const bingoAsOf = '01.01.2027';
+const bingoAsOf = '02.01.2027';
 // Nur hier, damit Link und Abschnitt nie auseinanderlaufen. „#bingo“ ist Teil einer Adresse und hat nichts mit der Kennung
 // des Abschnitts Pisten-Bingo auf der Startseite zu tun (lastSectionId); es bleibt auch, wenn jene sich ändert.
 const anchors = { club: '#vereinsseite', registration: '#anmeldung', bingo: '#bingo', usa: '#usa', rights: '#rechte' };
@@ -186,6 +186,11 @@ const sectionId = (anchor: string) => anchor.slice(1);
       <li>
         <strong>Wo:</strong> Daten, Fotos und Videos liegen bei Supabase in der Region Frankfurt. Die App selbst
         liefert Cloudflare aus, wie die Vereinsseite.{' '}
+        <p>
+          Bricht das Hochladen eines Videos ab, bleibt der angekommene Teil bei Supabase, damit es dort weitergehen
+          kann. Kein Mitspieler kann ihn ansehen. Wird das Video nicht fertig, löscht Supabase den Teil automatisch;
+          eine feste Frist dafür nennt Supabase nicht.
+        </p>{' '}
         <p>
           Die Anmelde-Mails und die Erinnerungsmails nach Spielende verschickt Resend, ein US-Unternehmen, aus Irland;
           die verschickten Mails mit deiner Adresse speichert Resend 30 Tage in den USA.

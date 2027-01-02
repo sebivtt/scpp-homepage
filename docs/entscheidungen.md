@@ -554,3 +554,10 @@ Geklärt am 01.01.2027 (Kurzform, ohne Szenarien); Protokoll in #144, Kommentar 
 1. **Die Fehlerberichte („Network Error Logging“) sind bei Cloudflare für die ganze Domain aus, also auch für Bingo.** Grund: Sonst bittet jede Antwort den Browser, Verbindungsfehler an eine fremde Adresse zu melden; das passt nicht zum Sinn von NFA-03, und die Datenschutzerklärung nennt es nicht. Nicht gewählt: anlassen und in der Datenschutzerklärung erwähnen.
 2. **Den Schalter ändert nur Sebastian;** wo er steht und wie man nachprüft: `docs/betrieb.md`, Schritt A9. Einen automatischen Test gibt es nicht, weil die Einstellung nicht im Repo liegt und er rot werden könnte, ohne dass sich am Code etwas geändert hat.
 3. **Die Vorschauen unter `workers.dev` bleiben, wie sie sind.** Sie senden die Angaben auch, liegen aber auf einer Adresse von Cloudflare, für die der Schalter voraussichtlich nicht gilt.
+
+## 2027-01-02 Datenschutz: angefangene Videos in Bingo (#151)
+
+Geklärt am 02.01.2027 (Kurzform, ohne Szenarien); Protokoll in #151, Kommentar „Protokoll der Klärung (02.01.2027)“. Anlass: `sebivtt/bingo#74`, dort können Videos nach einem Abbruch weiter hochladen. Der Wortlaut steht nur in `src/pages/datenschutz.astro`.
+
+1. **Der Absatz sagt, dass Supabase keine feste Frist für das Löschen nennt.** Grund: Nach der Hilfe-Seite von Supabase räumt der Dienst Reste abgebrochener Hochladevorgänge automatisch auf, aber nicht, wann (am 02.01.2027 nur über Suchergebnisse gelesen; Link in #151). Nicht gewählt: derselbe Text ohne diesen Hinweis und der frühere Vorschlag mit „kurze Zeit“, weil das nicht belegt ist.
+2. **Es heißt „Kein Mitspieler kann ihn ansehen“, nicht „niemand“,** weil der Betreiber alles einsehen kann, was Bingo bei Supabase speichert (Eintrag zu #142).
