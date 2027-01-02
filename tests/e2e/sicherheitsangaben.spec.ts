@@ -102,23 +102,24 @@ async function embedRedaktion(page: Page, baseURL: string | undefined) {
   }
   const frame = page.frames().find((candidate) => candidate !== page.mainFrame());
   expect(frame).toBeDefined();
-  return { url: frame?.url(), text: await frame?.evaluate(() => document.body?.innerText ?? ''), failures };
+  return { url: () => frame?.url(), text: () => frame?.evaluate(() => document.body?.innerText ?? ''), failures };
 }
 
 test('S2: Eine fremde Seite bettet /redaktion ein, der Browser zeigt dort nichts an', async ({ page, baseURL, browserName }) => {
   const shown = await embedRedaktion(page, baseURL);
   if (browserName === 'chromium') {
     // Chromium zeigt statt eines leeren Rahmens seine eigene Fehlerseite und nennt als Grund die Antwort von /redaktion.
-    expect(shown.url).toBe('chrome-error://chromewebdata/');
+    expect(shown.url()).toBe('chrome-error://chromewebdata/');
     expect(shown.failures).toEqual(['net::ERR_BLOCKED_BY_RESPONSE']);
   } else {
-    expect(shown.url).toBe(`${baseURL}/redaktion`);
-    expect(shown.text).toBe('');
+    expect(shown.url()).toBe(`${baseURL}/redaktion`);
+    expect(await shown.text()).toBe('');
   }
 });
 
 test('S2, Gegenprobe: Ohne das Verbot in den Sicherheitsangaben wäre /redaktion auf der fremden Seite zu sehen', async ({ page, baseURL }) => {
-  // Sonst bliebe S2 auch dann grün, wenn der Rahmen aus einem anderen Grund leer ist, wie vor #160 mit Chromium.
+  // Belegt in jedem Browser, dass S2 ohne das Verbot rot würde. Ob der Rahmen aus einem anderen Grund gesperrt ist,
+  // erkennt S2 selbst: an der Antwort 200 und in Chromium am genannten Grund.
   await page.route(`${baseURL}/redaktion`, async (route) => {
     const response = await route.fetch();
     const headers = response.headers();
@@ -126,8 +127,8 @@ test('S2, Gegenprobe: Ohne das Verbot in den Sicherheitsangaben wäre /redaktion
     await route.fulfill({ response, headers: { ...headers, 'content-security-policy': policy.replace("frame-ancestors 'none'", '') } });
   });
   const shown = await embedRedaktion(page, baseURL);
-  expect(shown.url).toBe(`${baseURL}/redaktion`);
-  expect(shown.text).toContain('Bearbeitungsbereich');
+  await expect.poll(shown.url).toBe(`${baseURL}/redaktion`);
+  await expect.poll(shown.text).toContain('Bearbeitungsbereich');
 });
 
 test('S3: Eingeschleuster Code will den Zugang an einen fremden Server schicken, der Browser blockiert die Verbindung', async ({ page }) => {
