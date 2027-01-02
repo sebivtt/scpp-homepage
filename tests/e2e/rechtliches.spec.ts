@@ -185,10 +185,11 @@ test('Datenschutz: Beim Austreten oder Entfernen sind Spielstände, Fotos und Vi
 
 // Bis #106 stand hier „22.12.2026“ (#36), bis #111 „29.12.2026“; das Datum wechselt mit jeder Änderung am Abschnitt.
 // #111 und #107 fallen auf denselben Tag („30.12.2026“), ebenso #136 bis #140 („31.12.2026“, bis #142).
-test('Datenschutz: Bei „Stand:“ im Abschnitt „Bingo“ steht das Datum der Änderung (#36 S3, #106 S5, #111 S3, #107 S5, #136 bis #140, #142 S5)', async ({ page }) => {
+// #142 setzte „01.01.2027“, bis #151.
+test('Datenschutz: Bei „Stand:“ im Abschnitt „Bingo“ steht das Datum der Änderung (#36 S3, #106 S5, #111 S3, #107 S5, #136 bis #140, #142 S5, #151)', async ({ page }) => {
   await page.goto('/datenschutz');
   const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
-  await expect(bingo).toContainText('Stand: 01.01.2027');
+  await expect(bingo).toContainText('Stand: 02.01.2027');
 });
 
 // Issue #106, Szenarien S1 bis S4 und S6 (Kommentare „Szenarien (29.12.2026)“ und „…, Ergänzung“): letzter Besuch und
@@ -453,6 +454,21 @@ test.describe('Datenschutz zu dem, was der Betreiber von Bingo sieht (#142)', ()
       'Das gilt auch dort, wo hier steht, dass es nur bestimmte Mitspieler sehen.',
     );
   });
+});
+
+// Issue #151 („Szenarien: keine.“, Wortlaut im Text des Issues): angefangene Videos nach sebivtt/bingo#74. Das Datum prüft
+// der Test zu „Stand:“ oben.
+test('Carla liest unter „Wo“ direkt nach Supabase und Cloudflare, was mit dem angekommenen Teil eines abgebrochenen Videos geschieht (#151)', async ({ page }) => {
+  await page.goto('/datenschutz');
+  const bingo = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Bingo' }) });
+  const where = bingo.getByRole('listitem').filter({ has: page.getByText('Wo:', { exact: true }) });
+  await expect(where).toContainText(
+    'Die App selbst liefert Cloudflare aus, wie die Vereinsseite. Bricht das Hochladen eines Videos ab, bleibt der ' +
+      'angekommene Teil bei Supabase, damit es dort weitergehen kann. Kein Mitspieler kann ihn ansehen. Wird das Video ' +
+      'nicht fertig, löscht Supabase den Teil automatisch; eine feste Frist dafür nennt Supabase nicht. Die Anmelde-Mails',
+  );
+  // Ein eigener Absatz, nicht an den Satz davor angehängt.
+  await expect(where.getByRole('paragraph').first()).toHaveText(/^\s*Bricht das Hochladen .* nennt Supabase nicht\.\s*$/s);
 });
 
 // Issue #143, Szenarien S1 bis S3, S5, G1 bis G4 (Kommentar „Szenarien (01.01.2027)“): Links zu den Abschnitten und kurze
