@@ -97,7 +97,7 @@ Die Bezeichnungen der Knöpfe sind die vom Dezember 2026; die Dienste ändern si
    4. Nachmessen lassen: `scpisteundprosecco.de`, `www.scpisteundprosecco.de` und `bingo.scpisteundprosecco.de` lehnen TLS 1.0 und 1.1 ab und nehmen 1.2 und 1.3 an. Die KI sagt im Chat, wie.
 9. **Fehlerberichte an Cloudflare abschalten** (einmalig für #144; der Schalter soll dauerhaft aus bleiben). Ist er an, bittet Cloudflare den Browser mit den Angaben `nel` und `report-to`, Verbindungsfehler an eine fremde Adresse (`a.nel.cloudflare.com`) zu melden. Der Schalter gilt für die ganze Domain, **also auch für Bingo** (`bingo.scpisteundprosecco.de`); im Repo steht davon nichts.
    1. https://dash.cloudflare.com öffnen und die Adresse `scpisteundprosecco.de` wählen. Zu sehen: die Übersicht der Adresse.
-   2. Links „Network“ wählen. Zu sehen: eine Seite mit mehreren Einstellungen, darunter „Network Error Logging Monitoring“.
+   2. Links „Netzwerk“ (englisch „Network“) wählen. Zu sehen: eine Seite mit mehreren Einstellungen, darunter „Netzwerkfehlerprotokollierung“ (englisch „Network Error Logging Monitoring“).
    3. Dort den Schalter ausschalten. Danach steht er auf „aus“, auch nach dem Neuladen der Seite. Sonst nichts ändern.
    4. Nachprüfen, auf dem Mac im Programm „Terminal“, auch später jederzeit. Diese vier Befehle einzeln ausführen:
       - `curl -sI https://scpisteundprosecco.de/ | grep -iE '^(http|nel|report-to)'`
