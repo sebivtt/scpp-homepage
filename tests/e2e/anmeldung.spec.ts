@@ -77,7 +77,14 @@ const originalFetch = globalThis.fetch;
 
 test.afterEach(async () => {
   globalThis.fetch = originalFetch;
-  await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
+  // `close` allein wartet, bis der Browser jede Verbindung beendet. Er öffnet manche auf Vorrat und schickt nie eine
+  // Anfrage; bis Node 24 hielt so eine das Aufräumen über die Zeitgrenze hinaus auf (#160).
+  const closed = servers.splice(0).map((server) => {
+    const done = new Promise((resolve) => server.close(resolve));
+    server.closeAllConnections();
+    return done;
+  });
+  await Promise.all(closed);
 });
 
 /**
