@@ -561,3 +561,9 @@ Geklärt am 02.01.2027 (Kurzform, ohne Szenarien); Protokoll in #151, Kommentar 
 
 1. **Der Absatz sagt, dass Supabase keine feste Frist für das Löschen nennt.** Grund: Nach der Hilfe-Seite von Supabase räumt der Dienst Reste abgebrochener Hochladevorgänge automatisch auf, aber nicht, wann (am 02.01.2027 nur über Suchergebnisse gelesen; Link in #151). Nicht gewählt: derselbe Text ohne diesen Hinweis und der frühere Vorschlag mit „kurze Zeit“, weil das nicht belegt ist.
 2. **Es heißt „Kein Mitspieler kann ihn ansehen“, nicht „niemand“,** weil der Betreiber alles einsehen kann, was Bingo bei Supabase speichert (Eintrag zu #142).
+
+## 2027-01-02 Fußzeile ohne Jahreszahl (#157)
+
+Geklärt am 02.01.2027 (Kurzform, ohne Szenarien); Protokoll in #157, Kommentar „Protokoll der Klärung (02.01.2027)“. **Ersetzt das feste Jahr aus der Klärung von #4 (04.12.2026, F7)**; die Anordnung der Fußzeile (F8) gilt unverändert.
+
+1. **In der Fußzeile steht „© Ski Club Piste&Prosecco“, ohne Jahr.** Grund: So kann die Angabe nicht veralten. Ein laufendes Jahr würde erst mit der ersten Veröffentlichung im neuen Jahr wechseln, weil die Seite beim Veröffentlichen fertig gebaut wird. Nicht gewählt: nur das laufende Jahr, „© 2026–2027“ und „© 2026“ unverändert.
