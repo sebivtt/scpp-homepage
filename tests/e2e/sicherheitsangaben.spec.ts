@@ -35,6 +35,9 @@ test.describe('S1: alles funktioniert wie vorher', () => {
       const headers = response?.headers() ?? {};
       expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
       expect(headers['referrer-policy']).toBe('same-origin');
+      // #145, S1: Die Seite funktioniert auch, wenn der Browser keinen Dateityp mehr raten darf.
+      expect(headers['x-content-type-options']).toBe('nosniff');
+      expect(headers['strict-transport-security']).toBe('max-age=31536000');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       // Stile und Schriften kommen an: Die Überschrift hat die Schrift aus dem Stil der Seite, und keine Schrift scheitert.
       expect(await page.getByRole('heading', { level: 1 }).evaluate((h1) => getComputedStyle(h1).fontFamily)).toContain('Playfair');

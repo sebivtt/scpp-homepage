@@ -1,4 +1,5 @@
-// Sicherheitsangaben der Seite (SPT-02, Issue #50, Szenarien S1–S3): Jede Antwort des Programms bei Cloudflare trägt
+// Sicherheitsangaben der Seite (SPT-02, Issue #50, Szenarien S1–S3; seit #145 zwei weitere, Szenarien S4 und S5 aus
+// #145, Kommentar „Szenarien (01.01.2027)“): Jede Antwort des Programms bei Cloudflare trägt
 // sie, egal ob gebaute Datei, Fehlerseite, Umleitung oder Antwort von /redaktion und der Anmeldung zur Fahrt. Ob der
 // Browser damit tatsächlich blockiert, prüft tests/e2e/sicherheitsangaben.spec.ts.
 import assert from 'node:assert/strict';
@@ -55,6 +56,22 @@ describe('Sicherheitsangaben in jeder Antwort (#50)', () => {
       // S2: Keine Seite, auch keine eigene, darf die Seite einbetten.
       assert.deepEqual(csp['frame-ancestors'], ["'none'"]);
       assert.equal(response.headers.get('referrer-policy'), 'same-origin');
+    });
+  }
+
+  for (const [name, request] of requests) {
+    it(`#145, S4: ${name}: Browser verbindet sich ein Jahr lang nur verschlüsselt und rät keinen Dateityp`, async () => {
+      const response = await worker.fetch(request(), env as unknown as Parameters<typeof worker.fetch>[1]);
+      assert.match(response.headers.get('strict-transport-security') ?? '', /^max-age=31536000(;|$)/);
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    });
+
+    it(`#145, S5: ${name}: „immer verschlüsselt verbinden“ gilt nur für die eigene Adresse, nicht für Bingo, und ohne „Preload“`, async () => {
+      const response = await worker.fetch(request(), env as unknown as Parameters<typeof worker.fetch>[1]);
+      const value = response.headers.get('strict-transport-security');
+      assert.ok(value, 'Strict-Transport-Security fehlt');
+      assert.doesNotMatch(value, /includeSubDomains/i);
+      assert.doesNotMatch(value, /preload/i);
     });
   }
 
