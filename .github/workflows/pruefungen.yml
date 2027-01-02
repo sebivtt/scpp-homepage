@@ -23,6 +23,8 @@ env:
 jobs:
   pruefen:
     runs-on: ubuntu-latest
+    # Großzügig, weil das Herunterladen von WebKit manchmal sehr lange dauert (#159, docs/entscheidungen.md).
+    timeout-minutes: 45
     outputs:
       only_sections: ${{ steps.scope.outputs.only_sections }}
     steps:
@@ -79,6 +81,7 @@ jobs:
     needs: pruefen
     if: github.event_name == 'pull_request' && needs.pruefen.outputs.only_sections != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -118,6 +121,7 @@ jobs:
     needs: [pruefen, inhalte-frei]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Jede Prüfung grün oder übersprungen?
         env:

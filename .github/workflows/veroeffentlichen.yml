@@ -43,12 +43,13 @@ jobs:
         (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') ||
         (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.pruefen.result == 'success')
       )
-    # Immer nur eine Veröffentlichung zugleich, und eine angefangene läuft zu Ende. Nur für diesen Job, damit die
-    # Prüfungen eines zweiten Laufs nicht auf eine laufende Veröffentlichung warten (S6).
+    # Immer nur eine Veröffentlichung zugleich; eine neuere bricht eine angefangene nicht ab. Nur für diesen Job, damit
+    # die Prüfungen eines zweiten Laufs nicht auf eine laufende Veröffentlichung warten (S6).
     concurrency:
       group: production
       cancel-in-progress: false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Die Umgebung „production“ enthält den Schlüssel, der die echte Adresse ändern darf; GitHub gibt sie nur an main heraus.
     environment: production
     steps:

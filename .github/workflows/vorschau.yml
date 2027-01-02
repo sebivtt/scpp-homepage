@@ -24,6 +24,7 @@ jobs:
     # Pull Requests aus fremden Kopien des Repos bekommen keine Schlüssel und keine Vorschau.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Die Umgebung „preview“ enthält nur den Cloudflare-Schlüssel für Vorschauen, keine echten Angaben.
     environment: preview
     steps:

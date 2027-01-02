@@ -573,3 +573,11 @@ Geklärt am 02.01.2027 (Kurzform, ohne Szenarien); Protokoll in #157, Kommentar 
 Geklärt mit `grill-me` am 02.01.2027 (Kurzform); Szenarien und Protokoll in #158, Kommentare „Szenarien (02.01.2027)“ und „Protokoll der Klärung (02.01.2027)“. Der Wortlaut steht nur in `src/lib/registration/texts.ts` und **ersetzt den aus dem Eintrag zu #147 (01.01.2027)**; dass ein Text für offene und geschlossene Anmeldung gilt, bleibt.
 
 1. **Die Meldung sagt zuerst, dass nichts mehr tun muss, wer schon bestätigt hat,** und erst im zweiten Absatz, was sonst hilft. Grund: Die Seite weiß nach 24 Stunden nicht mehr, ob ein Link bestätigt wurde; wer ihn dann noch einmal öffnete, sollte sich bisher unnötig neu anmelden. Nicht gewählt: bestätigte Links länger merken (die Datenschutzerklärung müsste geändert werden, mehr Aufwand für einen seltenen Fall), nichts ändern oder der bisherige Text mit dem Satz am Ende.
+
+## 2027-01-02 Zeitgrenze für Läufe auf GitHub (#159)
+
+Geklärt am 02.01.2027 (Kurzform, ohne Szenarien); Protokoll in #159, Kommentare „Protokoll der Klärung (02.01.2027)“ und „Protokoll der Klärung, Nachtrag (02.01.2027)“. Anlass: Bei #156 hing ein Lauf beim Einrichten von WebKit; ohne eigene Grenze bricht GitHub erst nach 6 Stunden ab.
+
+1. **Die großen Prüfungen (`pruefen` und `inhalte-frei` in `pruefungen.yml`) brechen nach 45 Minuten ab.** Grund: Sie dauern meist rund 4 Minuten, in 8 der letzten 60 Läufe aber 14 bis 40, immer wegen des Schritts „WebKit für Playwright“, und alle acht wurden von selbst grün. Nicht gewählt: 30 Minuten und die zuerst entschiedenen 10 Minuten, weil beide auch Läufe abgebrochen hätten, die nur langsam sind.
+2. **Alle übrigen Jobs mit eigenen Schritten brechen nach 10 Minuten ab;** sie brauchten zuletzt unter 1 Minute. Jobs, die nur einen anderen Ablauf aufrufen, haben keine eigene Grenze; dort gilt die des aufgerufenen.
+3. **Abgebrochene Läufe starten nicht von selbst neu.** Das macht von Hand, wer den Pull Request betreut (`docs/betrieb.md`, „Wenn etwas schiefgeht“); ein Textvorschlag aus `/redaktion` wartet so lange.
