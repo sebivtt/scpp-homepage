@@ -567,3 +567,9 @@ Geklärt am 02.01.2027 (Kurzform, ohne Szenarien); Protokoll in #151, Kommentar 
 Geklärt am 02.01.2027 (Kurzform, ohne Szenarien); Protokoll in #157, Kommentar „Protokoll der Klärung (02.01.2027)“. **Ersetzt das feste Jahr aus der Klärung von #4 (04.12.2026, F7)**; die Anordnung der Fußzeile (F8) gilt unverändert.
 
 1. **In der Fußzeile steht „© Ski Club Piste&Prosecco“, ohne Jahr.** Grund: So kann die Angabe nicht veralten. Ein laufendes Jahr würde erst mit der ersten Veröffentlichung im neuen Jahr wechseln, weil die Seite beim Veröffentlichen fertig gebaut wird. Nicht gewählt: nur das laufende Jahr, „© 2026–2027“ und „© 2026“ unverändert.
+
+## 2027-01-02 Anmeldung zur Fahrt: abgelaufener Link, wenn schon bestätigt ist (#158)
+
+Geklärt mit `grill-me` am 02.01.2027 (Kurzform); Szenarien und Protokoll in #158, Kommentare „Szenarien (02.01.2027)“ und „Protokoll der Klärung (02.01.2027)“. Der Wortlaut steht nur in `src/lib/registration/texts.ts` und **ersetzt den aus dem Eintrag zu #147 (01.01.2027)**; dass ein Text für offene und geschlossene Anmeldung gilt, bleibt.
+
+1. **Die Meldung sagt zuerst, dass nichts mehr tun muss, wer schon bestätigt hat,** und erst im zweiten Absatz, was sonst hilft. Grund: Die Seite weiß nach 24 Stunden nicht mehr, ob ein Link bestätigt wurde; wer ihn dann noch einmal öffnete, sollte sich bisher unnötig neu anmelden. Nicht gewählt: bestätigte Links länger merken (die Datenschutzerklärung müsste geändert werden, mehr Aufwand für einen seltenen Fall), nichts ändern oder der bisherige Text mit dem Satz am Ende.
