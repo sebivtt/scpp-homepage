@@ -95,6 +95,18 @@ Die Bezeichnungen der Knöpfe sind die vom Dezember 2026; die Dienste ändern si
    2. Links „SSL/TLS“ → „Edge-Zertifikate“. Zu sehen: eine Seite mit mehreren Einstellungen, darunter „Mindestfassung von TLS“ („Minimum TLS Version“).
    3. Dort „TLS 1.2“ auswählen. Danach steht „TLS 1.2“ als gewählte Fassung da. Sonst nichts ändern; vor allem „HTTP Strict Transport Security (HSTS)“ auf derselben Seite nicht einschalten, denn diese Angabe schickt schon das Programm (`src/lib/security-headers.ts`).
    4. Nachmessen lassen: `scpisteundprosecco.de`, `www.scpisteundprosecco.de` und `bingo.scpisteundprosecco.de` lehnen TLS 1.0 und 1.1 ab und nehmen 1.2 und 1.3 an. Die KI sagt im Chat, wie.
+9. **Fehlerberichte an Cloudflare abschalten** (einmalig für #144; der Schalter soll dauerhaft aus bleiben). Ist er an, bittet Cloudflare den Browser mit den Angaben `nel` und `report-to`, Verbindungsfehler an eine fremde Adresse (`a.nel.cloudflare.com`) zu melden. Der Schalter gilt für die ganze Domain, **also auch für Bingo** (`bingo.scpisteundprosecco.de`); im Repo steht davon nichts.
+   1. https://dash.cloudflare.com öffnen und die Adresse `scpisteundprosecco.de` wählen. Zu sehen: die Übersicht der Adresse.
+   2. Links „Network“ wählen. Zu sehen: eine Seite mit mehreren Einstellungen, darunter „Network Error Logging Monitoring“.
+   3. Dort den Schalter ausschalten. Danach steht er auf „aus“, auch nach dem Neuladen der Seite. Sonst nichts ändern.
+   4. Nachprüfen, auf dem Mac im Programm „Terminal“, auch später jederzeit. Diese vier Befehle einzeln ausführen:
+      - `curl -sI https://scpisteundprosecco.de/ | grep -iE '^(http|nel|report-to)'`
+      - `curl -sI https://www.scpisteundprosecco.de/ | grep -iE '^(http|nel|report-to)'`
+      - `curl -sI https://scpisteundprosecco.de/gibtsnicht | grep -iE '^(http|nel|report-to)'`
+      - `curl -sI https://bingo.scpisteundprosecco.de/ | grep -iE '^(http|nel|report-to)'`
+
+      Richtig ist jedes Mal genau eine Zeile, die mit `HTTP` beginnt. Kommt zusätzlich `nel:` oder `report-to:`, sind die Berichte noch an. Kommt gar nichts, hat die Seite nicht geantwortet, und die Prüfung zählt nicht.
+   5. Fehlt der Schalter oder sind die Angaben einen Tag nach dem Abschalten noch da, der KI Bescheid sagen; wie es dann weitergeht, entscheidet Sebastian (#144).
 
 **B. GitHub** (im Repo `sebivtt/scpp-homepage` → „Settings“)
 
