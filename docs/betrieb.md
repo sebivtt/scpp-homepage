@@ -182,7 +182,7 @@ Eine **GitHub App** ist ein Zugang, den GitHub für eine bestimmte Seite ausstel
 4. Bei Cloudflare → „Workers & Pages“ → `scpp-homepage` → „Einstellungen“ → „Variablen und Geheimnisse“ → „Hinzufügen“: Typ „Geheimnis“, dann Name und Wert für jedes der beiden Geheimnisse der Anmeldung zur Fahrt (Tabelle unter „Für die Anmeldung zur Fahrt (#34) braucht das Programm zwei weitere Geheimnisse“ im Abschnitt „Zugangsschlüssel“: Name aus der Tabelle, Wert aus dem dort genannten Schritt F2 bzw. F3) → „Bereitstellen“. Danach stehen dort als „Geheimnis“ alle Einträge der Tabellen „Geheimnis (Cloudflare, Worker `scpp-homepage`)“ im Abschnitt „Zugangsschlüssel“.
 5. Probe, sobald die erste Anmeldung offen ist: unter https://scpisteundprosecco.de/anmeldung mit der eigenen Mail-Adresse anmelden. Nach spätestens wenigen Minuten kommt eine Mail von „Ski Club Piste&Prosecco“ mit dem Betreff „Bitte bestätige deine Anmeldung: …“ (eventuell im Spam-Ordner). Den Link darin öffnen und auf „Anmeldung bestätigen“ tippen: Die Seite sagt „Danke, deine Anmeldung ist angekommen.“, und über `kontakt@` kommt die Mail „Anmeldung: …“ mit deinen Angaben. Abmelden ist nicht nötig; die Mail einfach löschen.
 
-Wird `REGISTRATION_SECRET` später geändert, gelten Bestätigungslinks der letzten 24 Stunden nicht mehr; die Betroffenen sehen „Dieser Link ist abgelaufen …“ und melden sich neu an.
+Wird `REGISTRATION_SECRET` später geändert, gelten Bestätigungslinks der letzten 24 Stunden nicht mehr; die Betroffenen sehen „Dieser Link ist abgelaufen …“, und wer noch nicht bestätigt hat, meldet sich neu an.
 
 **Eine Person freischalten** (#43; die Person bekommt **kein** Schreibrecht im Repo)
 
