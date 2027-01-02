@@ -536,3 +536,13 @@ Geklärt mit `grill-me` am 01.01.2027; Szenarien und Protokoll in #148, Kommenta
 1. **Der Hinweis steht immer unter „Anmeldung offen“**, bei offener und geschlossener Anmeldung. Nicht gewählt: nur beim Umschalten oder nur, solange die Anmeldung offen ist.
 2. **Er rät zu „Anmeldung bis 30. September“**, weil der Text dann auch nach dem Anmeldeschluss stimmt, ohne dass jemand `/redaktion` öffnet. Das Datum ist ein festes Beispiel. Nicht gewählt: eine Fassung ohne diesen Tipp.
 3. **Die Seite erinnert nur:** Sie ändert und prüft den Text nicht, und Speichern geht ohne Rückfrage.
+
+## 2027-01-02 Veraltete Verschlüsselung und zwei weitere Sicherheitsangaben (#145)
+
+Geklärt am 01.01.2027 (Kurzform); Szenarien und Protokoll in #145, Kommentare „Szenarien (01.01.2027)“ und „Protokoll der Klärung (01.01.2027)“. **Ergänzt den Eintrag zu #50 (13.12.2026)**, der unverändert gilt.
+
+1. **Verbindungen brauchen mindestens TLS 1.2, auf der ganzen Domain, also auch bei Bingo.** Das ist eine Einstellung bei Cloudflare, die nur Sebastian ändert (`docs/betrieb.md`, Schritt A8); im Repo steht sie nicht. Einzelne Adressen auszunehmen ginge nur mit einem Zusatzprodukt.
+2. **Browser merken sich ein Jahr lang, die Vereinsseite nur verschlüsselt zu öffnen.** Nicht gewählt: ein Monat oder gar nicht. Folge: Hätte die Seite einmal kein gültiges https, kämen frühere Besucher so lange nicht darauf, auch nach einem Umzug zu einem anderen Anbieter.
+3. **Das gilt nur für die Vereinsseite** (kein `includeSubDomains`), nicht für Bingo und andere Adressen der Domain, **und ohne Aufnahme in die festen Listen der Browserhersteller** (kein `preload`), weil sich die kaum zurücknehmen ließe.
+4. **Der Browser rät keine Dateitypen** (`X-Content-Type-Options: nosniff`).
+5. **Die Angaben aus Nr. 2 bis 4 stehen nur in `src/lib/security-headers.ts`**, nicht zusätzlich bei Cloudflare, damit sich keine zwei Fassungen widersprechen.
