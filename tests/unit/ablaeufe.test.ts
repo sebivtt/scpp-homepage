@@ -1,7 +1,7 @@
 // Regeln für alle Abläufe unter .github/workflows/ (Issue #48): keine Nutzungsdaten an Astro und Cloudflare, und jeder
 // Baustein ist über seine feste Kennung festgelegt (CONTRIBUTING.md, Abschnitt 5). Seit #82 außerdem: Kein Auschecken
-// lässt den Zugang zu GitHub im Arbeitsordner liegen. Geprüft wird, was in den Dateien steht; die Abläufe selbst laufen
-// nur auf GitHub.
+// lässt den Zugang zu GitHub im Arbeitsordner liegen. Seit #159: Jeder Job hat eine Zeitgrenze.
+// Geprüft wird, was in den Dateien steht; die Abläufe selbst laufen nur auf GitHub.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
@@ -98,4 +98,63 @@ describe('Kein Auschecken lässt den Zugang zu GitHub im Arbeitsordner liegen (#
       for (const step of steps) assert.match(step, KEEPS_NO_ACCESS, `${name}:\n${step}`);
     });
   }
+});
+
+/** Alle Jobs einer Datei mit Namen und Text, ohne Kommentarzeilen. */
+function jobsOf(text: string) {
+  const [, jobs = ''] = withoutComments(text).split(/^jobs:.*\n/m);
+  return jobs
+    .split(/^(?= {2}[^\s#])/m)
+    .filter((job) => /^ {2}\S/.test(job))
+    .map((job) => ({ job: job.trim().split(':')[0], body: job }));
+}
+
+/** Die Zeitgrenze des Jobs selbst in Minuten; die eines einzelnen Schritts (weiter eingerückt) zählt nicht. */
+const timeLimit = (body: string) => /^ {4}timeout-minutes: (\d+)\s*(?:#.*)?$/m.exec(body)?.[1];
+
+describe('Kein Job läuft ohne Zeitgrenze (#159)', () => {
+  // Die großen Prüfungen laden WebKit herunter, das dauert manchmal lange; Gründe: docs/entscheidungen.md.
+  const LARGE_CHECKS = ['pruefungen.yml: pruefen', 'pruefungen.yml: inhalte-frei'];
+
+  it('erkennt jeden Job einzeln und zählt die Grenze eines Schritts oder in einem Kommentar nicht mit', () => {
+    const jobs = jobsOf(
+      [
+        'on:',
+        '  push:',
+        'jobs:',
+        '  first:',
+        '    # timeout-minutes: 10',
+        '    steps:',
+        '      - run: npm ci',
+        '        timeout-minutes: 10',
+        '',
+        '  second: # Erklärung',
+        '    timeout-minutes: 10 # Erklärung',
+        '    steps:',
+      ].join('\n'),
+    );
+    assert.deepEqual(jobs.map(({ job, body }) => [job, timeLimit(body)]), [['first', undefined], ['second', '10']]);
+  });
+
+  for (const { name, text } of workflows) {
+    const jobs = jobsOf(text);
+
+    it(`${name}: hat erkennbare Jobs`, () => assert.ok(jobs.length > 0));
+
+    for (const { job, body } of jobs) {
+      // Ruft der Job nur einen anderen Ablauf auf, gilt die Grenze der Jobs dort.
+      const expected = /^ {4}uses:/m.test(body) ? undefined : LARGE_CHECKS.includes(`${name}: ${job}`) ? '45' : '10';
+      it(`${name}: „${job}“ ${expected ? `bricht nach ${expected} Minuten ab` : 'ruft nur einen Ablauf auf und hat keine eigene Grenze'}`, () => {
+        assert.equal(timeLimit(body), expected);
+      });
+    }
+  }
+
+  it('die Hilfe erklärt, was nach einem Abbruch an der Grenze zu tun ist', () => {
+    const help = readFileSync(new URL('../../docs/betrieb.md', import.meta.url), 'utf8')
+      .split('\n')
+      .find((line) => line.startsWith('- **Ein Lauf wurde abgebrochen, weil er zu lange gedauert hat'));
+    assert.ok(help, 'Punkt in „Wenn etwas schiefgeht“ fehlt');
+    for (const part of ['„Actions“', '„Re-run jobs“', '„Re-run all jobs“', '#159']) assert.ok(help.includes(part), part);
+  });
 });
