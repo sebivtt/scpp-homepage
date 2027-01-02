@@ -546,3 +546,11 @@ Geklärt am 01.01.2027 (Kurzform); Szenarien und Protokoll in #145, Kommentare �
 3. **Das gilt nur für die Vereinsseite** (kein `includeSubDomains`), nicht für Bingo und andere Adressen der Domain, **und ohne Aufnahme in die festen Listen der Browserhersteller** (kein `preload`), weil sich die kaum zurücknehmen ließe.
 4. **Der Browser rät keine Dateitypen** (`X-Content-Type-Options: nosniff`).
 5. **Die Angaben aus Nr. 2 bis 4 stehen nur in `src/lib/security-headers.ts`**, nicht zusätzlich bei Cloudflare, damit sich keine zwei Fassungen widersprechen.
+
+## 2027-01-02 Keine Fehlerberichte der Browser an Cloudflare (#144)
+
+Geklärt am 01.01.2027 (Kurzform, ohne Szenarien); Protokoll in #144, Kommentar „Protokoll der Klärung (01.01.2027)“.
+
+1. **Die Fehlerberichte („Network Error Logging“) sind bei Cloudflare für die ganze Domain aus, also auch für Bingo.** Grund: Sonst bittet jede Antwort den Browser, Verbindungsfehler an eine fremde Adresse zu melden; das passt nicht zum Sinn von NFA-03, und die Datenschutzerklärung nennt es nicht. Nicht gewählt: anlassen und in der Datenschutzerklärung erwähnen.
+2. **Den Schalter ändert nur Sebastian;** wo er steht und wie man nachprüft: `docs/betrieb.md`, Schritt A9. Einen automatischen Test gibt es nicht, weil die Einstellung nicht im Repo liegt und er rot werden könnte, ohne dass sich am Code etwas geändert hat.
+3. **Die Vorschauen unter `workers.dev` bleiben, wie sie sind.** Sie senden die Angaben auch, liegen aber auf einer Adresse von Cloudflare, für die der Schalter voraussichtlich nicht gilt.
