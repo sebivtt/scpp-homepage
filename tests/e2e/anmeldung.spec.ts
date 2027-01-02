@@ -4,6 +4,7 @@
 // mit „#128“ davor: die aus #128, Kommentar „Szenarien (30.12.2026)“ (S4 steht in tests/e2e/rechtliches.spec.ts);
 // mit „#129“ davor: die aus #129 (die übrigen stehen in tests/e2e/abschnitte.spec.ts und tests/unit/abschnitte.test.ts).
 // mit „#146“ und „#147“ davor: die aus #146 und #147, jeweils Kommentar „Szenarien (01.01.2027)“.
+// mit „#158“ davor: die aus #158, Kommentar „Szenarien (02.01.2027)“;
 // mit „#148“ davor: S4 aus #148 bei offener Anmeldung (die übrigen stehen in tests/e2e/redaktion-anmeldung.spec.ts).
 // In den echten Einstellungen ist die Anmeldung geschlossen. Für die offene Anmeldung baut dieser Test eine Kopie der
 // Seite mit erfundener Fahrt und schickt jede Anfrage des Browsers durch das Programm von Cloudflare (src/worker.ts),
@@ -28,9 +29,12 @@ const ALMOST_DONE = [
   'Fast geschafft: Bitte bestätige deine Anmeldung über den Link in der Mail, die wir dir geschickt haben. Erst dann kommt deine Anmeldung bei uns an. Der Link gilt 24 Stunden.',
   'Keine Mail da? Schau bitte auch im Spam-Ordner nach. Findest du sie dort nicht, schreib an kontakt@example.org.',
 ];
-// Seit #147 mit Ausweg bei geschlossener Anmeldung; ersetzt den Wortlaut aus S13 in #8.
-const EXPIRED =
-  'Dieser Link ist abgelaufen. Bitte melde dich noch einmal an. Ist die Anmeldung schon geschlossen, schreib an kontakt@example.org.';
+// Seit #158 in zwei Absätzen, zuerst für alle, die schon bestätigt haben; ersetzt den Wortlaut aus #147.
+const EXPIRED = [
+  'Dieser Link ist abgelaufen. Hast du deine Anmeldung schon bestätigt, musst du nichts mehr tun.',
+  'Sonst melde dich bitte noch einmal an. Ist die Anmeldung schon geschlossen, schreib an kontakt@example.org.',
+];
+const AGAIN = 'melde dich bitte noch einmal an';
 
 let build: CopyBuild;
 
@@ -244,13 +248,13 @@ test.describe('offene Anmeldung', () => {
   // Vier Stunden vor dem Anmeldeschluss: 25 Stunden später ist die Anmeldung geschlossen.
   const SHORTLY_BEFORE_DEADLINE = new Date('2099-12-31T20:00:00+01:00');
 
-  test('Link nach 25 Stunden, Anmeldung noch offen: „melde dich noch einmal an“ führt zum Formular (#147 S1)', async ({ page }) => {
+  test('Link nach 25 Stunden, Anmeldung noch offen: „melde dich bitte noch einmal an“ führt zum Formular (#147 S1)', async ({ page }) => {
     const site = await registerAt(page, new Date());
     site.wait(25);
     await page.goto(site.link);
     await expect(page).toHaveURL(`${site.origin}/anmeldung/abgelaufen`);
-    await expectParagraphs(page, [EXPIRED]);
-    await page.getByRole('main').getByRole('link', { name: 'melde dich noch einmal an' }).click();
+    await expectParagraphs(page, EXPIRED);
+    await page.getByRole('main').getByRole('link', { name: AGAIN }).click();
     await expect(page).toHaveURL(`${site.origin}/anmeldung`);
     await expect(form(page)).toBeVisible();
   });
@@ -260,9 +264,9 @@ test.describe('offene Anmeldung', () => {
     site.wait(25);
     await page.goto(site.link);
     await expect(page).toHaveURL(`${site.origin}/anmeldung/abgelaufen`);
-    await expectParagraphs(page, [EXPIRED]);
+    await expectParagraphs(page, EXPIRED);
     await expect(page.getByRole('main').getByRole('link', { name: 'kontakt@example.org' })).toHaveAttribute('href', 'mailto:kontakt@example.org');
-    await page.getByRole('main').getByRole('link', { name: 'melde dich noch einmal an' }).click();
+    await page.getByRole('main').getByRole('link', { name: AGAIN }).click();
     await expect(page.getByRole('main')).toContainText('Die Anmeldung ist geschlossen.');
   });
 
@@ -272,8 +276,65 @@ test.describe('offene Anmeldung', () => {
     site.wait(25);
     await form(page).getByRole('button', { name: 'Anmeldung bestätigen' }).click();
     await expect(page).toHaveURL(`${site.origin}/anmeldung/abgelaufen`);
-    await expectParagraphs(page, [EXPIRED]);
+    await expectParagraphs(page, EXPIRED);
     expect(site.resend.mails.filter((mail) => mail.to.includes(CONTACT))).toEqual([]);
+  });
+
+  const mailsToContact = (site: { resend: ReturnType<typeof fakeResend> }) => site.resend.mails.filter((mail) => mail.to.includes(CONTACT));
+
+  /** Öffnet den Link aus der Mail und bestätigt mit dem Knopf. */
+  async function confirmLink(page: Page, site: { origin: string; link: string }) {
+    await page.goto(site.link);
+    await form(page).getByRole('button', { name: 'Anmeldung bestätigen' }).click();
+    await expect(page).toHaveURL(`${site.origin}/anmeldung/danke`);
+  }
+
+  test('schon bestätigt, Link nach 25 Stunden noch einmal geöffnet: Anna liest, dass sie nichts mehr tun muss; keine zweite Mail an Sebastian (#158 S1)', async ({ page }) => {
+    const site = await registerAt(page, new Date());
+    await confirmLink(page, site);
+    site.wait(25);
+    await page.goto(site.link);
+    await expect(page).toHaveURL(`${site.origin}/anmeldung/abgelaufen`);
+    await expectParagraphs(page, EXPIRED);
+    expect(mailsToContact(site)).toHaveLength(1);
+  });
+
+  test('nicht bestätigt, Link nach 25 Stunden geöffnet: derselbe Text, ein Link zum Formular und einer ins Mail-Programm (#158 S2)', async ({ page }) => {
+    const site = await registerAt(page, new Date());
+    site.wait(25);
+    await page.goto(site.link);
+    await expectParagraphs(page, EXPIRED);
+    const main = page.getByRole('main');
+    await expect(main.getByRole('link', { name: 'kontakt@example.org' })).toHaveAttribute('href', 'mailto:kontakt@example.org');
+    await main.getByRole('link', { name: AGAIN }).click();
+    await expect(form(page)).toBeVisible();
+  });
+
+  test('schon bestätigt, Link nach 2 Stunden noch einmal geöffnet: weiter „Danke, deine Anmeldung ist angekommen.“ (#158 S3)', async ({ page }) => {
+    const site = await registerAt(page, new Date());
+    await confirmLink(page, site);
+    site.wait(2);
+    await page.goto(site.link);
+    await expect(page).toHaveURL(`${site.origin}/anmeldung/danke`);
+    await expect(page.getByRole('main')).toContainText('Danke, deine Anmeldung ist angekommen.');
+    expect(mailsToContact(site)).toHaveLength(1);
+  });
+
+  test('mit dem abgelaufenen Link lässt sich nicht mehr bestätigen: neuer Text, keine Anmeldung bei Sebastian (#158 S4)', async ({ page }) => {
+    const site = await registerAt(page, new Date());
+    await page.goto(site.link);
+    site.wait(25);
+    await form(page).getByRole('button', { name: 'Anmeldung bestätigen' }).click();
+    await expectParagraphs(page, EXPIRED);
+    expect(mailsToContact(site)).toEqual([]);
+  });
+
+  test('unvollständig kopierter, nicht abgelaufener Link: derselbe Text (#158 S5)', async ({ page }) => {
+    const site = await registerAt(page, new Date());
+    await page.goto(site.link.slice(0, -10));
+    await expect(page).toHaveURL(`${site.origin}/anmeldung/abgelaufen`);
+    await expectParagraphs(page, EXPIRED);
+    expect(mailsToContact(site)).toEqual([]);
   });
 
   /** Farben, Schrift und Abstände eines Knopfs. */
@@ -448,7 +509,7 @@ test.describe('Meldungen nach dem Absenden und Klicken', () => {
     ['/anmeldung/fast-geschafft', '#146 S1', ALMOST_DONE],
     ['/anmeldung/danke', 'S3, S14', ['Danke, deine Anmeldung ist angekommen. Abmelden oder etwas ändern: schreib an kontakt@example.org.']],
     ['/anmeldung/zu-viele', 'S8', ['Zu viele Anmeldungen in kurzer Zeit. Bitte versuch es später noch einmal.']],
-    ['/anmeldung/abgelaufen', '#147 S4', [EXPIRED]],
+    ['/anmeldung/abgelaufen', '#147 S4, #158', EXPIRED],
     [
       '/anmeldung/fehler',
       'S17',
@@ -474,7 +535,7 @@ test.describe('Meldungen nach dem Absenden und Klicken', () => {
 
   for (const [path, scenario] of [
     ['/anmeldung/fast-geschafft', '#146 S4'],
-    ['/anmeldung/abgelaufen', '#147 S5'],
+    ['/anmeldung/abgelaufen', '#147 S5, #158 S6'],
   ]) {
     test(`${path} passt samt Mail-Adresse auf ein schmales iPhone (320 Pixel), „Zur Startseite“ steht darunter (${scenario})`, async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 568 });
@@ -490,22 +551,22 @@ test.describe('Meldungen nach dem Absenden und Klicken', () => {
     });
   }
 
-  test('nach einem abgelaufenen Link steht „Zur Startseite“ in einer eigenen Zeile unter „melde dich noch einmal an“ (#128 S7)', async ({ page }) => {
+  test('nach einem abgelaufenen Link steht „Zur Startseite“ in einer eigenen Zeile unter „melde dich bitte noch einmal an“ (#128 S7)', async ({ page }) => {
     await page.goto('/anmeldung/abgelaufen');
-    const again = page.getByRole('main').getByRole('link', { name: 'melde dich noch einmal an' });
+    const again = page.getByRole('main').getByRole('link', { name: AGAIN });
     await expect(again).toHaveAttribute('href', '/anmeldung');
-    await expect(page.getByRole('main').getByRole('paragraph')).toHaveText([EXPIRED, 'Zur Startseite']);
+    await expect(page.getByRole('main').getByRole('paragraph')).toHaveText([...EXPIRED, 'Zur Startseite']);
   });
 
   // Die Testseite läuft ohne das Programm von Cloudflare, zeigt also, was ohne dessen Zutun in der Zwischenseite steht.
-  test('die Zwischenseite zeigt ohne gültigen Link genau einen Absatz, ohne leere darum (#146, unabhängige Prüfung)', async ({ page }) => {
+  test('die Zwischenseite zeigt ohne gültigen Link nur die Absätze zum abgelaufenen Link, ohne leere darum (#146, unabhängige Prüfung)', async ({ page }) => {
     await page.goto('/anmeldung/bestaetigen');
-    await expect(page.getByRole('main').locator('p')).toHaveText([EXPIRED]);
+    await expect(page.getByRole('main').locator('p')).toHaveText(EXPIRED);
   });
 
   test('nach einem abgelaufenen Link führt ein Link zurück zum Formular (S13)', async ({ page }) => {
     await page.goto('/anmeldung/abgelaufen');
-    await page.getByRole('main').getByRole('link', { name: 'melde dich noch einmal an' }).click();
+    await page.getByRole('main').getByRole('link', { name: AGAIN }).click();
     await expect(page).toHaveURL('/anmeldung');
   });
 
