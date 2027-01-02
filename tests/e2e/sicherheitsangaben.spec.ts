@@ -1,6 +1,8 @@
 // Rauchtests zu den Sicherheitsangaben der Seite (SPT-02, Issue #50, Kommentar „Szenarien (07.12.2026)“) mit WebKit in
 // iPhone-Größe. Die Testseite schickt dieselben Angaben wie das Programm bei Cloudflare (tests/support/test-site.ts).
 import { expect, test, type Page } from '@playwright/test';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { createFakeGitHub } from '../support/fake-github.ts';
 import { card, openAs, repoFiles, save, savedFiles, textField } from '../support/redaktion-page.ts';
 
@@ -71,19 +73,62 @@ test.describe('S1: alles funktioniert wie vorher', () => {
   });
 });
 
-test('S2: Eine fremde Seite bettet /redaktion ein, der Browser zeigt dort nichts an', async ({ page, baseURL }) => {
-  // Eine andere Adresse als die Testseite, wie eine fremde Seite im Netz; sie enthält nur /redaktion als Rahmen. Ohne
-  // Verschlüsselung (http) wie die Testseite, sonst blockiert der Browser den Rahmen schon aus einem anderen Grund.
-  await page.route('http://fremde-seite.example/', (route) =>
-    route.fulfill({ contentType: 'text/html', body: `<!doctype html><iframe src="${baseURL}/redaktion" width="390" height="600"></iframe>` }),
-  );
-  await page.goto('http://fremde-seite.example/');
+/**
+ * Öffnet eine fremde Seite, die nur /redaktion als Rahmen enthält, und wartet, bis /redaktion dort angezeigt wäre.
+ * Die fremde Seite kommt von einem echten zweiten Server auf dem Rechner (anderer Port, also eine andere Herkunft):
+ * Eine nur vorgetäuschte Antwort hält Chromium für eine Seite aus dem Internet und sperrt ihr jeden Zugriff auf den
+ * eigenen Rechner, auch ohne unsere Sicherheitsangaben (#160). Ohne Verschlüsselung wie die Testseite, sonst
+ * blockiert der Browser den Rahmen schon deshalb.
+ */
+async function embedRedaktion(page: Page, baseURL: string | undefined) {
+  const target = `${baseURL}/redaktion`;
+  const failures: (string | undefined)[] = [];
+  page.on('requestfailed', (request) => {
+    if (request.url() === target) failures.push(request.failure()?.errorText);
+  });
+  const foreignSite = createServer((_request, response) => {
+    response.setHeader('content-type', 'text/html');
+    response.end(`<!doctype html><iframe src="${target}" width="390" height="600"></iframe>`);
+  });
+  await new Promise<void>((ready) => foreignSite.listen(0, '127.0.0.1', ready));
+  try {
+    const answer = page.waitForResponse(target);
+    await page.goto(`http://127.0.0.1:${(foreignSite.address() as AddressInfo).port}/`);
+    expect((await answer).status()).toBe(200);
+    await page.waitForTimeout(1000);
+  } finally {
+    foreignSite.close();
+    foreignSite.closeAllConnections();
+  }
   const frame = page.frames().find((candidate) => candidate !== page.mainFrame());
   expect(frame).toBeDefined();
-  await expect.poll(() => frame?.url()).toBe(`${baseURL}/redaktion`);
-  // Kurz warten, bis /redaktion angezeigt wäre; dann muss der Rahmen leer sein.
-  await page.waitForTimeout(1000);
-  expect(await frame?.evaluate(() => document.body?.innerText ?? '')).toBe('');
+  return { url: () => frame?.url(), text: () => frame?.evaluate(() => document.body?.innerText ?? ''), failures };
+}
+
+test('S2: Eine fremde Seite bettet /redaktion ein, der Browser zeigt dort nichts an', async ({ page, baseURL, browserName }) => {
+  const shown = await embedRedaktion(page, baseURL);
+  if (browserName === 'chromium') {
+    // Chromium zeigt statt eines leeren Rahmens seine eigene Fehlerseite und nennt als Grund die Antwort von /redaktion.
+    expect(shown.url()).toBe('chrome-error://chromewebdata/');
+    expect(shown.failures).toEqual(['net::ERR_BLOCKED_BY_RESPONSE']);
+  } else {
+    expect(shown.url()).toBe(`${baseURL}/redaktion`);
+    expect(await shown.text()).toBe('');
+  }
+});
+
+test('S2, Gegenprobe: Ohne das Verbot in den Sicherheitsangaben wäre /redaktion auf der fremden Seite zu sehen', async ({ page, baseURL }) => {
+  // Belegt in jedem Browser, dass S2 ohne das Verbot rot würde. Ob der Rahmen aus einem anderen Grund gesperrt ist,
+  // erkennt S2 selbst: an der Antwort 200 und in Chromium am genannten Grund.
+  await page.route(`${baseURL}/redaktion`, async (route) => {
+    const response = await route.fetch();
+    const headers = response.headers();
+    const policy = headers['content-security-policy'] ?? '';
+    await route.fulfill({ response, headers: { ...headers, 'content-security-policy': policy.replace("frame-ancestors 'none'", '') } });
+  });
+  const shown = await embedRedaktion(page, baseURL);
+  await expect.poll(shown.url).toBe(`${baseURL}/redaktion`);
+  await expect.poll(shown.text).toContain('Bearbeitungsbereich');
 });
 
 test('S3: Eingeschleuster Code will den Zugang an einen fremden Server schicken, der Browser blockiert die Verbindung', async ({ page }) => {
