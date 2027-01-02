@@ -114,11 +114,15 @@ for (const [label, viewport] of [
 }
 
 // Nachtrag aus der Vorschau (Issue #4, F7 und F8, 04.12.2026): Copyright-Hinweis links, Links rechts;
-// reicht der Platz nicht, untereinander: Hinweis oben, Links darunter, beide linksbündig.
+// reicht der Platz nicht, untereinander: Hinweis oben, Links darunter, beide linksbündig. Seit #157 ohne Jahr.
+const copyrightNotice = '© Ski Club Piste&Prosecco';
+
 for (const path of pages) {
-  test(`${path}: Fußzeile zeigt den Copyright-Hinweis`, async ({ page }) => {
+  test(`${path}: Fußzeile zeigt den Copyright-Hinweis ohne Jahreszahl`, async ({ page }) => {
     await page.goto(path);
-    await expect(page.getByRole('contentinfo').getByText('© 2026 Ski Club Piste&Prosecco', { exact: true })).toBeVisible();
+    const footer = page.getByRole('contentinfo');
+    await expect(footer.getByText(copyrightNotice, { exact: true })).toBeVisible();
+    await expect(footer).not.toContainText(/\d{4}/);
   });
 }
 
@@ -132,7 +136,7 @@ async function footerBoxes(page: Page) {
   };
   return {
     footer: await box(footer),
-    copyright: await box(footer.getByText('© 2026 Ski Club Piste&Prosecco', { exact: true })),
+    copyright: await box(footer.getByText(copyrightNotice, { exact: true })),
     imprint: await box(footer.getByRole('link', { name: 'Impressum' })),
     privacy: await box(footer.getByRole('link', { name: 'Datenschutz' })),
   };
